@@ -56,9 +56,15 @@
     justify-content: center;
     /* Must exceed alphaTab's own internal .at-cursors z-index: 1000 (and
        this app's lyrics-overlay z-index: 1001, see motifs.css) — a modal
-       has to stay on top of the persistent tab/lyrics engine regardless. */
+       has to stay on top of the persistent tab/lyrics engine regardless.
+       It stays below the Bar (1100), which remains usable (e.g. copying the
+       join code while Song & part is open). */
     z-index: 1010;
     padding: var(--space-4);
+    /* The panel ends above the Bar's real height (Bar.svelte's
+       --bar-height-live): at phone widths the Bar wraps onto several rows,
+       and it hid a long list's last rows (user, 2026-11-28). */
+    padding-bottom: calc(var(--bar-height-live, var(--bar-height)) + var(--space-4));
   }
   .modal-panel {
     background: var(--surface);
@@ -70,6 +76,7 @@
        for engines without dvh. */
     max-height: 80vh;
     max-height: 85dvh;
+    max-height: 100%;
     display: flex;
     flex-direction: column;
   }
@@ -98,5 +105,8 @@
   .modal-body {
     padding: var(--space-4);
     overflow-y: auto;
+    /* A flex child won't shrink below its content without this, so the
+       body never scrolled and a long list ran past the panel's max-height. */
+    min-height: 0;
   }
 </style>

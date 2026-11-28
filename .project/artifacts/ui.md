@@ -277,10 +277,11 @@ I" → **Keyboards I**, "M. Bellamy (Guitar II)" → **Guitar II** · M.
 Bellamy — user direction 2026-11-26), while a comma qualifier becomes
 the detail ("Guitar, lead" → **Guitar** · lead; "Ray Toro (Lead Guitar,
 Gibson Les Paul)" → **Lead Guitar** · Ray Toro · Gibson Les Paul).
-Instrument+detail pairs are **unique per song**: GP's own qualifiers are
-preferred as the disambiguator, and colliding pairs with no usable
-qualifier get sequential numbering in track order (**Guitar** · 1,
-**Guitar** · 2). A name with no recognizable instrument falls back to
+Instrument names are **unique per song**: whenever more than one part
+shows the same instrument name, whatever its detail, each gets a number
+on the instrument line in track order (**Backing Vocals 1** · Alex
+Turner, **Backing Vocals 2** · Matt Helders; **Guitar 1** · lead,
+**Guitar 2** · rhythm — user, 2026-11-28). A name with no recognizable instrument falls back to
 the raw name whole, detail-less — the extraction dictionary is small
 (guitar/bass/drums/vocals/keys/keyboards/synth/piano/strings/brass/
 organ/percussion/tambourine,
@@ -1257,8 +1258,12 @@ every rule below assumes):
   in live use.
 - **Modals**: the shell clamps to viewport width (backdrop padding +
   `width: 100%`), caps height at `85dvh` (`dvh`, not `vh`, so mobile
-  URL-bar chrome doesn't eat the panel), and scrolls vertically inside
-  `.modal-body`. Content must genuinely fit the width — wrapping child
+  URL-bar chrome doesn't eat the panel) and at the space above the Bar
+  (the backdrop's bottom padding is the Bar's real height,
+  `--bar-height-live`; the Bar stays on top and usable, e.g. to copy the
+  join code), and scrolls vertically inside `.modal-body` (which may
+  shrink: `min-height: 0`), so a long list's last row is always
+  reachable (user, 2026-11-28). Content must genuinely fit the width — wrapping child
   rows, not `overflow-x` guards.
 
 ## States
