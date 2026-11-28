@@ -394,7 +394,9 @@ Personal sections carry no badge; their hints keep the personal scope
 plain ("Only you hear your metronome.").
 
 **Bars, not ticks.** The Lobby cursor and Early stop point take and show
-bars, like the Start marker. The server never parses the score, so the
+bars, like the Start marker. Each bar input shows its current session value, and
+goes back to 1 when that value is cleared (user, 2026-11-28); it changes
+only when the session value does, so typing isn't overwritten. The server never parses the score, so the
 client converts: `client/src/bar-tick.ts` holds the loaded song's bars in
 playback order (alphaTab's own `api.tickCache.masterBars`, repeats
 expanded — Principle V; written bar starts until the MIDI exists),

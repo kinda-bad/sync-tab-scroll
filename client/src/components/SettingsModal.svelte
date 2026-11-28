@@ -224,6 +224,28 @@
     wsClient?.send({ type: 'start-marker-set', bar: null });
   }
 
+  // Each bar input shows its session value, and 1 when that's cleared (user,
+  // 2026-11-28). Only on a change of the session value, so typing isn't
+  // overwritten by an unrelated session update.
+  let shownStartMarker: number | null | undefined;
+  let shownLobbyCursorBar: number | null | undefined;
+  let shownEarlyStopBar: number | null | undefined;
+  $: {
+    const value = session?.startMarkerBar ?? null;
+    if (value !== shownStartMarker) {
+      shownStartMarker = value;
+      startMarkerInput = value ?? 1;
+    }
+  }
+  $: if (lobbyCursorBar !== shownLobbyCursorBar) {
+    shownLobbyCursorBar = lobbyCursorBar;
+    lobbyCursorInput = lobbyCursorBar ?? 1;
+  }
+  $: if (earlyStopBar !== shownEarlyStopBar) {
+    shownEarlyStopBar = earlyStopBar;
+    earlyStopInput = earlyStopBar ?? 1;
+  }
+
   // Personal, this-device-only (ui.md Settings): persists like the
   // theme choice and applies to the live engine immediately; never a WS send.
   // feedback-recording-mode-metronome-lock-reconsidered-c415 F001: no longer
