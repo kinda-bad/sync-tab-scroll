@@ -48,7 +48,7 @@ View, Lyrics and Audio tabs. Code:
   and the mute-all button should be hidden and replaced by the "unavailable
   while playing the recording" text. Today the text shows under the list
   instead. [artifacts: ui]
-- [ ] F007 **Audio: separate controls for the visual and the audible
+- [x] F007 **Audio: separate controls for the visual and the audible
   metronome.** Today one Metronome toggle covers both. Split it into two
   settings. In recording mode, hide the audible metronome's control and show
   a short explanation that it isn't available with the recording (no need to

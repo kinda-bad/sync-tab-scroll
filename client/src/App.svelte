@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { clientStore } from './store';
   import { ensurePlaybackEngine, renderNowVisible, dropEngineIfSongChanged, beatWidgetState } from './playback-engine';
-  import { metronomeStore } from './metronome-preference';
+  import { visualMetronomeStore } from './metronome-preference';
   import { loadStoredBarsPerRow } from './bars-per-row-preference';
   import { horizontalViewStore, persistHorizontalView } from './horizontal-view-preference';
   import BeatWidget from './components/BeatWidget.svelte';
@@ -353,10 +353,10 @@
     {#snippet controls()}
       <!-- Count-In & Metronome Beat Widget (ui.md): count-in mode is
            session-gated (countInEnabled, everyone), playback mode is
-           personal (metronomeStore); renders nothing otherwise. -->
+           personal (the visual metronome setting); renders nothing otherwise. -->
       <BeatWidget
         countInEnabled={session.countInEnabled}
-        metronomeOn={$metronomeStore}
+        metronomeOn={$visualMetronomeStore}
         phase={$beatWidgetState.phase}
         beatInBar={$beatWidgetState.beatInBar}
         beatCount={$beatWidgetState.beatCount}

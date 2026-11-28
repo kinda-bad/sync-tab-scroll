@@ -6,7 +6,12 @@
   import { clientStore } from '../../store';
   import Button from '../Button.svelte';
   import TrackRow from '../TrackRow.svelte';
-  import { loadStoredMetronome, persistMetronome } from '../../metronome-preference';
+  import {
+    loadStoredAudibleMetronome,
+    loadStoredVisualMetronome,
+    persistAudibleMetronome,
+    persistVisualMetronome,
+  } from '../../metronome-preference';
   import { loadStoredTrackMute, persistTrackMute } from '../../track-mute-preference';
   import { setEngineMetronome, setEngineTrackMute } from '../../playback-engine';
   import { partDisplayNames } from '../../part-display-name';
@@ -45,20 +50,23 @@
     trackMutes = Object.fromEntries(session.availableParts.map((p) => [p.trackIndex, loadStoredTrackMute(songId, p.trackIndex)]));
   }
 
-  let metronome = loadStoredMetronome();
-
-  // Personal, this-device-only (ui.md Settings): persists like the
-  // theme choice and applies to the live engine immediately; never a WS send.
-  // feedback-recording-mode-metronome-lock-reconsidered-c415 F001: no longer
-  // force-disabled in recording mode — the toggle still drives the beat
-  // widget's visual component (metronomeStore, App.svelte's BeatWidget) even
-  // though alphaTab can't layer an audible synth click over a playing
-  // backing track (upstream #1961) — setEngineMetronome below is a harmless
-  // no-op in that mode (no synth is loaded for a backing-track player).
-  function toggleMetronome() {
-    metronome = !metronome;
-    persistMetronome(metronome);
-    setEngineMetronome(metronome);
+  // Two personal, this-device-only settings (feedback-settings-playback-and-
+  // view-tabs-5d21 F007): the visual metronome (the Bar's beat widget, via
+  // visualMetronomeStore) and the audible one (alphaTab's click, applied to
+  // the live engine at once). Never a WS send. In recording mode alphaTab
+  // can't layer a synth click over the backing track (upstream #1961), so
+  // the audible control is replaced by a note; the visual one stays
+  // (feedback-recording-mode-metronome-lock-reconsidered-c415 F001).
+  let visualMetronome = loadStoredVisualMetronome();
+  let audibleMetronome = loadStoredAudibleMetronome();
+  function toggleVisualMetronome() {
+    visualMetronome = !visualMetronome;
+    persistVisualMetronome(visualMetronome);
+  }
+  function toggleAudibleMetronome() {
+    audibleMetronome = !audibleMetronome;
+    persistAudibleMetronome(audibleMetronome);
+    setEngineMetronome(audibleMetronome);
   }
 
   // Keyed per (songId, trackIndex): a mute choice for one song's track must
@@ -173,18 +181,24 @@
   {/if}
 
   <span class="section-label">Metronome</span>
-  <div class="control-row">
+  <div class="control-row" role="group" aria-label="Metronome">
     <Button
-      variant={metronome ? 'riot' : 'ghost'}
-      label={metronome ? 'Metronome: On' : 'Metronome: Off'}
-      onclick={toggleMetronome}
+      variant={visualMetronome ? 'riot' : 'ghost'}
+      label={visualMetronome ? 'Visual: On' : 'Visual: Off'}
+      onclick={toggleVisualMetronome}
     />
+    {#if !recordingMode}
+      <Button
+        variant={audibleMetronome ? 'riot' : 'ghost'}
+        label={audibleMetronome ? 'Audible: On' : 'Audible: Off'}
+        onclick={toggleAudibleMetronome}
+      />
+    {/if}
   </div>
   {#if recordingMode}
-    <p class="hint">Only you see your beat widget — recording mode can't mix an audible click over the real recording (alphaTab limitation).</p>
-  {:else}
-    <p class="hint">Only you hear your metronome.</p>
+    <p class="hint">The audible metronome isn't available while playing the recording.</p>
   {/if}
+  <p class="hint">Visual pulses the beat widget on every beat; Audible plays a click. Only you see and hear your metronome.</p>
 
   {#if session && session.availableParts.length > 0}
     <span class="section-label">Tracks</span>

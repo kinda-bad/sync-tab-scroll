@@ -432,7 +432,7 @@ change it:
 | Lyrics ticker font size, position, scrolling, anchor, measure markers | Settings › Lyrics | Anyone | this device |
 | Audio source (Synth / Recording) | Settings › Audio | Host (badge) | session |
 | Count-in | Settings › Audio | Host (badge) | session |
-| Metronome | Settings › Audio | Anyone | this device |
+| Metronome: visual, audible | Settings › Audio | Anyone | this device |
 | Tracks: mute, solo, mute all | Settings › Audio | Anyone | this device |
 | Join code (copy) | Bar, identity | Anyone | — |
 | Beat widget | Bar | — (readout) | — |
@@ -670,12 +670,22 @@ The tabs in detail:
     original host-controlled `Session.metronomeEnabled` design: each
     participant's own alphaTab instance generates the clicks locally, so
     nobody else is affected and the server has no reason to know.
-  - **Metronome**: a personal toggle, visible to **every** participant (not
-    host-gated): persisted client-side like the theme choice
-    (`client/src/metronome-preference.ts`, default off), applied to this
-    participant's own alphaTab instance immediately (`metronomeVolume`)
-    whether visible or headless, with a hint making the scope plain
-    ("Only you hear your metronome.").
+  - **Metronome**: two personal toggles in one labeled `role="group"`
+    ("Metronome"), visible to **every** participant (not host-gated)
+    (feedback-settings-playback-and-view-tabs-5d21 F007; until then one
+    toggle drove both): **"Visual"** — the beat widget's playback mode
+    (Count-In & Metronome Beat Widget, below) — and **"Audible"** — the
+    click, applied to this participant's own alphaTab instance immediately
+    (`metronomeVolume`) whether visible or headless. Persisted client-side
+    (`client/src/metronome-preference.ts`, both default **off**); a hint
+    makes the scope plain ("Visual pulses the beat widget on every beat;
+    Audible plays a click. Only you see and hear your metronome."). **In
+    recording mode** the Audible toggle is hidden and replaced by "The
+    audible metronome isn't available while playing the recording."
+    (the library reason isn't given); Visual stays. **Migration**: a
+    setting with no stored value of its own falls back to the old single
+    toggle, so an old "on" keeps both on and an old "off" keeps both off;
+    changing either writes both new values and retires the old key.
   - **Tracks**: personal per-part mute controls, visible to **every**
     participant (not host-gated), each part on its own row rather than
     sharing one flex-wrapped row of buttons. **Each part row is exactly one
@@ -1127,18 +1137,15 @@ participants:
 **Metronome preference stays interactive in recording mode**
 (feedback-recording-mode-metronome-lock-reconsidered-c415 F001 —
 reconsideration of the prior "disabled, same treatment" stance above).
-The personal Metronome toggle (Preferences, above) is **not** disabled
-during recording playback: the beat widget (Count-In & Metronome Beat
-Widget, below) has a visual component independent of audio, so a
-participant can still turn the *visual* metronome on/off regardless of
-audio source. Whether the toggle also produces an audible click layered
-over the recording is an **open implementation question** — alphaTab
-cannot mix synthesized audio with a backing track (upstream #1961,
-infrastructure.md), which is exactly the constraint the original disable
-was built around, so audible click-over-recording may not be achievable
-at all; if it isn't, the toggle drives the beat widget only while in
-recording mode (audio stays silent for that toggle specifically, distinct
-from the toggle being disabled) — implementation confirms which.
+The personal **visual** metronome (Settings › Audio, above) stays
+available during recording playback: the beat widget (Count-In &
+Metronome Beat Widget, below) is independent of audio, so a participant
+can still turn it on or off regardless of audio source. The **audible**
+metronome can't play over the recording — alphaTab cannot mix synthesized
+audio with a backing track (upstream #1961, infrastructure.md) — so since
+feedback-settings-playback-and-view-tabs-5d21 F007 its toggle is hidden in
+recording mode behind a short note, and its stored value is kept for when
+the session returns to the synth.
 
 The source control is host-only and lives with the other host playback
 controls, appearing only for a song that is actually recording-capable.
@@ -1147,8 +1154,8 @@ read-only-for-non-hosts shape the existing host playback controls use.
 
 Both renderings share alphaTab's native metronome and count-in
 (`metronomeVolume`, `countInVolume` — both off by default; count-in is
-toggled via `Session.countInEnabled`, the metronome via the personal
-client-local preference above), so the audio is identical
+toggled via `Session.countInEnabled`, the click via the personal
+client-local audible-metronome preference above), so the audio is identical
 whether or not the participant's alphaTab instance has a visible staff.
 Host controls start/pause/resume/seek via the persistent bar's icon-only
 tape-recorder-style transport controls (play/pause/square — see above); a
@@ -1206,9 +1213,10 @@ secondary→primary on 2→3 and 4→1. Two modes sharing the one widget:
   audio click itself.
 - **Playback mode**: during playback it counts up 1→4 and additionally
   shows the current measure, less prominently than the beat count.
-  Personal/per-participant, gated on each participant's own Metronome
-  preference (`metronome-preference.ts`) — matching that toggle's
-  existing personal, this-device-only scope.
+  Personal/per-participant, gated on each participant's own **visual**
+  metronome setting (`metronome-preference.ts`'s `visualMetronomeStore`)
+  — matching that toggle's personal, this-device-only scope. The audible
+  click is its own setting and doesn't affect the widget.
 
 **Layout** (feedback beat-widget-layout F001/F002): the measure display
 renders to the **left of** the beat count, as the measure number

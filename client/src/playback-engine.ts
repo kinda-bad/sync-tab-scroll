@@ -3,7 +3,7 @@ import type * as at from '@coderline/alphatab';
 import { PlayerMode } from '@coderline/alphatab';
 import { playbackOrderOf, unrollSyllables, type CatalogSong, type Session } from '@sync-tab-scroll/shared';
 import { createTabRenderer, isTheme, setTheme, switchTrack, type Theme } from './tab-renderer';
-import { loadStoredMetronome } from './metronome-preference';
+import { loadStoredAudibleMetronome } from './metronome-preference';
 import { loadStoredTrackMute } from './track-mute-preference';
 import { createHeadlessPlayer } from './headless-player';
 import { walkLyricBeats, walkLyricBeatsFromRawLine, groupIntoLines, groupPlacedIntoLines } from './lyrics-beat-walk';
@@ -201,7 +201,7 @@ export function ensurePlaybackEngine(
   // Metronome is a client-local personal preference (ui.md Preferences
   // tab), not session state — applied once at creation and thereafter via
   // setEngineMetronome() when the user toggles it.
-  api.metronomeVolume = loadStoredMetronome() ? 1 : 0;
+  api.metronomeVolume = loadStoredAudibleMetronome() ? 1 : 0;
 
   // Keeps the beat cursor still while the count-in bar plays (see the
   // guard's own doc comment). Installed for the headless engine too — it has
@@ -1004,7 +1004,7 @@ export function setEngineTheme(theme: Theme): void {
   if (!state.isLyricsPart) setTheme(state.api, state.theme);
 }
 
-/** Applies the personal metronome preference to the live engine (visible or headless alike); no-op when no engine is active — same contract as setEngineTheme. */
+/** Applies the personal audible-metronome preference to the live engine (visible or headless alike); no-op when no engine is active — same contract as setEngineTheme. */
 export function setEngineMetronome(enabled: boolean): void {
   if (!state) return;
   state.api.metronomeVolume = enabled ? 1 : 0;

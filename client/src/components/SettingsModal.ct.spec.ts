@@ -223,7 +223,7 @@ test('Playback tab: the host sees lobby-cursor and Spotlight controls; Count-in 
 
   await component.getByRole('button', { name: 'Audio' }).click();
   await expect(component.getByText(/Count-in:/)).toBeVisible();
-  await expect(component.getByText(/Metronome:/)).toBeVisible();
+  await expect(component.getByRole('group', { name: 'Metronome' })).toBeVisible();
 });
 
 test('Playback tab: the host sets the lobby cursor by bar, sent as that bar\'s start tick', async ({ mount, page }) => {
@@ -274,17 +274,27 @@ test('button label reflects countInEnabled', async ({ mount }) => {
 
 // --- Audio tab: personal metronome -----------------------------------------
 
-test('Audio tab: any participant sees the personal metronome toggle; clicking it persists locally and sends nothing', async ({ mount, page }) => {
+// feedback-settings-playback-and-view-tabs-5d21 F007: separate visual (the
+// beat widget) and audible (the click) metronome settings.
+test('Audio tab: any participant sees separate visual and audible metronome toggles; each persists locally and sends nothing', async ({ mount, page }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
 
   await component.getByRole('button', { name: 'Audio' }).click();
-  await expect(component.getByText('Metronome: Off')).toBeVisible();
+  const group = component.getByRole('group', { name: 'Metronome' });
+  await expect(group.getByRole('button', { name: 'Visual: Off' })).toBeVisible();
+  await expect(group.getByRole('button', { name: 'Audible: Off' })).toBeVisible();
 
-  await component.getByText('Metronome: Off').click();
-  await expect(component.getByText('Metronome: On')).toBeVisible();
+  await group.getByRole('button', { name: 'Visual: Off' }).click();
+  await expect(group.getByRole('button', { name: 'Visual: On' })).toBeVisible();
+  await expect(group.getByRole('button', { name: 'Audible: Off' })).toBeVisible();
+  expect(await page.evaluate(() => [localStorage.getItem('sync-tab-scroll:metronome-visual'), localStorage.getItem('sync-tab-scroll:metronome-audible')])).toEqual([
+    'on',
+    'off',
+  ]);
 
-  const stored = await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome'));
-  expect(stored).toBe('on');
+  await group.getByRole('button', { name: 'Audible: Off' }).click();
+  await expect(group.getByRole('button', { name: 'Audible: On' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome-audible'))).toBe('on');
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
   expect(sent).toEqual([]);
@@ -947,7 +957,10 @@ test.describe('Tracks tab redesign (T004)', () => {
   });
 
   test('"Mute all" never touches count-in/metronome (no WS sends, metronome preference untouched)', async ({ mount, page }) => {
-    await page.evaluate(() => localStorage.setItem('sync-tab-scroll:metronome', 'on'));
+    await page.evaluate(() => {
+      localStorage.setItem('sync-tab-scroll:metronome-visual', 'on');
+      localStorage.setItem('sync-tab-scroll:metronome-audible', 'on');
+    });
     const component = await mount(SettingsModalHarness, { props: { session: trackSession(), selfParticipantId: 'member-1' } });
     await component.getByRole('button', { name: 'Audio' }).click();
 
@@ -961,7 +974,8 @@ test.describe('Tracks tab redesign (T004)', () => {
     // session state; no count-in-set was sent either.
     const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
     expect(sent).toEqual([]);
-    expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome'))).toBe('on');
+    expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome-visual'))).toBe('on');
+    expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome-audible'))).toBe('on');
   });
 });
 
@@ -1065,18 +1079,30 @@ test('Audio tab: synth mode leaves mute/solo enabled', async ({ mount }) => {
   await expect(component.getByRole('button', { name: 'Mute Guitar' })).toBeEnabled();
 });
 
-// Reversed by feedback-recording-mode-metronome-lock-reconsidered-c415 F001
-// (see recording-metronome-unlock.ct.spec.ts, T021/T022): the toggle stays
-// enabled in recording mode — it still drives the beat widget visually, even
-// though alphaTab can't mix an audible click over a playing recording.
-test('Audio tab: the metronome toggle stays enabled in recording mode, with an inline note about the audio limitation', async ({ mount }) => {
+// The visual metronome stays available in recording mode
+// (feedback-recording-mode-metronome-lock-reconsidered-c415 F001, see
+// recording-metronome-unlock.ct.spec.ts); the audible one can't play over
+// the recording, so its control is replaced by a short note (F007). The
+// note doesn't name the library.
+test('Audio tab: in recording mode the audible metronome is replaced by a note; the visual one stays', async ({ mount }) => {
   const component = await mount(SettingsModalHarness, {
     props: { session: withParts({ playbackSource: 'recording' }), selfParticipantId: 'member-1', catalog: [recordingSong()] },
   });
   await component.getByRole('button', { name: 'Audio' }).click();
 
-  await expect(component.getByRole('button', { name: /Metronome:/ })).toBeEnabled();
-  await expect(component.getByText(/can't mix an audible click/)).toBeVisible();
+  await expect(component.getByRole('button', { name: /^Visual:/ })).toBeEnabled();
+  await expect(component.getByRole('button', { name: /^Audible:/ })).toHaveCount(0);
+  await expect(component.getByText("The audible metronome isn't available while playing the recording.")).toBeVisible();
+  await expect(component.getByText(/alphaTab/)).toHaveCount(0);
+});
+
+test('an old "Metronome: On" shows as both visual and audible on', async ({ mount, page }) => {
+  await page.evaluate(() => localStorage.setItem('sync-tab-scroll:metronome', 'on'));
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
+  await component.getByRole('button', { name: 'Audio' }).click();
+
+  await expect(component.getByRole('button', { name: 'Visual: On' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Audible: On' })).toBeVisible();
 });
 
 // Each Playback bar input shows its session value, and goes back to 1 when

@@ -1,7 +1,7 @@
 ---
 name: datamodel
 status: stable
-last_updated: 2026-11-27
+last_updated: 2026-11-28
 diagram_type: erDiagram
 render_section: Datamodel
 diagram_status: stale
@@ -100,7 +100,7 @@ no key — so existing local/personal deployments need no migration.
 | displayName | string | **Validated server-side** (feedback-input-sanitization-hardening-7a9a F001; infrastructure.md): control characters and HTML/script-like content are rejected/stripped at the point `session-create`/`session-join` are handled; Unicode and emoji stay allowed (a real display-name use case); capped at a fixed max length. Same validation function applies to the activation-key input (below) at the point `catalogue-unlock` is handled |
 | role | 'host' \| 'member' | |
 | connectionStatus | 'connected' \| 'disconnected' | Survives brief drops for reconnect |
-| selectedPart | number \| 'lyrics' \| null | A `CatalogPart.trackIndex` for an instrument part, or the literal `'lyrics'` for the tab-less lyrics part (ui.md) — renders no staff, but still runs a headless alphaTab instance for the shared clock (infrastructure.md), with this participant's own personal metronome preference (`client/src/metronome-preference.ts`) applied locally to that instance — not a session-level setting. Not itself a `CatalogPart` entry — see CatalogSong's `lyricsLrc` |
+| selectedPart | number \| 'lyrics' \| null | A `CatalogPart.trackIndex` for an instrument part, or the literal `'lyrics'` for the tab-less lyrics part (ui.md) — renders no staff, but still runs a headless alphaTab instance for the shared clock (infrastructure.md), with this participant's own personal audible-metronome preference (`client/src/metronome-preference.ts`) applied locally to that instance — not a session-level setting. Not itself a `CatalogPart` entry — see CatalogSong's `lyricsLrc` |
 | readiness | ReadinessStatus | 'no-part' \| 'loading' \| 'loaded' \| 'ready' (`explicit-participant-readiness`): `loaded` = this participant's assets (score render/SoundFont) finished loading — the state formerly called "ready"; `ready` = the participant (host included) has additionally **confirmed they're ready** via the Bar's readiness control (`ready-set` message). Any transition back into `no-part`/`loading` (part/song change, reconnect) clears the human confirmation along with the technical state. Start negotiation: a host `playback-control start` while any connected participant is not `ready` triggers the server's confirmation exchange — `start-confirmation-needed { notReadyCount }` to the host, `host-start-pending` to each not-ready participant, `host-start-resolved { started }` to those participants when the host answers (infrastructure.md Start Negotiation) |
 | joinedAt | number | Wall-clock time this participant first joined; preserved across a reconnect, not reset. Determines tenure for host succession (infrastructure.md) |
 
