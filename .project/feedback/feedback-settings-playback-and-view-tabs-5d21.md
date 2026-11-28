@@ -58,4 +58,4 @@ View, Lyrics and Audio tabs. Code:
 - [ ] F008 **Move Count-in from Audio to Playback.** The tabs themselves are
   fine, but Count-in belongs with the other playback settings (user,
   2026-11-28: "i think count-in belongs under playback"). Fold it into the
-  Playback layout rework in F003. [artifacts: ui]
+  Playback layout rework in F002. [artifacts: ui]
