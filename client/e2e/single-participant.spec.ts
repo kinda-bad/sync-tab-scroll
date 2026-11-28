@@ -21,8 +21,8 @@ test('instrument part: Lobby → Playback shows a rendered tab canvas', async ({
   // entirely once a song/part was picked).
   await expect(page.getByText(/Join code:/)).toBeVisible();
 
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).first().click(); // pick the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick the (only) instrument part — auto-closes the modal
 
   // Still visible after song and part selection.
   await expect(page.getByText(/Join code:/)).toBeVisible();
@@ -38,8 +38,8 @@ test('instrument part: Lobby → Playback shows a rendered tab canvas', async ({
 
 test('lyrics part: Lobby → Playback shows the full-lyrics view, not a tab canvas', async ({ page }) => {
   await createSessionAsHost(page, 'Host');
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).last().click(); // Lyrics is the last row in Lobby.svelte's part list — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Lyrics', exact: true }).click(); // the Lyrics part row — auto-closes the modal
 
   const session = await readStoredSession(page);
   await sendAsParticipant(session, { type: 'readiness-update', readiness: 'ready' });
@@ -58,8 +58,8 @@ test('lyrics part: Lobby → Playback shows the full-lyrics view, not a tab canv
 test('Start closes the settings modal (plan-settings-modal-redesign T012)', async ({ page }) => {
   await createSessionAsHost(page, 'Host');
 
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).first().click(); // pick the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick the (only) instrument part — auto-closes the modal
 
   const session = await readStoredSession(page);
   await sendAsParticipant(session, { type: 'readiness-update', readiness: 'ready' });

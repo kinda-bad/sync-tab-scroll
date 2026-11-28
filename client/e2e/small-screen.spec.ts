@@ -29,7 +29,7 @@ test('landing chooser and create form fit a phone screen', async ({ page }) => {
   await expectNoHorizontalOverflow(page, 'landing chooser');
 
   await page.getByRole('button', { name: 'Create a session' }).click();
-  await expect(page.getByPlaceholder('Musician')).toBeVisible();
+  await expect(page.getByLabel('Your name')).toBeVisible();
   await expectNoHorizontalOverflow(page, 'landing create form');
 });
 
@@ -37,11 +37,11 @@ test('lobby with song/part modal, then settings modal, fits a phone screen', asy
   await createSessionAsHost(page, 'Host');
 
   // The song/part modal auto-opens (forced open) until song + part are set.
-  await expect(page.getByRole('button', { name: 'Select' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Synthetic Test Song' })).toBeVisible();
   await expectNoHorizontalOverflow(page, 'lobby with song/part modal open');
 
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).first().click(); // pick the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick the (only) instrument part — auto-closes the modal
   await expect(page.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
   await expectNoHorizontalOverflow(page, 'lobby, no modal');
 
@@ -54,8 +54,8 @@ test('lobby with song/part modal, then settings modal, fits a phone screen', asy
 
 test('narrow (360px): lobby, member settings modal, error toast fit', async ({ page, browser }) => {
   await createSessionAsHost(page, 'Host');
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).first().click(); // pick the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick the (only) instrument part — auto-closes the modal
   await expect(page.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
   const code = (await page.getByRole('button', { name: /Copy join code/ }).getAttribute('aria-label'))?.match(/[A-Z2-9]{4}$/)?.[0];
   if (!code) throw new Error('no join code visible');
@@ -71,14 +71,14 @@ test('narrow (360px): lobby, member settings modal, error toast fit', async ({ p
   const member = await context.newPage();
   await member.goto('http://localhost:6001/');
   await member.getByRole('button', { name: 'Join a session' }).click();
-  await member.getByPlaceholder('Musician').fill('Member with a long name');
+  await member.getByLabel('Your name').fill('Member with a long name');
   await member.getByLabel('Session code').fill(code);
   await member.getByRole('button', { name: 'Join' }).click();
 
   // Song/part modal (part picker) is forced open for the member.
-  await expect(member.getByRole('button', { name: 'Select' }).first()).toBeVisible();
+  await expect(member.getByRole('button', { name: 'Guitar', exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(member, '360px member: song/part modal');
-  await member.getByRole('button', { name: 'Select' }).first().click(); // pick a part — auto-closes the modal
+  await member.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick a part — auto-closes the modal
   await expect(member.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
   await expectNoHorizontalOverflow(member, '360px member: lobby');
 
@@ -97,7 +97,7 @@ test('narrow (360px): lobby, member settings modal, error toast fit', async ({ p
   const toastPage = await toastCtx.newPage();
   await toastPage.goto('http://localhost:6001/');
   await toastPage.getByRole('button', { name: 'Join a session' }).click();
-  await toastPage.getByPlaceholder('Musician').fill('Nobody');
+  await toastPage.getByLabel('Your name').fill('Nobody');
   await toastPage.getByLabel('Session code').fill('XXXX');
   await toastPage.getByRole('button', { name: 'Join' }).click();
   await expect(toastPage.locator('.toast').first()).toBeVisible({ timeout: 5_000 });
@@ -109,8 +109,8 @@ test('playback view fits a phone screen', async ({ page }) => {
   await createSessionAsHost(page, 'Host');
   // The one fixture song whose lyrics live in the GP file: the in-tab lyrics
   // ticker toggled below is disabled for a song without a lyrics track.
-  await page.getByRole('listitem').filter({ hasText: 'Lyrics In Tab Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).first().click(); // pick the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Lyrics In Tab Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick the (only) instrument part — auto-closes the modal
   await expect(page.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
 
   const session = await readStoredSession(page);
@@ -139,8 +139,8 @@ test('playback view fits a phone screen', async ({ page }) => {
 
 test('full-lyrics view (lyrics part) fits a phone screen', async ({ page }) => {
   await createSessionAsHost(page, 'Host');
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).last().click(); // Lyrics is the last part row — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Lyrics', exact: true }).click(); // the Lyrics part row — auto-closes the modal
   await expect(page.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
 
   const session = await readStoredSession(page);

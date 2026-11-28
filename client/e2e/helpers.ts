@@ -16,7 +16,7 @@ export interface StoredSession {
 export async function createSessionAsHost(page: Page, name: string): Promise<void> {
   await page.goto('http://localhost:6001/');
   await page.getByRole('button', { name: 'Create a session' }).click();
-  await page.getByPlaceholder('Musician').fill(name);
+  await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: 'Create session' }).click();
 }
 
@@ -35,7 +35,7 @@ export async function joinSessionAsMember(
   const page = await context.newPage();
   await page.goto('http://localhost:6001/');
   await page.getByRole('button', { name: 'Join a session' }).click();
-  await page.getByPlaceholder('Musician').fill(name);
+  await page.getByLabel('Your name').fill(name);
   await page.getByLabel('Session code').fill(code);
   await page.getByRole('button', { name: 'Join' }).click();
   return { context, page };

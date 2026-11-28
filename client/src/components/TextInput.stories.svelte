@@ -8,5 +8,5 @@
   });
 </script>
 
-<Story name="DisplayName" args={{ label: 'Your name', placeholder: 'Musician' }} />
+<Story name="DisplayName" args={{ label: 'Your name (optional)', placeholder: 'Bill' }} />
 <Story name="JoinCode" args={{ label: 'Session code', placeholder: 'AB12', uppercase: true }} />

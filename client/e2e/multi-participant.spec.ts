@@ -22,7 +22,7 @@ test('song/part selection sync between host and member', async ({ page, browser 
 
   const { context: memberContext, page: memberPage } = await joinSessionAsMember(browser, 'Member', hostSession.code);
 
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click();
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click();
   await expect(memberPage.locator('.song-name')).toHaveText('Synthetic Test Song', { timeout: 10_000 });
 
   // Selecting a part immediately sends readiness-update: 'loading' (App.svelte's
@@ -32,8 +32,8 @@ test('song/part selection sync between host and member', async ({ page, browser 
   // Participants tab, which is itself blocked by the member's own
   // (forced-open, non-dismissible-until-set) song/part modal — so the
   // member picks their own part too, to dismiss it and reach the cog.
-  await page.getByRole('button', { name: 'Select' }).first().click(); // host: the (only) instrument part
-  await memberPage.getByRole('button', { name: 'Select' }).first().click(); // member: same part, auto-closes their own modal
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // host: the (only) instrument part
+  await memberPage.getByRole('button', { name: 'Guitar', exact: true }).click(); // member: same part, auto-closes their own modal
   await memberPage.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(memberPage.locator('.badge').first()).toHaveText('LOADING', { timeout: 10_000 });
 
@@ -42,12 +42,12 @@ test('song/part selection sync between host and member', async ({ page, browser 
 
 test('Spotlight mode: lobby cursor readout syncs to the member, and both fields auto-reset after Start', async ({ page, browser }) => {
   await createSessionAsHost(page, 'Host');
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click();
-  await page.getByRole('button', { name: 'Select' }).first().click(); // the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click();
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // the (only) instrument part — auto-closes the modal
   const hostSession = await readStoredSession(page);
 
   const { context: memberContext, page: memberPage } = await joinSessionAsMember(browser, 'Member', hostSession.code);
-  await memberPage.getByRole('button', { name: 'Select' }).last().click(); // Lyrics — a different part than the host's, auto-closes the modal
+  await memberPage.getByRole('button', { name: 'Lyrics', exact: true }).click(); // Lyrics — a different part than the host's, auto-closes the modal
 
   // Lobby cursor / Spotlight controls live behind the settings-cog modal's
   // Playback tab (SettingsModal.svelte), not inline in the Lobby body. The
