@@ -49,3 +49,51 @@ describe('buildLrc', () => {
     expect(lrc).toBe('[00:00.00]la di\n[00:00.50]\n[00:02.00]la di\n[00:02.50]\n');
   });
 });
+
+describe('buildLrc with per-pass lyric lines', () => {
+  // 1 |: 2 | 3 (ending 1) :| 4 (ending 2) → played 1 2 3 2 4; one quarter note per bar.
+  const tex = `\\tempo 120\n.\n\\track "V"\n\\ts 4 4 0.4.4 r r r | \\ro 0.4.4 0.4.4 r r | \\ae 1 \\rc 2 0.4.1 | \\ae 2 0.4.1`;
+
+  it("writes a repeated bar's second pass with line 2's own text and timing", () => {
+    const score = scoreFromTex(tex);
+    const syllables = extractSyllablesFromRawLine(score, 0, 'intro mid-dle part after');
+    // Line 2 (GP line index 1) starts at bar 2 (0-based 1), one syllable, on its second beat.
+    const passSyllables = extractSyllablesFromRawLine(score, 0, '+ other', 1);
+    const lrc = buildLrc(['intro', 'mid-dle part', 'after'], [1, 3, 1], syllables, buildPlaybackOrder(score), buildTickToMs(score), [
+      { line: 1, lines: ['+ other'], lineBreaks: [1], syllables: passSyllables },
+    ]);
+    expect(lrc).toBe(
+      [
+        '[00:00.00]intro',
+        '[00:00.00]',
+        '[00:02.00]mid-dle part', // pass 1: bars 2–3
+        '[00:04.00]',
+        '[00:06.50]+ other', // pass 2 of bar 2: line 2, on its second beat
+        '[00:06.50]',
+        '[00:08.00]after',
+        '[00:08.00]',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('is byte-for-byte the same as before when there are no pass lines', () => {
+    const score = scoreFromTex(tex);
+    const syllables = extractSyllablesFromRawLine(score, 0, 'intro mid-dle part after');
+    const order = buildPlaybackOrder(score);
+    const tickToMs = buildTickToMs(score);
+    const lines = ['intro', 'mid-dle part', 'after'];
+    expect(buildLrc(lines, [1, 3, 1], syllables, order, tickToMs, [])).toBe(buildLrc(lines, [1, 3, 1], syllables, order, tickToMs));
+  });
+});
+
+describe('extractSyllablesFromRawLine start bar', () => {
+  it('dispatches from the first beat of the start bar', () => {
+    const score = scoreFromTex(`\\tempo 120\n.\n\\track "V"\n\\ts 4 4 0.4.1 | 0.4.2 0.4.2 | 0.4.1`);
+    expect(extractSyllablesFromRawLine(score, 0, 'x y z', 1)).toEqual([
+      { text: 'x', tickPosition: 3840 },
+      { text: 'y', tickPosition: 3840 + 1920 },
+      { text: 'z', tickPosition: 2 * 3840 },
+    ]);
+  });
+});

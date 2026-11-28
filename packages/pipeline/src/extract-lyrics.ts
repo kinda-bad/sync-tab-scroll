@@ -1,9 +1,9 @@
 import * as path from 'node:path';
 import { loadScore, findLyricsSource, extractSyllables, extractSyllablesFromRawLine, buildTickToMs, buildMsToTick, buildPlaybackOrder } from './gp-parser.js';
-import { readRawLyricsLines, readRawLyricsLine, countSyllables, alignLinesByTimestamp, type RawLyricsLine } from './line-breaks.js';
+import { readRawLyricsLines, readRawLyricsLine, readPassLyricsLines, countSyllables, alignLinesByTimestamp, type RawLyricsLine } from './line-breaks.js';
 import { isLegacyGpFile, readGp5RawLyricsLine } from './gp5-lyrics.js';
 import { searchLrclib, parseLrclibLinesWithTimestamps } from './lrclib.js';
-import { buildLrc, passthroughLrc } from './lrc-writer.js';
+import { buildLrc, passthroughLrc, type LrcPassLine } from './lrc-writer.js';
 import { keepLineBreaks, publishSong, readExistingMeta, slugify, type CatalogMeta, type CatalogPartMeta } from './catalog.js';
 
 /**
@@ -27,6 +27,33 @@ function readRawLyricsLinesAuto(gpFilePath: string, trackIndex: number, lineInde
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
   return lines.length > 0 ? lines : null;
+}
+
+/**
+ * The lyrics track's per-pass lyric lines (feature per-pass-lyrics): every
+ * other non-empty GP lyric line, dispatched with GP semantics from its own
+ * start bar, with its own display lines. Only GP7/8 zips: the GP5 reader
+ * reads line 1 alone. A one-line pass line is one display line of all its
+ * dispatched syllables (like the song line's no-break fallback); a multi-line
+ * one is split at its own newlines, counted with `countSyllables`.
+ */
+export function readPassLines(gpFilePath: string, score: ReturnType<typeof loadScore>, trackIndex: number, mainLineIndex: number): (LrcPassLine & { rawLine: string; startBar: number })[] {
+  if (isLegacyGpFile(gpFilePath)) return [];
+  return readPassLyricsLines(gpFilePath, trackIndex, mainLineIndex).map((raw) => {
+    const syllables = extractSyllablesFromRawLine(score, trackIndex, raw.text, raw.startBar);
+    const lines = raw.text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    return {
+      line: raw.line,
+      startBar: raw.startBar,
+      rawLine: raw.text,
+      syllables,
+      lines,
+      lineBreaks: lines.length > 1 ? lines.map(countSyllables) : [syllables.length],
+    };
+  });
 }
 
 function parseSongFilename(gpFilePath: string): { artist: string; title: string } {
@@ -66,8 +93,10 @@ export async function extractLyrics(gpFilePath: string, catalogRoot: string): Pr
     // walkSyllables stays the fallback for songs with no raw line.
     const rawLine = readRawLyricsLineAuto(gpFilePath, source.trackIndex, source.lineIndex);
     const syllables = rawLine
-      ? extractSyllablesFromRawLine(score, source.trackIndex, rawLine.text)
+      ? extractSyllablesFromRawLine(score, source.trackIndex, rawLine.text, rawLine.startBar)
       : extractSyllables(score, source);
+    // Per-pass lines ride on the raw-line path only (the fallback has no raw lines to dispatch).
+    const passLines = rawLine ? readPassLines(gpFilePath, score, source.trackIndex, source.lineIndex) : [];
     const tickToMs = buildTickToMs(score);
     const rawLines = readRawLyricsLinesAuto(gpFilePath, source.trackIndex, source.lineIndex);
 
@@ -95,12 +124,15 @@ export async function extractLyrics(gpFilePath: string, catalogRoot: string): Pr
       song: songSlug,
     });
 
-    lrcContent = buildLrc(lines, lyricLineBreaks, syllables, buildPlaybackOrder(score), tickToMs);
+    lrcContent = buildLrc(lines, lyricLineBreaks, syllables, buildPlaybackOrder(score), tickToMs, passLines);
     meta = { ...meta, lyricsTrackIndex: source.trackIndex, lyricsLineIndex: source.lineIndex, lyricLineBreaks };
 
     if (rawLine) {
       meta.lyricsRawLine = rawLine.text;
       if (rawLine.startBar !== 0) meta.lyricsRawLineStartBar = rawLine.startBar;
+    }
+    if (passLines.length > 0) {
+      meta.lyricsPassLines = passLines.map(({ line, rawLine: text, startBar, lineBreaks: breaks }) => ({ line, rawLine: text, startBar, lineBreaks: breaks }));
     }
   } else {
     const lrclibResult = await searchLrclib(title, artist);

@@ -63,8 +63,12 @@ export function extractSyllables(score: at.model.Score, source: LyricsSource): S
  * per-beat `beat.lyrics` alphaTab's divergent `applyLyrics` produced.
  * Preferred over `extractSyllables` whenever a raw line exists
  * (`readRawLyricsLine`); `walkSyllables` stays the fallback.
+ *
+ * Dispatch starts at the first beat of `startBar` (0-based, the line's GPIF
+ * `<Offset>`), as Guitar Pro and alphaTab's `applyLyrics` start a line there;
+ * a per-pass line (feature per-pass-lyrics) usually starts mid-song.
  */
-export function extractSyllablesFromRawLine(score: at.model.Score, trackIndex: number, rawText: string): Syllable[] {
+export function extractSyllablesFromRawLine(score: at.model.Score, trackIndex: number, rawText: string, startBar = 0): Syllable[] {
   const lyrics = new at.model.Lyrics();
   lyrics.text = rawText;
   (lyrics as any).finish(false);
@@ -73,6 +77,7 @@ export function extractSyllablesFromRawLine(score: at.model.Score, trackIndex: n
   const beats: DispatchBeat[] = [];
   for (const staff of score.tracks[trackIndex].staves) {
     for (const bar of staff.bars) {
+      if (bar.index < startBar) continue;
       for (const beat of bar.voices[0].beats) {
         beats.push({
           tickPosition: beat.absolutePlaybackStart,

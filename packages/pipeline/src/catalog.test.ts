@@ -52,6 +52,11 @@ describe('mergeMeta', () => {
     expect('lyricsRawLine' in merged).toBe(false);
   });
 
+  it('drops stale per-pass lyric lines when the new run has none', () => {
+    const existing = { ...generated(), lyricsPassLines: [{ line: 1, rawLine: 'old', startBar: 2, lineBreaks: [1] }] };
+    expect('lyricsPassLines' in mergeMeta(existing, generated())).toBe(false);
+  });
+
   it('keeps a hand-set name and artist (the filename cannot hold every character)', () => {
     const existing = { ...generated(), name: 'Song?', artist: 'The Band' };
     const merged = mergeMeta(existing, generated());

@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { CatalogPart, CatalogSong, Catalogue, FlatSyncPoint, Session } from '@sync-tab-scroll/shared';
+import type { CatalogPart, CatalogSong, Catalogue, FlatSyncPoint, PassLyricRawLine, Session } from '@sync-tab-scroll/shared';
 import { hasConsent } from './consent.js';
 
 const DEFAULT_CATALOGUE_ID = 'default';
@@ -14,6 +14,8 @@ interface SongMeta {
   lyricLineBreaks: number[] | null;
   lyricsRawLine?: string;
   lyricsRawLineStartBar?: number;
+  /** Per-pass lyric lines (feature per-pass-lyrics), pipeline-derived; passed through as-is. */
+  lyricsPassLines?: PassLyricRawLine[];
   /**
    * Tick↔recording-time anchors authored in alphatab.net's Media Sync Editor,
    * stored verbatim in `meta.json` (datamodel.md FlatSyncPoint, pipeline.md).
@@ -130,6 +132,7 @@ function loadSong(catalogRoot: string, relPath: string, catalogueId: string): Ca
     lyricLineBreaks: meta.lyricLineBreaks,
     lyricsRawLine: meta.lyricsRawLine,
     lyricsRawLineStartBar: meta.lyricsRawLineStartBar,
+    ...(Array.isArray(meta.lyricsPassLines) && meta.lyricsPassLines.length > 0 && { lyricsPassLines: meta.lyricsPassLines }),
     recordingPath,
     syncPoints,
     ...(defaultStartBar !== undefined && { defaultStartBar }),

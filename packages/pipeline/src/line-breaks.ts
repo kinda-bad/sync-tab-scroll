@@ -72,6 +72,41 @@ export function readRawLyricsLine(gpFilePath: string, trackIndex: number, lineIn
   return { text, startBar };
 }
 
+/** One of a track's other non-empty GP lyric lines (`readPassLyricsLines`). */
+export interface PassRawLyricsLine extends RawLyricsLine {
+  /** 0-based GP lyric line index — also the 0-based repeat pass it is sung on (feature per-pass-lyrics). */
+  line: number;
+}
+
+/**
+ * Reads every non-empty track-level lyric line of one track other than the
+ * song's lyrics line (`mainLineIndex`), with its index and start-bar
+ * `<Offset>` (0-based, as alphaTab's own gpif reader takes it). Guitar Pro's
+ * convention for repeats: line k is sung on pass k (feature per-pass-lyrics).
+ * Empty for a track with no other lines, which is nearly every song.
+ */
+export function readPassLyricsLines(gpFilePath: string, trackIndex: number, mainLineIndex: number): PassRawLyricsLine[] {
+  const zip = new AdmZip(gpFilePath);
+  const entry = zip.getEntry('Content/score.gpif');
+  if (!entry) return [];
+
+  const parser = new XMLParser({
+    isArray: (name) => name === 'Track' || name === 'Line',
+    cdataPropName: '#cdata',
+  });
+  const xml = parser.parse(entry.getData().toString('utf8'));
+  const lines: unknown[] = xml?.GPIF?.Tracks?.Track?.[trackIndex]?.Lyrics?.Line ?? [];
+
+  const passLines: PassRawLyricsLine[] = [];
+  lines.forEach((line: any, index) => {
+    if (index === mainLineIndex) return;
+    const text: unknown = line?.Text?.['#cdata'] ?? line?.Text;
+    if (typeof text !== 'string' || text.trim().length === 0) return;
+    passLines.push({ line: index, text, startBar: Number(line?.Offset ?? 0) || 0 });
+  });
+  return passLines;
+}
+
 /**
  * Counts syllables in a GP-authored lyric line using GP's own hyphen/plus
  * conventions: hyphens mark syllable breaks within a word ("be-fore"), and a

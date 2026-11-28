@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import type { PassLyricRawLine } from '@sync-tab-scroll/shared';
 
 export interface CatalogPartMeta {
   instrumentName: string;
@@ -23,6 +24,8 @@ export interface CatalogMeta {
   lyricsRawLine?: string;
   /** The raw line's start-bar offset (GPIF <Offset>); omitted when 0. */
   lyricsRawLineStartBar?: number;
+  /** The lyrics track's other non-empty lyric lines, sung on later passes of a repeat (feature per-pass-lyrics). Omitted when there are none. */
+  lyricsPassLines?: PassLyricRawLine[];
 }
 
 /**
@@ -41,6 +44,7 @@ const DERIVED_KEYS = [
   'lyricLineBreaks',
   'lyricsRawLine',
   'lyricsRawLineStartBar',
+  'lyricsPassLines',
 ] as const;
 
 export type MergedCatalogMeta = CatalogMeta & Record<string, unknown>;
