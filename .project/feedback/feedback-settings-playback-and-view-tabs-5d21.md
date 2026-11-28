@@ -55,3 +55,7 @@ View, Lyrics and Audio tabs. Code:
   say it's an alphaTab limitation). The visual metronome stays available.
   To settle at plan time: the defaults, and how today's single stored value
   maps onto the two. [artifacts: ui]
+- [ ] F008 **Move Count-in from Audio to Playback.** The tabs themselves are
+  fine, but Count-in belongs with the other playback settings (user,
+  2026-11-28: "i think count-in belongs under playback"). Fold it into the
+  Playback layout rework in F003. [artifacts: ui]
