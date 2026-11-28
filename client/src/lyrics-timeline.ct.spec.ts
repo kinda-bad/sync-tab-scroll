@@ -58,36 +58,49 @@ async function waitForReady(page: Page) {
   );
 }
 
-test("ticker shows a repeated bar's syllables again on the second pass, and later bars on time", async ({ mount, page }) => {
-  await mount(PlaybackEngineHarness, {
-    props: { gpFilePath: '/repeat.gp', trackIndex: 0, songOverrides: { lyricLineBreaks: [8] } },
+// Both ticker styles that read the playback order: Smooth (the default,
+// the horizontal view's band in the strip) and the step-by-step strip.
+const MODES = [
+  { scroll: 'glide', item: '.lyrics-overlay .hview-lyrics-item', marker: '.hview-lyrics-marker .lyrics-measure-marker-number', gap: '' },
+  { scroll: 'constant', item: '.lyrics-track .lyric-syllable', marker: '.lyrics-track .lyrics-measure-marker-number', gap: ' ' },
+] as const;
+
+for (const mode of MODES) {
+  test(`ticker (${mode.scroll}) shows a repeated bar's syllables again on the second pass, and later bars on time`, async ({ mount, page }) => {
+    await page.evaluate((scroll) => localStorage.setItem('sync-tab-scroll:lyrics-ticker-scroll', scroll), mode.scroll);
+    await mount(PlaybackEngineHarness, {
+      props: { gpFilePath: '/repeat.gp', trackIndex: 0, songOverrides: { lyricLineBreaks: [8] } },
+    });
+    await page.waitForSelector('.lyrics-overlay', { timeout: 20_000 });
+    const highlighted = page.locator(`${mode.item}.at-highlight`);
+
+    // First pass of bar 2.
+    await trigger(page, { currentTick: BAR + 100 });
+    await expect(highlighted).toHaveText(`three${mode.gap}`);
+
+    // Playback tick 3 bars in is bar 2 again (second pass), not bar 4.
+    await trigger(page, { currentTick: 3 * BAR + 100 });
+    await expect(highlighted).toHaveText(`three${mode.gap}`);
+    await trigger(page, { currentTick: 4 * BAR + 1920 + 100 });
+    await expect(highlighted).toHaveText(`six${mode.gap}`);
+
+    // Bar 4 is played at tick 5 * BAR (its written start is 3 * BAR).
+    await trigger(page, { currentTick: 5 * BAR + 100 });
+    await expect(highlighted).toHaveText(`seven${mode.gap}`);
   });
-  await page.waitForSelector('.lyrics-overlay', { timeout: 20_000 });
-  const highlighted = page.locator('.lyric-syllable.at-highlight');
 
-  // First pass of bar 2.
-  await trigger(page, { currentTick: BAR + 100 });
-  await expect(highlighted).toHaveText('three ');
-
-  // Playback tick 3 bars in is bar 2 again (second pass), not bar 4.
-  await trigger(page, { currentTick: 3 * BAR + 100 });
-  await expect(highlighted).toHaveText('three ');
-  await trigger(page, { currentTick: 4 * BAR + 1920 + 100 });
-  await expect(highlighted).toHaveText('six ');
-
-  // Bar 4 is played at tick 5 * BAR (its written start is 3 * BAR).
-  await trigger(page, { currentTick: 5 * BAR + 100 });
-  await expect(highlighted).toHaveText('seven ');
-});
-
-test('measure markers follow the playback order (bar numbers repeat on the second pass)', async ({ mount, page }) => {
-  await page.evaluate(() => localStorage.setItem('sync-tab-scroll:lyrics-measure-markers', 'on'));
-  await mount(PlaybackEngineHarness, {
-    props: { gpFilePath: '/repeat.gp', trackIndex: 0, songOverrides: { lyricLineBreaks: [8] } },
+  test(`measure markers (${mode.scroll}) follow the playback order (bar numbers repeat on the second pass)`, async ({ mount, page }) => {
+    await page.evaluate((scroll) => {
+      localStorage.setItem('sync-tab-scroll:lyrics-measure-markers', 'on');
+      localStorage.setItem('sync-tab-scroll:lyrics-ticker-scroll', scroll);
+    }, mode.scroll);
+    await mount(PlaybackEngineHarness, {
+      props: { gpFilePath: '/repeat.gp', trackIndex: 0, songOverrides: { lyricLineBreaks: [8] } },
+    });
+    await page.waitForSelector('.lyrics-overlay', { timeout: 20_000 });
+    await expect(page.locator(mode.marker)).toHaveText(['1', '2', '3', '2', '3', '4']);
   });
-  await page.waitForSelector('.lyrics-overlay', { timeout: 20_000 });
-  await expect(page.locator('.lyrics-measure-marker-number')).toHaveText(['1', '2', '3', '2', '3', '4']);
-});
+}
 
 test("lyric sheet converts an lrclib .lrc's recording times to tab time through the song's sync points", async ({ mount, page }) => {
   await mount(PlaybackEngineHarness, {

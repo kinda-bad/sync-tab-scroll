@@ -4,6 +4,7 @@ import type { MeasureBoundary } from './lyrics-gap-timing';
 import { loadStoredLyricsTickerFontSize, type LyricsTickerFontSize } from './lyrics-ticker-font-size-preference';
 import { loadStoredLyricsTickerPosition, type LyricsTickerPosition } from './lyrics-ticker-position-preference';
 import { loadStoredMeasureMarkers } from './lyrics-measure-markers-preference';
+import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
 import {
   loadStoredLyricsTickerAnchor,
   loadStoredLyricsTickerScroll,
@@ -75,6 +76,7 @@ export function createLyricsOverlay(
   // (motifs.css `.lyrics-overlay--top`), bottom being the class-less default.
   overlay.classList.toggle('lyrics-overlay--top', loadStoredLyricsTickerPosition() === 'top');
   function applyModeClasses(): void {
+    overlay.classList.toggle('lyrics-overlay--glide', scroll === 'glide');
     overlay.classList.toggle('lyrics-overlay--line', scroll === 'line');
     overlay.classList.toggle('lyrics-overlay--anchor-left', anchor === 'left');
   }
@@ -155,6 +157,39 @@ export function createLyricsOverlay(
   });
 
   let measureMarkersVisible = loadStoredMeasureMarkers();
+
+  // Smooth (glide) mode, the default (lyrics-ticker-scroll-modes, user
+  // 2026-11-28: "make the lyrics ticker on the original view use the same
+  // thing" as the horizontal view's band): the horizontal view's lyrics band
+  // fills the strip, its words gliding past a fixed line a quarter of the way
+  // in, each reaching it as it is sung. The step-by-step track stays in the
+  // strip, hidden and idle, only so the strip keeps the height its text
+  // needs (the top-position reserve and the bottom padding follow that
+  // height). The Anchor setting doesn't apply: the line sits where the
+  // horizontal view's playhead does, so three quarters of the strip shows
+  // what's coming.
+  let glideBand: LyricsOverlay | null = null;
+  let glidePlayhead: HTMLElement | null = null;
+  function applyGlide(): void {
+    const want = scroll === 'glide';
+    if (want && !glideBand) {
+      glideBand = createHorizontalLyricsBand(
+        api,
+        flat.map((syllable) => ({ text: syllable.text, at: syllable.tickPosition })),
+        overlay,
+        { unit: 'tick', measures },
+      );
+      glideBand.setMeasureMarkersVisible(measureMarkersVisible);
+      glidePlayhead = document.createElement('div');
+      glidePlayhead.className = 'lyrics-glide-playhead';
+      overlay.appendChild(glidePlayhead);
+    } else if (!want && glideBand) {
+      glideBand.destroy();
+      glideBand = null;
+      glidePlayhead?.remove();
+      glidePlayhead = null;
+    }
+  }
 
   let activeIndex = -1;
   let currentMeasure = -1;
@@ -339,7 +374,14 @@ export function createLyricsOverlay(
   placeholder.classList.add('at-highlight');
   centerActiveSyllable();
 
-  const handler = (e: { currentTick: number }) => updateActiveSyllable(e.currentTick);
+  // Idle in glide mode: the band follows playback on its own. On leaving
+  // glide mode the strip catches up from the player's current tick.
+  let lastTick: number | null = null;
+  const handler = (e: { currentTick: number }) => {
+    lastTick = e.currentTick;
+    if (scroll !== 'glide') updateActiveSyllable(e.currentTick);
+  };
+  applyGlide();
   api.playerPositionChanged.on(handler);
 
   // Recomputed on resize since the strip's/track's pixel geometry changes,
@@ -410,17 +452,21 @@ export function createLyricsOverlay(
     setScroll(value: LyricsTickerScroll) {
       scroll = value;
       applyModeClasses();
+      applyGlide();
+      if (scroll !== 'glide' && lastTick !== null) updateActiveSyllable(lastTick);
       applyVisibility();
       centerActiveSyllable();
     },
     setMeasureMarkersVisible(visible: boolean) {
       measureMarkersVisible = visible;
+      glideBand?.setMeasureMarkersVisible(visible);
       applyVisibility();
       // Markers change the track's widths, and an empty bar centers on its
       // marker only while markers are shown.
       centerActiveSyllable();
     },
     destroy() {
+      glideBand?.destroy();
       api.playerPositionChanged.off(handler);
       window.removeEventListener('resize', resizeHandler);
       reserveObserver.disconnect();

@@ -186,3 +186,29 @@
   background: var(--bg, #0a0a0a);
   opacity: 0.6;
 }
+
+/* The paged view's Smooth lyrics ticker (lyrics-overlay.ts glide mode):
+   the band above fills the ticker strip, which keeps its own position,
+   background and height. Its step-by-step track stays in the strip, hidden,
+   only to give the strip its height. */
+.lyrics-overlay--glide .lyrics-track {
+  visibility: hidden;
+}
+.lyrics-overlay--glide .hview-lyrics {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  font-size: inherit;
+  background: transparent;
+}
+.lyrics-glide-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--hview-playhead);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--live);
+  opacity: 0.8;
+  pointer-events: none;
+}

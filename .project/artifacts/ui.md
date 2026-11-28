@@ -626,9 +626,10 @@ The tabs in detail:
     song. That padding also follows the strip's real height (plus the
     bar and gap beneath it), so it holds at the larger font sizes.
   - **Scrolling** and **Anchor** (`lyrics-ticker-scroll-modes`): personal
-    controls for how the ticker moves — Scrolling: "Every syllable"
-    (default), "At the edges" or "One line at a time"; Anchor: "Center"
-    (default) or "Left" — each in a labeled `role="group"`, persisted
+    controls for how the ticker moves — Scrolling: "Smooth" (default
+    since 2026-11-28), "Every syllable", "At the edges" or "One line at a
+    time"; Anchor: "Center" (default) or "Left", shown only when Scrolling
+    isn't Smooth — each in a labeled `role="group"`, persisted
     client-side (`client/src/lyrics-ticker-motion-preference.ts`) and
     applied to the live ticker at once. Hints describe the chosen
     scrolling and say Left shows more of what's coming. Behavior:
@@ -905,8 +906,11 @@ identically regardless of which one they're on:
 
   **Scroll modes (`lyrics-ticker-scroll-modes`, 2026-11-27)**: two
   personal preferences (Settings › Lyrics, above) change how the strip
-  moves; the defaults (Center, Every syllable) are the behavior described
-  above. Everything here applies to the in-tab ticker only — not the
+  moves. Center with Every syllable is the behavior described above; the
+  default since 2026-11-28 is Smooth (below), which has no anchor (user,
+  2026-11-28: the horizontal view's lyrics "look great", so the paged
+  view's ticker should use the same thing). A device that had already
+  saved another style keeps it. Everything here applies to the in-tab ticker only — not the
   Lyrics part's full lyric sheet, nor the horizontal scroll view, which
   scrolls lyrics past its own fixed playhead.
   - **Anchor** — where the highlighted syllable is placed: **Center**
@@ -917,7 +921,20 @@ identically regardless of which one they're on:
     instead: the pre-singing placeholder, the active syllable, and an
     empty bar's marker (its left edge with the Left anchor) or the
     boundary before the next word.
-  - **Scrolling** — **Every syllable** (`constant`): the strip moves to
+  - **Scrolling** — **Smooth** (`glide`): the horizontal view's lyrics
+    band (Horizontal view, below) fills the ticker strip: every syllable
+    sits on one line by its position in the song and the line slides
+    right to left, extrapolated per animation frame, so each syllable's
+    left edge reaches a fixed playhead line (the view's `--live` line, a
+    quarter of the way in) as it is sung. Same highlight and bar-line
+    rules, same measure markers (lines at each bar). The strip keeps its
+    position, background, font-size steps and height (its step-by-step
+    track stays in it, hidden and idle, to hold the height the text
+    needs, so the reserved space at either position is unchanged).
+    Anchor doesn't apply: the playhead's quarter-way position leaves three
+    quarters of the strip for what's coming. No pre-singing placeholder;
+    the first words simply approach the line. **Every syllable**
+    (`constant`): the strip moves to
     put each new syllable on the anchor, as above. **At the edges**
     (`edge`): the strip holds still while the highlight walks along it,
     and pages only when the highlighted syllable comes within 10% of the
@@ -1002,8 +1019,10 @@ below). infrastructure.md Tab Rendering has the alphaTab settings.
   Bar. The lyrics band sits above the tab and takes about a third of the
   height, the tab the other two thirds (a starting point to tune). With no
   lyrics (toggled off, or a song with no lyric track) the tab takes the
-  whole height. The staff shrinks to fit its band, so it never scrolls up
-  and down. At Start the view is scrolled fully into view.
+  whole height. The staff is scaled to fit its band's height, both ways:
+  it shrinks (down to 60% of its starting scale) so it never scrolls up
+  and down, and grows (up to 3x, user 2026-11-28: "the tab though is
+  tiny") so it uses the band rather than sitting small in its middle. At Start the view is scrolled fully into view.
 - **Lyrics band**: replaces the single-line ticker in this view. The same
   syllables, in playback order, sit on one line by their position in the
   song, spaced apart only as much as their text needs, and slide right to
@@ -1012,7 +1031,8 @@ below). infrastructure.md Tab Rendering has the alphaTab settings.
   markers, when on, are lines at each bar). It follows the lyrics font
   size preference; the ticker's position, Scrolling and Anchor settings
   (`lyrics-ticker-scroll-modes`) apply to the in-tab ticker only, not to
-  this band, which always glides past the fixed playhead.
+  this band, which always glides past the fixed playhead. (The paged
+  view's ticker uses this same band in its default Smooth style.)
 - **Lyrics part**: the same layout with no tab band: the band alone,
   larger and vertically centered, with its own playhead, in place of the
   stacked sheet. Built from the song's GP lyric track when it has one,

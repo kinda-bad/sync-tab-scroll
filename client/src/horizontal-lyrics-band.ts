@@ -188,6 +188,20 @@ export function createHorizontalLyricsBand(
     show(shown);
   };
   window.addEventListener('resize', onResize);
+  // Also when the band itself changes size without a window resize: shown
+  // after being hidden (laid out at zero width), or its strip's font step
+  // changed (the paged view's Smooth ticker, lyrics-overlay.ts).
+  let lastWidth = band.clientWidth;
+  let lastFont = getComputedStyle(band).fontSize;
+  const sizeObserver = new ResizeObserver(() => {
+    const width = band.clientWidth;
+    const font = getComputedStyle(band).fontSize;
+    if (width === lastWidth && font === lastFont) return;
+    lastWidth = width;
+    lastFont = font;
+    onResize();
+  });
+  sizeObserver.observe(band);
 
   return {
     setVisible(visible: boolean) {
@@ -217,6 +231,7 @@ export function createHorizontalLyricsBand(
       api.playerPositionChanged.off(onPosition);
       api.playerStateChanged.off(onState);
       window.removeEventListener('resize', onResize);
+      sizeObserver.disconnect();
       band.remove();
     },
   };

@@ -348,7 +348,10 @@ test("turning the view off rebuilds the engine in the paged layout with the tick
       () => (window as unknown as Win).__getApi().settings.display.layoutMode,
     ),
   ).toBe(at.LayoutMode.Page);
-  await expect(page.locator(".hview-lyrics")).toHaveCount(0);
+  // The band survives only inside the ticker strip (its Smooth style), not
+  // as the horizontal view's own band, and the view's playhead is gone.
+  await expect(page.locator(".lyrics-overlay-container > .hview-lyrics")).toHaveCount(0);
+  await expect(page.locator(".hview-playhead")).toHaveCount(0);
 });
 
 test("the Lyrics part shows the same band alone, vertically centered, instead of the sheet", async ({
@@ -415,6 +418,35 @@ test("on a short landscape phone the staff shrinks to fit the tab band, so it ne
     .toBeLessThanOrEqual(0);
 });
 
+for (const [label, size] of [
+  ["a landscape phone", { width: 844, height: 390 }],
+  ["a tall desktop window", { width: 1280, height: 900 }],
+] as const) {
+  test(`on ${label} the staff grows to fill most of the tab band's height, never overflowing it`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await mountHorizontal(mount, page);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const scroll = document.querySelector(".tab-scroll") as HTMLElement;
+            const surface = document.querySelector(".at-surface") as HTMLElement;
+            return surface.offsetHeight / scroll.clientHeight;
+          }),
+        { timeout: 10_000 },
+      )
+      .toBeGreaterThan(0.8);
+    const fill = await page.evaluate(() => {
+      const scroll = document.querySelector(".tab-scroll") as HTMLElement;
+      return (document.querySelector(".at-surface") as HTMLElement).offsetHeight / scroll.clientHeight;
+    });
+    expect(fill).toBeLessThanOrEqual(1);
+  });
+}
+
 test("the early-stop point dims the sheet from the stop beat onward, and clearing it removes the dim", async ({
   mount,
   page,
@@ -473,4 +505,63 @@ test("turning a phone from portrait to landscape refits the staff to the shorter
       timeout: 5_000,
     })
     .toBeLessThan(6);
+});
+
+// The paged view's lyrics ticker in its Smooth (glide) scroll mode, the
+// default since 2026-11-28: the horizontal view's lyrics band inside the
+// ticker strip, gliding past a fixed line so each syllable reaches it as
+// it is sung.
+test.describe("the paged view's Smooth lyrics ticker", () => {
+  test("is the default: the strip holds the gliding band and a playhead line, and each syllable reaches the line as it is sung", async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mountHorizontal(mount, page, { horizontal: false });
+    await page.waitForSelector(".lyrics-overlay .hview-lyrics", { timeout: 20_000 });
+    await expect(page.locator(".lyrics-overlay")).toHaveClass(/lyrics-overlay--glide/);
+    await expect(page.locator(".lyrics-overlay .hview-lyrics-item")).toHaveCount(SYLLABLES);
+    // The step-by-step track stays only to hold the strip's height.
+    expect(
+      await page.locator(".lyrics-overlay .lyrics-track").evaluate((el) => getComputedStyle(el).visibility),
+    ).toBe("hidden");
+
+    await playUntil(page, BAR);
+    for (let i = 0; i < 4; i++) {
+      const check = await page.evaluate(() => {
+        const line = document.querySelector(".lyrics-glide-playhead")!.getBoundingClientRect();
+        const x = line.left + line.width / 2;
+        const items = Array.from(document.querySelectorAll(".lyrics-overlay .hview-lyrics-item"));
+        const active = items.findIndex((el) => el.classList.contains("at-highlight"));
+        return {
+          active,
+          activeLeft: items[active]?.getBoundingClientRect().left ?? NaN,
+          nextLeft: items[active + 1]?.getBoundingClientRect().left ?? NaN,
+          x,
+        };
+      });
+      expect(check.active).toBeGreaterThanOrEqual(0);
+      expect(check.activeLeft).toBeLessThanOrEqual(check.x + 8);
+      expect(check.nextLeft).toBeGreaterThan(check.x - 8);
+      await page.waitForTimeout(300);
+    }
+    await page.evaluate(() => (window as unknown as Win).__getApi().pause());
+  });
+
+  test("switching to Every syllable and back swaps the band for the step-by-step strip", async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mountHorizontal(mount, page, { horizontal: false });
+    await page.waitForSelector(".lyrics-overlay .hview-lyrics", { timeout: 20_000 });
+    await page.evaluate(() => (window as unknown as { __setLyricsScroll: (s: string) => void }).__setLyricsScroll("constant"));
+    await expect(page.locator(".lyrics-overlay .hview-lyrics")).toHaveCount(0);
+    await expect(page.locator(".lyrics-overlay")).not.toHaveClass(/lyrics-overlay--glide/);
+    expect(
+      await page.locator(".lyrics-overlay .lyrics-track").evaluate((el) => getComputedStyle(el).visibility),
+    ).toBe("visible");
+    await page.evaluate(() => (window as unknown as { __setLyricsScroll: (s: string) => void }).__setLyricsScroll("glide"));
+    await expect(page.locator(".lyrics-overlay .hview-lyrics-item")).toHaveCount(SYLLABLES);
+  });
 });
