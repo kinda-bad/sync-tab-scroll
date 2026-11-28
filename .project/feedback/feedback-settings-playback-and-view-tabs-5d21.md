@@ -12,12 +12,12 @@ View, Lyrics and Audio tabs. Code:
 `client/src/components/SettingsModal.svelte`; spec: ui.md Settings.
 
 ## UX
-- [ ] F001 **Playback: the number inputs don't say what they are.** The Early
+- [x] F001 **Playback: the number inputs don't say what they are.** The Early
   stop point and Lobby cursor inputs take a bar number (ui.md "Bars, not
   ticks"), but nothing next to the box says so. Each needs a visible label
   saying it's a measure (e.g. "Measure" before or in the box), not just a
   section heading or hint. [artifacts: ui]
-- [ ] F002 **Playback: the tab's layout and flow need work** (user: "overall the
+- [x] F002 **Playback: the tab's layout and flow need work** (user: "overall the
   layout/flow on this tab needs work"). No specifics yet; to settle at plan
   time with the user, likely together with F001 and the pick-a-measure
   feature (`pick-measure-from-tab`). [artifacts: ui]
@@ -55,7 +55,7 @@ View, Lyrics and Audio tabs. Code:
   say it's an alphaTab limitation). The visual metronome stays available.
   To settle at plan time: the defaults, and how today's single stored value
   maps onto the two. [artifacts: ui]
-- [ ] F008 **Move Count-in from Audio to Playback.** The tabs themselves are
+- [x] F008 **Move Count-in from Audio to Playback.** The tabs themselves are
   fine, but Count-in belongs with the other playback settings (user,
   2026-11-28: "i think count-in belongs under playback"). Fold it into the
   Playback layout rework in F002. [artifacts: ui]

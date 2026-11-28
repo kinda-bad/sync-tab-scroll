@@ -42,6 +42,13 @@
     wsClient?.send({ type: 'lobby-cursor-set', tickPosition: null });
   }
 
+  // Count-in (feedback-settings-playback-and-view-tabs-5d21 F008): moved
+  // here from Audio, with the other run-through settings. Host-only session
+  // setting, Session.countInEnabled.
+  function toggleCountIn() {
+    wsClient?.send({ type: 'count-in-set', enabled: !session?.countInEnabled });
+  }
+
   function toggleSpotlightMode() {
     wsClient?.send({ type: 'spotlight-mode-set', enabled: !session?.spotlightMode });
   }
@@ -91,9 +98,18 @@
   }
 </script>
 
+<!-- Playback (feedback-settings-playback-and-view-tabs-5d21 F001/F002/F008):
+     sections in the order of a run-through — where it starts, the count-in
+     before it, where it stops — then pointing at a bar and Spotlight. Each
+     section is a readout for everyone plus, for the host, its controls; a
+     non-host gets one note for the whole tab instead of one per section.
+     Every bar input carries a visible "Measure" label. -->
 <div class="settings-panel">
   {#if session}
-    <!-- Start marker: the readout is for everyone, the controls host-only. -->
+    {#if !isHost}
+      <p class="hint host-only-hint">Only the host can change these.</p>
+    {/if}
+
     <span class="section-label">Start marker <span class="host-badge" title="Only the host can change this">Host</span></span>
     {#if session.startMarkerBar !== null}
       <p class="hint">Stop returns to bar {session.startMarkerBar}.</p>
@@ -102,13 +118,24 @@
     {/if}
     {#if isHost}
       <div class="control-row">
-        <input type="number" min="1" step="1" bind:value={startMarkerInput} class="bar-input" aria-label="Start marker bar" />
+        <span class="measure-field">
+          <label class="field-label" for="settings-start-marker">Measure</label>
+          <input id="settings-start-marker" type="number" min="1" step="1" bind:value={startMarkerInput} class="bar-input" aria-label="Start marker measure" />
+        </span>
         <Button variant="ghost" label="Set start marker" onclick={setStartMarker} />
         <Button variant="ghost" label="Clear start marker" onclick={clearStartMarker} />
       </div>
       <p class="hint">Picking a song sets this from the song's default start bar, if it has one. Clicking the tab while stopped moves everyone's cursor for the next Start, without changing the marker.</p>
+    {/if}
+
+    <span class="section-label">Count-in <span class="host-badge" title="Only the host can change this">Host</span></span>
+    {#if isHost}
+      <div class="control-row">
+        <Button variant={session.countInEnabled ? 'riot' : 'ghost'} label={session.countInEnabled ? 'Count-in: On' : 'Count-in: Off'} onclick={toggleCountIn} />
+      </div>
+      <p class="hint">Everyone hears a bar of clicks before playback starts.</p>
     {:else}
-      <p class="hint host-only-hint">Only the host can change this.</p>
+      <p class="hint">Count-in is {session.countInEnabled ? 'on' : 'off'} for everyone.</p>
     {/if}
 
     <span class="section-label">Early stop point <span class="host-badge" title="Only the host can change this">Host</span></span>
@@ -121,13 +148,14 @@
     {/if}
     {#if isHost}
       <div class="control-row">
-        <input type="number" min="1" max={lastBar || undefined} step="1" bind:value={earlyStopInput} class="bar-input" aria-label="Early stop bar" disabled={!bars} />
+        <span class="measure-field">
+          <label class="field-label" for="settings-early-stop">Measure</label>
+          <input id="settings-early-stop" type="number" min="1" max={lastBar || undefined} step="1" bind:value={earlyStopInput} class="bar-input" aria-label="Early stop measure" disabled={!bars} />
+        </span>
         <Button variant="ghost" label="Set early-stop point" disabled={!bars} onclick={setEarlyStop} />
         <Button variant="ghost" label="Clear early-stop point" onclick={clearEarlyStop} />
       </div>
       <p class="hint">Everyone stops at the end of this bar, and the tab past it is dimmed.{#if !bars} Pick your part first, so the song is loaded and bars can be counted.{/if}</p>
-    {:else}
-      <p class="hint host-only-hint">Only the host can change this.</p>
     {/if}
 
     <span class="section-label">Lobby cursor <span class="host-badge" title="Only the host can change this">Host</span></span>
@@ -140,25 +168,41 @@
     {/if}
     {#if isHost}
       <div class="control-row">
-        <input type="number" min="1" max={lastBar || undefined} step="1" bind:value={lobbyCursorInput} class="bar-input" aria-label="Lobby cursor bar" disabled={!bars} />
+        <span class="measure-field">
+          <label class="field-label" for="settings-lobby-cursor">Measure</label>
+          <input id="settings-lobby-cursor" type="number" min="1" max={lastBar || undefined} step="1" bind:value={lobbyCursorInput} class="bar-input" aria-label="Lobby cursor measure" disabled={!bars} />
+        </span>
         <Button variant="ghost" label="Set lobby cursor" disabled={!bars} onclick={setLobbyCursor} />
         <Button variant="ghost" label="Clear" onclick={clearLobbyCursor} />
+      </div>
+      <p class="hint">Points everyone at a bar before playback starts. It resets when playback starts.{#if !bars} Pick your part first, so the song is loaded and bars can be counted.{/if}</p>
+    {/if}
+
+    <span class="section-label">Spotlight mode <span class="host-badge" title="Only the host can change this">Host</span></span>
+    {#if isHost}
+      <div class="control-row">
         <Button
           variant={session.spotlightMode ? 'riot' : 'ghost'}
           label={session.spotlightMode ? 'Spotlight mode: on' : 'Spotlight mode: off'}
           onclick={toggleSpotlightMode}
         />
       </div>
-      <p class="hint">
-        Spotlight mode forces every participant's view to follow the lobby cursor. Off: it's just a marker — cursor position and Spotlight state both reset when playback starts.{#if !bars} Pick your part first, so the song is loaded and bars can be counted.{/if}
-      </p>
+      <p class="hint">Spotlight mode forces every participant's view to follow the lobby cursor. Off: it's just a marker — cursor position and Spotlight state both reset when playback starts.</p>
+    {:else if session.spotlightMode}
+      <p class="hint">Spotlight is on: your view follows the host's cursor.</p>
     {:else}
-      {#if session.spotlightMode}
-        <p class="hint">Spotlight is on: your view follows the host's cursor.</p>
-      {/if}
-      <p class="hint host-only-hint">Only the host can change this.</p>
+      <p class="hint">Spotlight is off: you can look around the tab on your own.</p>
     {/if}
   {:else}
     <p class="hint">Connecting…</p>
   {/if}
 </div>
+
+<style>
+  /* Keeps a bar input next to its "Measure" label when the row wraps. */
+  .measure-field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+</style>

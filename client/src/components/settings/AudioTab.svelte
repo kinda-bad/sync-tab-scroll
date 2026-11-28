@@ -122,10 +122,6 @@
     trackMutes = { ...trackMutes, ...next };
   }
 
-  function toggleCountIn() {
-    wsClient?.send({ type: 'count-in-set', enabled: !session?.countInEnabled });
-  }
-
   // T017: host-only session-wide audio-source switch (datamodel.md
   // Session.playbackSource). Guarded against sending while playback runs — the
   // control is also disabled in that state, but the guard keeps the send honest.
@@ -162,22 +158,6 @@
       </p>
     {:else}
       <p class="hint">Audio source: {session.playbackSource === 'recording' ? 'Recording' : 'Synth'} (set by host).</p>
-    {/if}
-  {/if}
-
-  {#if session}
-    <span class="section-label">Count-in <span class="host-badge" title="Only the host can change this">Host</span></span>
-    {#if isHost}
-      <div class="control-row">
-        <Button
-          variant={session.countInEnabled ? 'riot' : 'ghost'}
-          label={session.countInEnabled ? 'Count-in: On' : 'Count-in: Off'}
-          onclick={toggleCountIn}
-        />
-      </div>
-      <p class="hint">Everyone hears a bar of clicks before playback starts.</p>
-    {:else}
-      <p class="hint">Count-in is {session.countInEnabled ? 'on' : 'off'} for everyone. Only the host can change this.</p>
     {/if}
   {/if}
 

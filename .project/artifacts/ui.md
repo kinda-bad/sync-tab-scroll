@@ -388,14 +388,16 @@ on one line down to 360px-wide screens. People is the default tab.
 it sits in: every host-only section label carries a small **"Host"**
 badge (`.host-badge`, titled "Only the host can change this"), shown to
 everyone. Non-hosts see the section's current value as a readout plus
-"Only the host can change this." (or an equivalent sentence), never a
-control they can't use, and never nothing — so a non-host looking for
-Count-in finds it, sees it's on, and sees why they can't flip it.
+"Only the host can change this." (or an equivalent sentence; the Playback
+tab, all host settings, says it once at the top: "Only the host can change
+these."), never a control they can't use, and never nothing — so a
+non-host looking for Count-in finds it, sees it's on, and sees why they
+can't flip it.
 Personal sections carry no badge; their hints keep the personal scope
 plain ("Only you hear your metronome.").
 
 **Bars, not ticks.** The Lobby cursor and Early stop point take and show
-bars, like the Start marker. Each bar input shows its current session value, and
+bars, like the Start marker, each input labeled "Measure" on screen. Each bar input shows its current session value, and
 goes back to 1 when that value is cleared (user, 2026-11-28); it changes
 only when the session value does, so typing isn't overwritten. The server never parses the score, so the
 client converts: `client/src/bar-tick.ts` holds the loaded song's bars in
@@ -423,15 +425,16 @@ change it:
 | Make host / Remove / Decline request | Settings › People | Host | session |
 | Request to become host | Settings › People | Non-host, own row | session |
 | Start marker | Settings › Playback | Host (badge) | session |
+| Count-in | Settings › Playback | Host (badge) | session |
 | Early stop point (bar) | Settings › Playback | Host (badge) | session |
-| Lobby cursor (bar) + Spotlight mode | Settings › Playback | Host (badge) | session |
+| Lobby cursor (bar) | Settings › Playback | Host (badge) | session |
+| Spotlight mode | Settings › Playback | Host (badge) | session |
 | Theme (dropdown + light/dark) | Settings › View | Anyone | this device |
 | Bars per row — just you | Settings › View | Anyone | this device |
 | Bars per row — for everyone | Settings › View | Host (badge) | session |
 | Horizontal view | Settings › View | Anyone | this device |
 | Lyrics ticker font size, position, scrolling, anchor, measure markers | Settings › Lyrics | Anyone | this device |
 | Audio source (Synth / Recording) | Settings › Audio | Host (badge) | session |
-| Count-in | Settings › Audio | Host (badge) | session |
 | Metronome: visual, audible | Settings › Audio | Anyone | this device |
 | Tracks: mute, solo, mute all | Settings › Audio | Anyone | this device |
 | Join code (copy) | Bar, identity | Anyone | — |
@@ -502,20 +505,38 @@ The tabs in detail:
 
   This is the default tab, and it holds only the participant list.
 - **Playback**: host-controlled run-through settings broadcast to everyone,
-  each with a Host badge and a readout for everyone:
+  each with a Host badge and a readout for everyone. The sections run in
+  the order of a run-through (feedback-settings-playback-and-view-tabs-5d21
+  F002, guess 2026-11-28): where it starts, the count-in before it, where
+  it stops, then pointing at a bar and Spotlight. A non-host sees one note
+  at the top, "Only the host can change these.", instead of one per
+  section. **Every bar input has a visible "Measure" label** in front of it
+  (a `<label for>`, kept on the same line as its input when the row wraps;
+  F001), and its accessible name says the same ("Start marker measure",
+  "Early stop measure", "Lobby cursor measure"):
   - **Start marker** (`per-song-default-start-point`, Host badge): the bar every Stop
     returns to (Default start point and start marker, above), shown to
     everyone ("Stop returns to bar 9." / "No start marker. Stop returns to
-    bar 1."). For the host only, a wrapping control row with a bar-number
+    bar 1."). For the host only, a wrapping control row with the Measure
     input, "Set start marker", and "Clear start marker", writing
     `Session.startMarkerBar` (datamodel.md; `null` = cleared) — the same
     input/Set/Clear shape as the early stop point and lobby cursor below. A host-only hint says picking a song sets it from the song's
     default start bar, and that clicking the tab while stopped moves
     everyone's cursor without changing the marker. Reset on song change to
     the new song's `defaultStartBar`.
+  - **Count-in** (Host badge; moved here from Audio, F008): the host-only
+    "Count-in" toggle, setting `Session.countInEnabled` (datamodel.md;
+    wired to alphaTab's `countInVolume` in `playback-sync.ts`,
+    infrastructure.md), with the hint "Everyone hears a bar of clicks
+    before playback starts." Non-hosts see a readout instead ("Count-in is
+    on for everyone."). The metronome is a personal preference and stays
+    under Audio: a user-confirmed reversal (2026-07-04) of the original
+    host-controlled `Session.metronomeEnabled` design, since each
+    participant's own alphaTab instance generates the clicks locally, so
+    nobody else is affected and the server has no reason to know.
   - **Early stop point** (`host-set-early-stop-point-for`, Host badge): a
-    host-only control to stop early, after a chosen bar — a bar input,
-    "Set early-stop point" and "Clear early-stop point" — writing
+    host-only control to stop early, after a chosen bar — the Measure
+    input, "Set early-stop point" and "Clear early-stop point" — writing
     `Session.earlyStopTick` (datamodel.md; `null` = no stop point set) as
     the tick where that bar's first pass **ends** ("stop after bar N"). The
     readout, shown to everyone, reads "Playback stops after bar 16." or
@@ -530,19 +551,23 @@ The tabs in detail:
   - **Lobby cursor** (Host badge): the readout (lets the host point at a
     bar for others to see before playback starts — visible to every
     participant, "Host is pointing at bar 12.") and, for the host only, a
-    wrapping control row: bar input, "Set lobby cursor", "Clear", and the
-    "Spotlight mode" toggle. The bar is sent as the tick where its first
-    pass starts (the same first-pass rule as the Start marker). Non-hosts
-    also see "Spotlight is on: your view follows the host's cursor." while
-    it's on.
+    wrapping control row: the Measure input, "Set lobby cursor" and
+    "Clear", with the hint "Points everyone at a bar before playback
+    starts. It resets when playback starts." The bar is sent as the tick
+    where its first pass starts (the same first-pass rule as the Start
+    marker).
+  - **Spotlight mode** (Host badge; its own section since F002, it used to
+    share the lobby cursor's row): the host's "Spotlight mode: on/off"
+    toggle. Non-hosts see "Spotlight is on: your view follows the host's
+    cursor." or "Spotlight is off: you can look around the tab on your
+    own."
     While Spotlight mode is on, the lobby cursor forces every
     participant's view to follow it; while off, each participant is free
     to browse their own rendered tab independently, and the lobby
     cursor's tick is shown only as an informational readout (not applied
     to anyone's view). Spotlight mode resets to off when playback starts,
-    same as the lobby cursor itself resetting to null. This relationship
-    is no longer explained only here: a host-only hint paragraph under
-    the controls carries it in-UI ("Spotlight mode forces every
+    same as the lobby cursor itself resetting to null. A host-only hint
+    under the toggle carries this in-UI ("Spotlight mode forces every
     participant's view to follow the lobby cursor. Off: it's just a
     marker — cursor position and Spotlight state both reset when playback
     starts.").
@@ -660,16 +685,6 @@ The tabs in detail:
     — Synth or Recording for the host (disabled while playback runs,
     "Stop playback to change the audio source."), a read-only "Audio
     source: Recording (set by host)." for everyone else.
-  - **Count-in** (Host badge): the host-only "Count-in" toggle, setting
-    `Session.countInEnabled` (datamodel.md; wired to alphaTab's
-    `countInVolume` in `playback-sync.ts`, infrastructure.md), with the
-    hint "Everyone hears a bar of clicks before playback starts."
-    Non-hosts see a readout instead ("Count-in is on for everyone. Only
-    the host can change this."). The metronome sits next to it but is a
-    personal preference (below), a user-confirmed reversal (2026-07-04) of the
-    original host-controlled `Session.metronomeEnabled` design: each
-    participant's own alphaTab instance generates the clicks locally, so
-    nobody else is affected and the server has no reason to know.
   - **Metronome**: two personal toggles in one labeled `role="group"`
     ("Metronome"), visible to **every** participant (not host-gated)
     (feedback-settings-playback-and-view-tabs-5d21 F007; until then one

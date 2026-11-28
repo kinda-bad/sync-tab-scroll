@@ -40,7 +40,7 @@ test('Playback tab: the host sets the early stop point by bar, sent as the tick 
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
 
   await component.getByRole('button', { name: 'Playback' }).click();
-  await component.getByRole('spinbutton', { name: 'Early stop bar' }).fill('6');
+  await component.getByRole('spinbutton', { name: 'Early stop measure' }).fill('6');
   await component.getByRole('button', { name: 'Set early-stop point' }).click();
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: { type: string }[] }).__sentMessages);
@@ -60,7 +60,7 @@ test('Playback tab: a bar past the end of the song sends nothing', async ({ moun
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
 
   await component.getByRole('button', { name: 'Playback' }).click();
-  await component.getByRole('spinbutton', { name: 'Early stop bar' }).fill('9');
+  await component.getByRole('spinbutton', { name: 'Early stop measure' }).fill('9');
   await component.getByRole('button', { name: 'Set early-stop point' }).click();
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: { type: string }[] }).__sentMessages);

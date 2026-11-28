@@ -72,13 +72,13 @@ test('host-only sections carry a "Host" badge, shown to non-hosts too', async ({
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1', barTicks: EIGHT_BARS } });
 
   await component.getByRole('button', { name: 'Playback', exact: true }).click();
-  for (const name of ['Start marker', 'Early stop point', 'Lobby cursor']) {
+  for (const name of ['Start marker', 'Count-in', 'Early stop point', 'Lobby cursor', 'Spotlight mode']) {
     await expect(component.locator('.section-label', { hasText: name }).locator('.host-badge')).toHaveText('Host');
   }
-  await expect(component.getByText('Only the host can change this.')).toHaveCount(3);
+  // One note for the whole tab, not one per section (F002).
+  await expect(component.getByText('Only the host can change these.')).toHaveCount(1);
 
   await component.getByRole('button', { name: 'Audio', exact: true }).click();
-  await expect(component.locator('.section-label', { hasText: 'Count-in' }).locator('.host-badge')).toHaveText('Host');
   // Personal settings carry no badge.
   await expect(component.locator('.section-label', { hasText: 'Metronome' }).locator('.host-badge')).toHaveCount(0);
 });
@@ -203,34 +203,60 @@ test('Playback tab: a member sees the lobby cursor as a bar, and no control they
   await expect(component.getByRole('button', { name: 'Set lobby cursor' })).toHaveCount(0);
   await expect(component.getByRole('button', { name: /Spotlight mode/ })).toHaveCount(0);
   await expect(component.getByRole('spinbutton')).toHaveCount(0);
-
-  await component.getByRole('button', { name: 'Audio' }).click();
-  await expect(component.getByText('Count-in is off for everyone. Only the host can change this.')).toBeVisible();
+  await expect(component.getByText('Count-in is off for everyone.')).toBeVisible();
   await expect(component.getByRole('button', { name: /Count-in:/ })).toHaveCount(0);
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
   expect(sent).toEqual([]);
 });
 
-test('Playback tab: the host sees lobby-cursor and Spotlight controls; Count-in and Metronome sit together under Audio', async ({ mount }) => {
+// feedback-settings-playback-and-view-tabs-5d21 F002/F008: the Playback tab
+// runs in the order of a run-through (where it starts, the count-in before
+// it, where it stops, then pointing at a bar), with Count-in moved here from
+// Audio and Spotlight mode its own section.
+test('Playback tab: sections run Start marker, Count-in, Early stop point, Lobby cursor, Spotlight mode', async ({ mount }) => {
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
+
+  await component.getByRole('button', { name: 'Playback' }).click();
+  const labels = await component.locator('.section-label').evaluateAll((els) => els.map((e) => e.firstChild?.textContent?.trim() ?? ''));
+  expect(labels).toEqual(['Start marker', 'Count-in', 'Early stop point', 'Lobby cursor', 'Spotlight mode']);
+});
+
+test('Playback tab: the host sees lobby-cursor, Spotlight and Count-in controls; Audio keeps the metronome but not Count-in', async ({ mount }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
 
   await component.getByRole('button', { name: 'Playback' }).click();
   await expect(component.getByText('Set lobby cursor')).toBeVisible();
   await expect(component.getByText('Clear', { exact: true })).toBeVisible();
   await expect(component.getByText(/Spotlight mode:/)).toBeVisible();
-  await expect(component.getByText(/Count-in:/)).toHaveCount(0);
+  await expect(component.getByRole('button', { name: /Count-in:/ })).toBeVisible();
 
   await component.getByRole('button', { name: 'Audio' }).click();
-  await expect(component.getByText(/Count-in:/)).toBeVisible();
+  await expect(component.getByText(/Count-in/)).toHaveCount(0);
   await expect(component.getByRole('group', { name: 'Metronome' })).toBeVisible();
+});
+
+// feedback-settings-playback-and-view-tabs-5d21 F001: each bar input says
+// it takes a measure, with a visible label tied to the input.
+test('Playback tab: every bar input has a visible "Measure" label tied to it', async ({ mount }) => {
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
+  await component.getByRole('button', { name: 'Playback' }).click();
+
+  const labels = component.locator('label', { hasText: /^Measure$/ });
+  await expect(labels).toHaveCount(3);
+  for (const label of await labels.all()) {
+    await expect(label).toBeVisible();
+    const id = await label.getAttribute('for');
+    expect(id).toBeTruthy();
+    await expect(component.locator(`input#${id}[type="number"]`)).toBeVisible();
+  }
 });
 
 test('Playback tab: the host sets the lobby cursor by bar, sent as that bar\'s start tick', async ({ mount, page }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
   await component.getByRole('button', { name: 'Playback' }).click();
 
-  await component.getByRole('spinbutton', { name: 'Lobby cursor bar' }).fill('5');
+  await component.getByRole('spinbutton', { name: 'Lobby cursor measure' }).fill('5');
   await component.getByRole('button', { name: 'Set lobby cursor' }).click();
   await page.waitForTimeout(300);
 
@@ -242,7 +268,7 @@ test('Playback tab: with no song loaded on this device, the bar inputs are disab
   const component = await mount(SettingsModalHarness, { props: { session: baseSession({ lobbyCursorTick: 960 }), selfParticipantId: 'host-1' } });
   await component.getByRole('button', { name: 'Playback' }).click();
 
-  await expect(component.getByRole('spinbutton', { name: 'Lobby cursor bar' })).toBeDisabled();
+  await expect(component.getByRole('spinbutton', { name: 'Lobby cursor measure' })).toBeDisabled();
   await expect(component.getByRole('button', { name: 'Set lobby cursor' })).toBeDisabled();
   await expect(component.getByRole('button', { name: 'Set early-stop point' })).toBeDisabled();
   await expect(component.getByText(/Pick your part first/).first()).toBeVisible();
@@ -268,7 +294,7 @@ test('button label reflects countInEnabled', async ({ mount }) => {
     props: { session: baseSession({ countInEnabled: true }), selfParticipantId: 'host-1' },
   });
 
-  await component.getByRole('button', { name: 'Audio' }).click();
+  await component.getByRole('button', { name: 'Playback' }).click();
   await expect(component.getByText('Count-in: On')).toBeVisible();
 });
 
@@ -578,7 +604,7 @@ test('clicking Count-in sends count-in-set with the flipped value', async ({ mou
     props: { session: baseSession({ countInEnabled: true }), selfParticipantId: 'host-1' },
   });
 
-  await component.getByRole('button', { name: 'Audio' }).click();
+  await component.getByRole('button', { name: 'Playback' }).click();
   await component.getByText('Count-in: On').click();
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
@@ -733,9 +759,9 @@ test("the host's Playback tab bar inputs each have an accessible name", async ({
   await component.getByRole('button', { name: 'Playback' }).click();
 
   await expect(component.getByRole('spinbutton')).toHaveCount(3);
-  await expect(component.getByRole('spinbutton', { name: 'Start marker bar' })).toBeVisible();
-  await expect(component.getByRole('spinbutton', { name: 'Lobby cursor bar' })).toBeVisible();
-  await expect(component.getByRole('spinbutton', { name: 'Early stop bar' })).toBeVisible();
+  await expect(component.getByRole('spinbutton', { name: 'Start marker measure' })).toBeVisible();
+  await expect(component.getByRole('spinbutton', { name: 'Lobby cursor measure' })).toBeVisible();
+  await expect(component.getByRole('spinbutton', { name: 'Early stop measure' })).toBeVisible();
 });
 
 /**
@@ -749,7 +775,7 @@ test('rapidly clicking "Set lobby cursor" debounces to a single lobby-cursor-set
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
   await component.getByRole('button', { name: 'Playback' }).click();
 
-  const input = component.getByRole('spinbutton', { name: 'Lobby cursor bar' });
+  const input = component.getByRole('spinbutton', { name: 'Lobby cursor measure' });
   const setButton = component.getByRole('button', { name: 'Set lobby cursor' });
 
   await input.fill('2');
@@ -771,7 +797,7 @@ test('rapidly clicking "Set lobby cursor" debounces to a single lobby-cursor-set
  * feedback (feedback-settings-modal-followup-d914,
  * tasks-settings-modal-followup-bbd2 T001-T003).
  */
-test('shows a Spotlight-mode hint under the Lobby cursor group', async ({ mount }) => {
+test('shows a Spotlight-mode hint in the Spotlight mode section', async ({ mount }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1' } });
   await component.getByRole('button', { name: 'Playback' }).click();
 
@@ -1116,9 +1142,9 @@ test('an old "Metronome: On" shows as both visual and audible on', async ({ moun
 // that value is cleared (user, 2026-11-28: after clearing a start marker
 // "the value in the box still shows the old value. it should reset it to 1").
 for (const { name, set } of [
-  { name: 'Start marker bar', set: { startMarkerBar: 5 } },
-  { name: 'Lobby cursor bar', set: { lobbyCursorTick: 4 * BAR } },
-  { name: 'Early stop bar', set: { earlyStopTick: 5 * BAR } },
+  { name: 'Start marker measure', set: { startMarkerBar: 5 } },
+  { name: 'Lobby cursor measure', set: { lobbyCursorTick: 4 * BAR } },
+  { name: 'Early stop measure', set: { earlyStopTick: 5 * BAR } },
 ] as const) {
   test(`the ${name} input follows the session value and resets to 1 when it's cleared`, async ({ mount, page }) => {
     const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
