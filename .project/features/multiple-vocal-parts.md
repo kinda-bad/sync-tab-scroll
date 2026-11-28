@@ -25,8 +25,14 @@ To decide:
 - Where backing lyrics come from: another vocal track's lyric line in the
   `.gp` (a backing-vocals track, or a second line on the lead track), and
   how the pipeline finds and names them (meta fields per vocal part).
-  Related: Q18 from 2026-11-27 (should backing or harmony vocals with no
-  lyric line get notes too?).
+- **Open: notes for backing vocals with no lyric text.** The vocal tracks
+  added to Low and Lazy Eye on 2026-11-27 hold only the lead melody, one
+  note per sung syllable. Backing vocals, harmonies and "oohs" with no
+  lyric text in the tab got no notes (e.g. Nikki Monninger's backing parts
+  on Lazy Eye). Should they get notes too (a second vocal track, or extra
+  notes), so a harmony singer has something to follow? Decide together
+  with how backing lyrics are shown (user, 2026-11-28: no changes for now;
+  part names "David Lowery (Vocals)" and "Brian Aubert (Vocals)" stay).
 - How overlapping words lay out when two parts sing at once: in the
   single-line ticker and the Smooth/horizontal band (stack two rows? a
   thinner second row?), and in the full lyric sheet.
