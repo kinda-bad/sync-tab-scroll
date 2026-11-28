@@ -2,7 +2,9 @@
   import { toastStore } from '../toast-store';
 </script>
 
-<div class="toasts">
+<!-- A polite live region: a new or replaced toast is announced once,
+     without interrupting (session-toasts.ts, menu-consolidation). -->
+<div class="toasts" role="status" aria-live="polite">
   {#each $toastStore as toast (toast.id)}
     <div class="toast">{toast.message}</div>
   {/each}
@@ -14,7 +16,9 @@
     /* Clears the persistent Bar (brand.md) — toasts stack above it, not
        underneath or overlapping. */
     bottom: calc(var(--bar-height-live, var(--bar-height)) + var(--space-6));
-    right: var(--space-4);
+    /* Bottom-left: the desktop Menu is a right-side panel, and a toast
+       about a setting should stay visible beside it (menu-consolidation). */
+    left: var(--space-4);
     display: flex;
     flex-direction: column-reverse;
     gap: var(--space-2);
@@ -22,7 +26,7 @@
        this app's lyrics-overlay z-index: 1001, see motifs.css) — toasts
        have to stay on top of the persistent tab/lyrics engine regardless. */
     z-index: 1010;
-    max-width: 20rem;
+    max-width: min(20rem, calc(100vw - 2 * var(--space-4)));
   }
 
   .toast {

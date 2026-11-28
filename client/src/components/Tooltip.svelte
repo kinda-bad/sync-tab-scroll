@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   // T001 (tasks-hover-long-press-tooltip-for-i-9124.md): standalone popover
   // shown by a hosting control (e.g. Button.svelte's iconOnly mode) on
   // hover/long-press, per ui.md's "Bar controls are icon-based" paragraph.
@@ -18,12 +19,24 @@
 
   let left = 0;
   let top = 0;
+  let tipEl: HTMLSpanElement | undefined;
+  const EDGE_GAP = 4;
 
-  function reposition(el: HTMLElement | undefined): void {
+  // Above the anchor, or above its whole tooltip boundary when it sits in
+  // one (the Bar's .bar-wrap): at phone widths the Bar's identity shares the
+  // row, and a tooltip just above the button covered the song title
+  // (phone-playback-layout-fixes item 2). Clamped to the viewport's width,
+  // so a long label near an edge isn't cut off.
+  async function reposition(el: HTMLElement | undefined): Promise<void> {
     if (!el) return;
     const rect = el.getBoundingClientRect();
+    const boundary = el.closest('[data-tooltip-boundary]')?.getBoundingClientRect();
     left = rect.left + rect.width / 2;
-    top = rect.top - 8;
+    top = Math.min(rect.top, boundary?.top ?? rect.top) - 8;
+    await tick();
+    if (!tipEl) return;
+    const half = tipEl.getBoundingClientRect().width / 2;
+    left = Math.min(Math.max(left, half + EDGE_GAP), window.innerWidth - half - EDGE_GAP);
   }
 
   $: if (visible) reposition(anchor);
@@ -41,7 +54,7 @@
 </script>
 
 {#if visible}
-  <span class="tooltip" role="tooltip" use:portal style="left: {left}px; top: {top}px;">{label}</span>
+  <span class="tooltip" role="tooltip" bind:this={tipEl} use:portal style="left: {left}px; top: {top}px;">{label}</span>
 {/if}
 
 <style>

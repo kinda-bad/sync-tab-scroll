@@ -9,15 +9,15 @@ test('host Start/Pause/Resume/Stop transitions are reflected for a joined member
   // (recording-aligned, recording-skewed, both lyrics-less) that
   // `readdirSync` now lists alphabetically ahead of "Synthetic Test Song" —
   // `.first()` started selecting a lyrics-less song, permanently disabling
-  // the Lyrics "Select" button below and timing out. Select the specific
+  // the Lyrics part row below and timing out. Select the specific
   // song this test actually needs (it has both an instrument part and a
   // lyrics track) instead of relying on catalog order.
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click();
-  await page.getByRole('button', { name: 'Select' }).first().click(); // the (only) instrument part — selecting a part auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click();
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // the (only) instrument part — selecting a part auto-closes the modal
   const hostSession = await readStoredSession(page);
 
   const { context: memberContext, page: memberPage } = await joinSessionAsMember(browser, 'Member', hostSession.code);
-  await memberPage.getByRole('button', { name: 'Select' }).last().click(); // Lyrics — auto-closes the modal
+  await memberPage.getByRole('button', { name: 'Lyrics', exact: true }).click(); // Lyrics — auto-closes the modal
 
   // Drive readiness past the audio-decode gate (see single-participant.spec.ts's scope note).
   await sendAsParticipant(hostSession, { type: 'readiness-update', readiness: 'ready' });
@@ -56,14 +56,14 @@ test('host removing a participant removes them from the other participant list, 
   // participant has both a song and a part — which also blocks the
   // settings-cog control behind its backdrop. Select both first — picking
   // a part auto-closes the modal — so the cog can be reached.
-  await page.getByRole('button', { name: 'Select' }).first().click();
-  await page.getByRole('button', { name: 'Select' }).first().click(); // the (only) instrument part
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click();
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // the (only) instrument part
 
   const { context: memberContext, page: memberPage } = await joinSessionAsMember(browser, 'Member', (await readStoredSession(page)).code);
 
   // The participant list now lives behind the settings-cog modal's
   // Participants tab (SettingsModal.svelte), not inline in the Lobby body.
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.getByText('Member', { exact: true })).toBeVisible({ timeout: 10_000 });
 
   // Drive the real UI control (tasks-defects-followup-c196.md T002) rather

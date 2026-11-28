@@ -4,12 +4,12 @@ import { createSessionAsHost, joinSessionAsMember, readStoredSession } from './h
 async function setUpHostAndMember(page: import('@playwright/test').Page, browser: import('@playwright/test').Browser) {
   await createSessionAsHost(page, 'Host');
   // See host-controls.spec.ts (T023/T024) for why this can't be `.first()`.
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click();
-  await page.getByRole('button', { name: 'Select' }).first().click(); // the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click();
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // the (only) instrument part — auto-closes the modal
   const hostSession = await readStoredSession(page);
 
   const { context: memberContext, page: memberPage } = await joinSessionAsMember(browser, 'Member', hostSession.code);
-  await memberPage.getByRole('button', { name: 'Select' }).last().click(); // Lyrics — auto-closes the modal
+  await memberPage.getByRole('button', { name: 'Lyrics', exact: true }).click(); // Lyrics — auto-closes the modal
 
   return { memberContext, memberPage, hostSession };
 }
@@ -17,14 +17,14 @@ async function setUpHostAndMember(page: import('@playwright/test').Page, browser
 test('the host can directly delegate host privileges to a connected member', async ({ page, browser }) => {
   const { memberContext, memberPage } = await setUpHostAndMember(page, browser);
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.getByText('Member', { exact: true })).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Make host' }).click();
 
   // Host-only controls move to the new host and disappear from the old one:
   // the new host (member) now sees "Make host" on the old host's row, and
   // the old host (now a member) sees "Request to become host" on their own.
-  await memberPage.getByRole('button', { name: 'Settings' }).click();
+  await memberPage.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(memberPage.getByRole('button', { name: 'Make host' })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('button', { name: 'Request to become host' })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('button', { name: 'Make host' })).toHaveCount(0);
@@ -35,10 +35,10 @@ test('the host can directly delegate host privileges to a connected member', asy
 test('a member can request host and the host grants it by clicking Make host', async ({ page, browser }) => {
   const { memberContext, memberPage } = await setUpHostAndMember(page, browser);
 
-  await memberPage.getByRole('button', { name: 'Settings' }).click();
+  await memberPage.getByRole('button', { name: 'Menu', exact: true }).click();
   await memberPage.getByRole('button', { name: 'Request to become host' }).click();
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Decline' })).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Make host' }).click();
 
@@ -54,10 +54,10 @@ test('a member can request host and the host grants it by clicking Make host', a
 test('the host can decline a request without transferring host privileges', async ({ page, browser }) => {
   const { memberContext, memberPage, hostSession } = await setUpHostAndMember(page, browser);
 
-  await memberPage.getByRole('button', { name: 'Settings' }).click();
+  await memberPage.getByRole('button', { name: 'Menu', exact: true }).click();
   await memberPage.getByRole('button', { name: 'Request to become host' }).click();
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   const declineButton = page.getByRole('button', { name: 'Decline' });
   await expect(declineButton).toBeVisible({ timeout: 10_000 });
   await declineButton.click();

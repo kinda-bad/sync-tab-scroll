@@ -3,10 +3,11 @@ import SettingsModalHarness from './test-harness/SettingsModalHarness.svelte';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 
 // T021 (feedback-recording-mode-metronome-lock-reconsidered-c415 F001): the
-// personal Metronome preference toggle is no longer force-disabled while
-// Session.playbackSource === 'recording' — it stays interactive and still
-// drives the beat widget's visual component (metronomeStore, consumed by
-// BeatWidget via App.svelte, untouched by this change).
+// personal metronome is not force-disabled while Session.playbackSource ===
+// 'recording'. Since feedback-settings-playback-and-view-tabs-5d21 F007 the
+// visual and audible metronome are separate settings: the visual one, which
+// drives the beat widget (visualMetronomeStore, consumed by BeatWidget via
+// App.svelte), stays interactive.
 
 function withParts(overrides: Partial<Session> = {}): Session {
   return {
@@ -49,16 +50,16 @@ function recordingSong(): CatalogSong {
   };
 }
 
-test('Audio tab: the Metronome toggle stays enabled and interactive during recording-mode playback', async ({ mount, page }) => {
+test('Audio tab: the visual metronome toggle stays enabled and interactive during recording-mode playback', async ({ mount, page }) => {
   const component = await mount(SettingsModalHarness, {
     props: { session: withParts({ playbackSource: 'recording' }), selfParticipantId: 'member-1', catalog: [recordingSong()] },
   });
   await component.getByRole('button', { name: 'Audio' }).click();
 
-  const toggle = component.getByRole('button', { name: /Metronome:/ });
+  const toggle = component.getByRole('button', { name: /^Visual:/ });
   await expect(toggle).toBeEnabled();
 
   await toggle.click();
-  const stored = await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome'));
+  const stored = await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome-visual'));
   expect(stored).toBe('on');
 });

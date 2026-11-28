@@ -3,7 +3,7 @@ import type * as at from '@coderline/alphatab';
 import { PlayerMode } from '@coderline/alphatab';
 import { playbackOrderOf, unrollSyllables, type CatalogSong, type PassLyricLine, type PlacedSyllable, type PlaybackOrder, type Session } from '@sync-tab-scroll/shared';
 import { createTabRenderer, isTheme, setTheme, switchTrack, type Theme } from './tab-renderer';
-import { loadStoredMetronome } from './metronome-preference';
+import { loadStoredAudibleMetronome } from './metronome-preference';
 import { loadStoredTrackMute } from './track-mute-preference';
 import { createHeadlessPlayer } from './headless-player';
 import { walkLyricBeats, walkLyricBeatsFromRawLine, groupIntoLines, groupPlacedIntoLines } from './lyrics-beat-walk';
@@ -12,6 +12,7 @@ import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
 import type { LyricsTickerFontSize } from './lyrics-ticker-font-size-preference';
 import type { LyricsTickerPosition } from './lyrics-ticker-position-preference';
 import type { LyricsTickerAnchor, LyricsTickerScroll } from './lyrics-ticker-motion-preference';
+import type { MeasureMarkers } from './lyrics-measure-markers-preference';
 import { parseLrc, type LrcLine } from './lrc-parser';
 import { findLyricGaps, playbackMeasureBoundaries, type LyricGap } from './lyrics-gap-timing';
 import { lrcToTabTime } from './lrc-time-base';
@@ -33,6 +34,7 @@ import * as atLib from '@coderline/alphatab';
 import { beatAtTick, beatDurationMs } from './beat-clock';
 import { createDefaultStartSeeder, defaultStartTick } from './default-start';
 import { barTickMap, barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
+import { loadStoredLyricsVisible } from './lyrics-visible-preference';
 
 /** Beat state feeding the Bar's beat widget (ui.md Count-In & Metronome Beat Widget) — real beat boundaries, never a fixed-interval timer. */
 export interface BeatWidgetState {
@@ -200,7 +202,7 @@ export function ensurePlaybackEngine(
   // Metronome is a client-local personal preference (ui.md Preferences
   // tab), not session state — applied once at creation and thereafter via
   // setEngineMetronome() when the user toggles it.
-  api.metronomeVolume = loadStoredMetronome() ? 1 : 0;
+  api.metronomeVolume = loadStoredAudibleMetronome() ? 1 : 0;
 
   // Keeps the beat cursor still while the count-in bar plays (see the
   // guard's own doc comment). Installed for the headless engine too — it has
@@ -281,14 +283,15 @@ export function ensurePlaybackEngine(
     isLyricsPart,
     trackIndex,
     theme,
-    showOverlay: true,
+    showOverlay: loadStoredLyricsVisible(),
     scoreLoaded: false,
     renderedWhileVisible: isLyricsPart,
   };
-  // A fresh engine always starts with the overlay shown (matches
-  // `showOverlay: true` above) — resets any stale `false` left over from a
-  // previous song/session (T004).
-  clientStore.update((s) => (s.lyricsOverlayVisible ? s : { ...s, lyricsOverlayVisible: true }));
+  // A fresh engine starts with the stored Show lyrics setting (Settings ›
+  // Lyrics, lyrics-visible-preference.ts; default shown), mirrored into the
+  // store so a stale value from a previous song/session never lingers (T004).
+  const initialOverlay = state.showOverlay;
+  clientStore.update((s) => (s.lyricsOverlayVisible === initialOverlay ? s : { ...s, lyricsOverlayVisible: initialOverlay }));
 
   // T019/T020 (infrastructure.md Tab Rendering): pre-warm the AudioContext
   // as soon as the api exists, well before the "Start" button's own
@@ -953,9 +956,10 @@ function markEngineReadyIfComplete(): void {
   }
 }
 
-export function toggleOverlay(): void {
+/** Show or hide the in-tab lyrics ticker (Settings › Lyrics, Show lyrics). */
+export function setEngineLyricsVisible(visible: boolean): void {
   if (!state) return;
-  state.showOverlay = !state.showOverlay;
+  state.showOverlay = visible;
   state.overlay?.setVisible(state.showOverlay);
   // Mirrors into clientStore (tasks-bottom-bar-icons-47a6.md T004) so
   // App.svelte can reactively collapse the strip's reserved
@@ -1027,7 +1031,7 @@ export function setEngineTheme(theme: Theme): void {
   if (!state.isLyricsPart) setTheme(state.api, state.theme);
 }
 
-/** Applies the personal metronome preference to the live engine (visible or headless alike); no-op when no engine is active — same contract as setEngineTheme. */
+/** Applies the personal audible-metronome preference to the live engine (visible or headless alike); no-op when no engine is active — same contract as setEngineTheme. */
 export function setEngineMetronome(enabled: boolean): void {
   if (!state) return;
   state.api.metronomeVolume = enabled ? 1 : 0;
@@ -1065,9 +1069,27 @@ export function setEngineLyricsTickerScroll(scroll: LyricsTickerScroll): void {
   state?.overlay?.setScroll(scroll);
 }
 
-/** Applies the personal "Measure markers" preference to the live overlay (if one exists); no-op otherwise — same contract as setEngineMetronome. */
-export function setEngineMeasureMarkersVisible(visible: boolean): void {
-  state?.overlay?.setMeasureMarkersVisible(visible);
+/**
+ * Applies a bars-per-row change to the live tab (ui.md Settings › View,
+ * feedback-settings-playback-and-view-tabs-5d21 F004: everyone follows the
+ * host's layout live, and a personal change shows at once): alphaTab's own
+ * `display.barsPerRow` (-1 is Auto) plus `updateSettings()`/`render()`, the
+ * same idiom as the horizontal view's scale fit (Principle V), with no engine
+ * rebuild. No-op without a visible paged renderer: the Lyrics part has no
+ * staff and the horizontal view has no rows.
+ */
+export function setEngineBarsPerRow(barsPerRow: number | null): void {
+  if (!state || state.isLyricsPart || state.horizontal) return;
+  const value = barsPerRow ?? -1;
+  if (state.api.settings.display.barsPerRow === value) return;
+  state.api.settings.display.barsPerRow = value;
+  state.api.updateSettings();
+  if (state.scoreLoaded) state.api.render();
+}
+
+/** Applies the personal "Measure markers" preference (bar line, bar number) to the live overlay (if one exists); no-op otherwise — same contract as setEngineMetronome. */
+export function setEngineMeasureMarkers(markers: MeasureMarkers): void {
+  state?.overlay?.setMeasureMarkers(markers);
 }
 
 export function setEngineTrackMute(trackIndex: number, muted: boolean): void {

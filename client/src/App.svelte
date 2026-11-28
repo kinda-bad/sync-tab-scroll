@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { get } from 'svelte/store';
   import { clientStore } from './store';
   import { ensurePlaybackEngine, renderNowVisible, dropEngineIfSongChanged, beatWidgetState } from './playback-engine';
-  import { metronomeStore } from './metronome-preference';
-  import { loadStoredBarsPerRow } from './bars-per-row-preference';
+  import { visualMetronomeStore } from './metronome-preference';
+  import { barsPerRowStore, effectiveBarsPerRow } from './bars-per-row-preference';
   import { horizontalViewStore, persistHorizontalView } from './horizontal-view-preference';
   import BeatWidget from './components/BeatWidget.svelte';
   import Landing from './views/Landing.svelte';
-  import Lobby from './views/Lobby.svelte';
   import Playback from './views/Playback.svelte';
   import Toasts from './components/Toasts.svelte';
   import ConnectionBanner from './components/ConnectionBanner.svelte';
@@ -15,31 +15,28 @@
   import Button from './components/Button.svelte';
   import ReadinessBadge from './components/ReadinessBadge.svelte';
   import SongPartModal from './components/SongPartModal.svelte';
-  import SettingsModal from './components/SettingsModal.svelte';
-  import HelpAboutModal from './components/HelpAboutModal.svelte';
+  import Menu, { MENU_ID } from './components/Menu.svelte';
   import StartNegotiationModals from './components/StartNegotiationModals.svelte';
-  import AccountMenu from './components/AccountMenu.svelte';
   import AuthoringModal from './components/AuthoringModal.svelte';
-  import { accountStore, signIn, signOut, authoringModalOpen, loadAccount } from './account';
+  import { accountStore, authoringModalOpen, loadAccount } from './account';
   import { leaveSession } from './leave-session';
-  import { toggleOverlay as engineToggleOverlay, setEngineEarlyStop } from './playback-engine';
+  import { setEngineEarlyStop, setEngineBarsPerRow } from './playback-engine';
+  import { lobbyStatus } from './lobby-status';
+  import { createSessionToaster } from './session-toasts';
+  import { toastStore } from './toast-store';
+  import { barTickMap } from './bar-tick';
   // Bar control icons (tasks-bottom-bar-icons-47a6.md T002/T003,
   // feedback-bottom-bar-icons-3a15 F003-F006) — lucide-svelte, adopted per
   // Principle V rather than hand-rolled inline SVGs.
-  // T002 (tasks-icons-a11y-ticker-a10d.md, feedback F001/F004): Settings
-  // moved cog → settings; Leave session moved log-out → bone (log-out now
-  // belongs to the account menu's actual Sign out), then bone → power
-  // (feedback-song-part-control-during-playb-dba8 F003).
-  import Settings from '@lucide/svelte/icons/settings';
+  // menu-consolidation: Settings, Help & About, the lyrics toggle and Leave
+  // session moved off the Bar into the Menu (lucide `menu`).
+  import MenuIcon from '@lucide/svelte/icons/menu';
   import Play from '@lucide/svelte/icons/play';
   import Pause from '@lucide/svelte/icons/pause';
   import Square from '@lucide/svelte/icons/square';
-  import Power from '@lucide/svelte/icons/power';
-  import MicVocal from '@lucide/svelte/icons/mic-vocal';
   import ListMusic from '@lucide/svelte/icons/list-music';
   import Clock from '@lucide/svelte/icons/clock';
   import Check from '@lucide/svelte/icons/check';
-  import CircleHelp from '@lucide/svelte/icons/circle-help';
 
   let tabContainer: HTMLDivElement;
   let tabScrollEl: HTMLDivElement;
@@ -63,8 +60,20 @@
   let previousHasPart = false;
   let songPartModalOpen = false;
   let songPartDismissed = false;
-  let settingsModalOpen = false;
-  let helpAboutModalOpen = false;
+  let menuOpen = false;
+  // Landing has no Bar, so no Menu. Leaving without the Menu's own Leave
+  // session (removed by the host, a stale session) must not leave it set to
+  // reopen on the next join.
+  $: if (!showBar) menuOpen = false;
+
+  // Toasts for other people's Lobby and shared-setting changes
+  // (session-toasts.ts), fed from the store's session snapshots.
+  onMount(() => {
+    const toaster = createSessionToaster(toastStore.push);
+    return clientStore.subscribe((s) => {
+      toaster.update(s.session ?? undefined, { selfId: s.selfParticipantId, catalog: s.catalog, bars: get(barTickMap), view: s.view });
+    });
+  });
 
   $: session = $clientStore.session;
   $: participant = session?.participants.find((p) => p.id === $clientStore.selfParticipantId);
@@ -82,6 +91,13 @@
   // a window where Start would play the old song's still-loaded score.
   $: if (session?.selectedSong) dropEngineIfSongChanged(session.selectedSong);
 
+  // Bars per row (ui.md Settings › View, feedback-settings-playback-and-view-
+  // tabs-5d21 F004): the host's own choice while everyone follows the host,
+  // otherwise this participant's own. Baked in when the engine is built
+  // (below) and applied live to an existing one whenever it changes.
+  $: layoutBarsPerRow = effectiveBarsPerRow(session?.hostBarsPerRow ?? null, $barsPerRowStore);
+  $: setEngineBarsPerRow(layoutBarsPerRow);
+
   // Fires the moment a participant's part is known (song selected +
   // selectedPart set) — in the Lobby, not on Playback mount — so
   // per-participant loading/readiness (ui.md) resolves before the host
@@ -91,11 +107,6 @@
     if (song) {
       const part = session!.availableParts.find((p) => p.trackIndex === participant!.selectedPart);
       const trackIndex = isLyricsPart ? (song.lyricsTrackIndex ?? 0) : (part?.trackIndex ?? 0);
-      // Host-mandated bars-per-row layout (host-mandated-bars-per-row-layout):
-      // the host's pin shadows this participant's own personal preference,
-      // same override-shadows-preference pattern as the metronome/recording
-      // carve-out.
-      const effectiveBarsPerRow = session!.hostBarsPerRow ?? loadStoredBarsPerRow();
       // The horizontal view (personal preference, feature horizontal-scroll-
       // view) ignores bars-per-row: a single line has no rows. Flipping it
       // rebuilds the engine in the other layout.
@@ -106,7 +117,7 @@
         trackIndex,
         isLyricsPart,
         session!.playbackSource,
-        effectiveBarsPerRow,
+        layoutBarsPerRow,
         $horizontalViewStore,
       );
     }
@@ -161,23 +172,11 @@
   // (playback-engine.ts's playerPositionChanged subscription).
   $: barProgress = $clientStore.view === 'playback' ? $clientStore.playbackProgress : totalCount > 0 ? readyCount / totalCount : 0;
 
-  // T004 (feedback F006): the in-tab lyrics ticker is available only when
-  // this participant has an instrument part AND the song's lyrics came from
-  // the source GP file (lyricsTrackIndex) — the tab-less Lyrics part shows
-  // the full sheet instead, and a song without a lyrics track has nothing
-  // to tick. The bar control stays visible in every case; when unavailable
-  // it is disabled with one of these reasons. A song with a line-timed .lrc
-  // but no lyrics track still offers the Lyrics part, so its reason points
-  // there rather than claiming the song has no lyrics (feedback
-  // feedback-song-part-control-during-playb-dba8 F004).
-  $: lyricsTickerAvailable = hasPart && !isLyricsPart && catalogSong?.lyricsTrackIndex != null;
-  $: lyricsToggleReason = isLyricsPart
-    ? 'Lyrics part shows the full sheet'
-    : catalogSong?.lyricsTrackIndex == null
-      ? catalogSong?.lyricsLrc
-        ? 'No in-tab lyrics for this song (use the Lyrics part)'
-        : 'No lyrics for this song'
-      : 'Pick a part first';
+  // The Lobby's status line beside the join code (feedback-lobby-info-
+  // placement-8e47 F002): replaces the old Lobby heading and hint, which a
+  // top lyrics strip hid (F001). Lobby only; not a live region, since the
+  // toasts already announce changes.
+  $: statusLine = $clientStore.view === 'lobby' ? lobbyStatus(session, $clientStore.selfParticipantId) : null;
 
   // Song/part selection lives in a modal (ui.md Lobby View), not inline —
   // auto-opened ONCE whenever either is missing (pre-playback only; once
@@ -190,7 +189,16 @@
   // by the dismissed flag so a completed selection or a manual dismiss doesn't
   // get snapped back open.
   $: needsSongOrPart = $clientStore.view === 'lobby' && (!session?.selectedSong || !hasPart);
-  $: if (needsSongOrPart && !songPartDismissed) songPartModalOpen = true;
+  // A primitive, so the block below reruns on a song change, not on every
+  // session broadcast.
+  $: selectedSongId = session?.selectedSong ?? null;
+  $: if (needsSongOrPart && !songPartDismissed) {
+    songPartModalOpen = true;
+    // The phone Menu is a full page above every modal: get it out of the
+    // way when the picker (re)appears, including when the host picks a song.
+    void selectedSongId;
+    menuOpen = false;
+  }
 
   function toggleSongPartModal() {
     if (songPartModalOpen) {
@@ -199,6 +207,7 @@
       songPartModalOpen = false;
     } else {
       songPartModalOpen = true;
+      menuOpen = false;
       // Mid-song (feedback feedback-song-part-control-during-playb-dba8
       // F002): opening never stops or resets anything. A host opening it
       // while running pauses, so the band isn't racing on while they look;
@@ -240,17 +249,14 @@
     $clientStore.wsClient?.send({ type: 'ready-set', ready: participant?.readiness !== 'ready' });
   }
 
-  function toggleSettingsModal() {
-    settingsModalOpen = !settingsModalOpen;
-  }
+  // A start-negotiation modal needs the screen: the phone Menu would cover it.
+  $: if ($clientStore.startConfirmationOpen || $clientStore.hostStartPendingOpen) menuOpen = false;
 
-  function toggleHelpAboutModal() {
-    helpAboutModalOpen = !helpAboutModalOpen;
-  }
-
+  // The desktop Menu stays open through Start, so the tab can be watched
+  // while settings are tuned; the phone Menu covers the Bar, so Start can't
+  // be pressed with it open.
   function startPlayback() {
     songPartModalOpen = false;
-    settingsModalOpen = false;
     $clientStore.wsClient?.send({ type: 'playback-control', action: 'start' });
   }
 
@@ -264,21 +270,12 @@
     clientStore.update((s) => ({ ...s, playbackProgress: 0 }));
     $clientStore.wsClient?.send({ type: 'playback-control', action: 'stop' });
   }
-
-  // Moved from Playback.svelte into the bar (tasks-bottom-bar-icons-47a6.md
-  // T003, feedback F002) — same imperative call as before, just triggered
-  // from this scope now, which already has isLyricsPart derived above.
-  function toggleLyricsOverlay() {
-    engineToggleOverlay();
-  }
 </script>
 
 <div class="app-content" class:with-bar={showBar} class:collapsed={hasPart && isLyricsPart}>
   {#if $clientStore.view === 'landing'}
     <Landing />
-  {:else if $clientStore.view === 'lobby'}
-    <Lobby />
-  {:else}
+  {:else if $clientStore.view === 'playback'}
     <Playback />
   {/if}
 </div>
@@ -343,20 +340,25 @@
         title="Copy join code"
         onclick={() => copyJoinCode(session.code)}
       >
-        Join code: {session.code}{#if joinCodeCopied}<span class="bar-code-copied">Copied!</span>{/if}
+        <span class="bar-code-label">Join code: </span>{session.code}{#if joinCodeCopied}<span class="bar-code-copied">Copied!</span>{/if}
       </button>
+      {#if statusLine}
+        <span class="bar-status-line" title={statusLine}>{statusLine}</span>
+      {/if}
       {#if catalogSong}
-        <strong class="bar-title glitch-text">{catalogSong.name}</strong>
-        <span class="bar-artist"> — {catalogSong.artist}</span>
+        <span class="bar-song">
+          <strong class="bar-title glitch-text">{catalogSong.name}</strong>
+          <span class="bar-artist"> — {catalogSong.artist}</span>
+        </span>
       {/if}
     {/snippet}
     {#snippet controls()}
       <!-- Count-In & Metronome Beat Widget (ui.md): count-in mode is
            session-gated (countInEnabled, everyone), playback mode is
-           personal (metronomeStore); renders nothing otherwise. -->
+           personal (the visual metronome setting); renders nothing otherwise. -->
       <BeatWidget
         countInEnabled={session.countInEnabled}
-        metronomeOn={$metronomeStore}
+        metronomeOn={$visualMetronomeStore}
         phase={$beatWidgetState.phase}
         beatInBar={$beatWidgetState.beatInBar}
         beatCount={$beatWidgetState.beatCount}
@@ -367,22 +369,9 @@
            feedback-song-part-control-during-playb-dba8 F001). Only the
            auto-open (needsSongOrPart) is Lobby-only. -->
       <Button variant="ghost" label="Song & part" iconOnly icon={ListMusic} onclick={toggleSongPartModal} />
-      <!-- T004 (tasks-icons-a11y-ticker-a10d.md, feedback F006 — confirmed
-           reversal of ui.md's "absent entirely" decision): always visible,
-           disabled (never absent) when no ticker is available, with the
-           reason carried in the accessible name/title. -->
-      <Button
-        variant="ghost"
-        label={lyricsTickerAvailable ? 'Toggle lyrics' : `Toggle lyrics — ${lyricsToggleReason}`}
-        iconOnly
-        icon={MicVocal}
-        disabled={!lyricsTickerAvailable}
-        onclick={toggleLyricsOverlay}
-      />
-      {#if $clientStore.view === 'lobby' || $clientStore.view === 'playback'}
-        <Button variant="ghost" label="Settings" iconOnly icon={Settings} onclick={toggleSettingsModal} />
-      {/if}
-      <Button variant="ghost" label="Help & About" iconOnly icon={CircleHelp} onclick={toggleHelpAboutModal} />
+      <!-- Settings, Help, About, Show lyrics and Leave session
+           (menu-consolidation, ui.md Menu). -->
+      <Button variant="ghost" label="Menu" iconOnly icon={MenuIcon} expanded={menuOpen} controls={MENU_ID} onclick={() => (menuOpen = !menuOpen)} />
       {#if isHost}
         {#if $clientStore.view === 'lobby'}
           <Button variant="riot" label="Start" iconOnly icon={Play} disabled={!session.selectedSong} onclick={startPlayback} />
@@ -391,7 +380,6 @@
           <Button variant="ghost" label="Stop" iconOnly icon={Square} onclick={stopPlayback} />
         {/if}
       {/if}
-      <Button variant="ghost" label="Leave session" iconOnly icon={Power} onclick={leaveSession} />
     {/snippet}
     {#snippet status()}
       {#if participant}
@@ -406,25 +394,14 @@
           <ReadinessBadge readiness={participant.readiness} connected={participant.connectionStatus === 'connected'} />
         {/if}
       {/if}
-      <!-- Persistent account menu (ui.md Account & Sign-In). Absent when
-           accounts are unavailable (no DB) — AccountMenu renders nothing. -->
-      <AccountMenu
-        status={$accountStore.status}
-        displayName={$accountStore.displayName}
-        onSignIn={signIn}
-        onSignOut={signOut}
-        ownedCatalogueIds={$accountStore.ownedCatalogueIds}
-        onOpenAuthoring={() => authoringModalOpen.set(true)}
-      />
     {/snippet}
   </Bar>
 {/if}
 
 <SongPartModal open={songPartModalOpen} dismissible={true} onClose={closeSongPartModal} />
-<SettingsModal open={settingsModalOpen} onClose={() => (settingsModalOpen = false)} />
-<HelpAboutModal open={helpAboutModalOpen} onClose={() => (helpAboutModalOpen = false)} />
+<Menu open={menuOpen && showBar} onClose={() => (menuOpen = false)} onLeave={leaveSession} />
 <!-- In-app authoring (T011-T018, ui.md In-App Authoring) — a single instance
-     shared by both AccountMenu entry points (Landing and Bar) via
+     shared by both AccountMenu entry points (Landing and the Menu) via
      authoringModalOpen (Principle I). -->
 <AuthoringModal
   open={$authoringModalOpen}
@@ -558,6 +535,35 @@
      short and fixed-length; let the song title/artist give way instead. */
   .bar-code {
     flex-shrink: 0;
+  }
+  .bar-status-line,
+  .bar-song {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .bar-status-line {
+    flex: 0 1 auto;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--ink);
+  }
+  .bar-status-line::before {
+    content: '· ';
+    color: var(--ink-dim);
+  }
+  /* The song (title + artist) keeps a minimum width, so at phone widths it
+     wraps under the join code and status instead of shrinking to nothing;
+     .bar-identity wraps its items (Bar.svelte). */
+  .bar-song {
+    flex: 1 1 6rem;
+  }
+  @media (max-width: 639.98px) {
+    /* The label stays in the accessible name ("Copy join code ABCD"). */
+    .bar-code-label {
+      display: none;
+    }
   }
   .bar-code-copy {
     background: none;

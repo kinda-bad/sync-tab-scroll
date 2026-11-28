@@ -1,0 +1,24 @@
+diff --git a/dist/alphaTab.core.mjs b/dist/alphaTab.core.mjs
+index c02bd31c8de1f087c8f0071c57e21b661e3a05ae..3cdad11a1dd982712ebdf7aed724f388b19569b3 100644
+--- a/dist/alphaTab.core.mjs
++++ b/dist/alphaTab.core.mjs
+@@ -57324,6 +57324,7 @@ var lyricsEffectInfo = {
+ 	notationElement: 24,
+ 	hideOnMultiTrack: false,
+ 	sizingMode: 1,
++	contributesToBeatSpacing: true,
+ 	placementCategory: 3,
+ 	overlayRodPolicy: 0,
+ 	shouldCreateGlyph: (_renderer, beat) => {
+diff --git a/dist/alphaTab.js b/dist/alphaTab.js
+index 0934d6f5c1dc89ed4468663ead397ddfb09a6ed0..ac5a2572d2d538c75907d160f6bdbca035bf57e4 100644
+--- a/dist/alphaTab.js
++++ b/dist/alphaTab.js
+@@ -57322,6 +57322,7 @@
+ 		notationElement: 24,
+ 		hideOnMultiTrack: false,
+ 		sizingMode: 1,
++		contributesToBeatSpacing: true,
+ 		placementCategory: 3,
+ 		overlayRodPolicy: 0,
+ 		shouldCreateGlyph: (_renderer, beat) => {

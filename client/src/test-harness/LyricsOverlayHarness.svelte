@@ -56,8 +56,10 @@
     (window as unknown as { __setVisible: (visible: boolean) => void }).__setVisible = (visible: boolean) => overlay.setVisible(visible);
     (window as unknown as { __setFontSize: (size: string) => void }).__setFontSize = (size: string) =>
       overlay.setFontSize(size as never);
+    // Both parts of every marker at once; the specs that split them set
+    // the preference itself.
     (window as unknown as { __setMeasureMarkersVisible: (visible: boolean) => void }).__setMeasureMarkersVisible = (visible: boolean) =>
-      overlay.setMeasureMarkersVisible(visible);
+      overlay.setMeasureMarkers({ barLine: visible, barNumber: visible });
     (window as unknown as { __setPosition: (position: string) => void }).__setPosition = (position: string) =>
       overlay.setPosition(position as never);
     (window as unknown as { __setAnchor: (anchor: string) => void }).__setAnchor = (value: string) => overlay.setAnchor(value as never);

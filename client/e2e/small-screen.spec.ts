@@ -37,25 +37,27 @@ test('lobby with song/part modal, then settings modal, fits a phone screen', asy
   await createSessionAsHost(page, 'Host');
 
   // The song/part modal auto-opens (forced open) until song + part are set.
-  await expect(page.getByRole('button', { name: 'Select' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Synthetic Test Song' })).toBeVisible();
   await expectNoHorizontalOverflow(page, 'lobby with song/part modal open');
 
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).first().click(); // pick the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick the (only) instrument part — auto-closes the modal
   await expect(page.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
   await expectNoHorizontalOverflow(page, 'lobby, no modal');
 
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
-  await expectNoHorizontalOverflow(page, 'lobby with settings modal open');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  await expectNoHorizontalOverflow(page, 'lobby with the Menu open');
+  await page.getByRole('button', { name: 'People', exact: true }).click();
+  await expectNoHorizontalOverflow(page, 'lobby with the Menu on People');
 });
 
 test('narrow (360px): lobby, member settings modal, error toast fit', async ({ page, browser }) => {
   await createSessionAsHost(page, 'Host');
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).first().click(); // pick the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick the (only) instrument part — auto-closes the modal
   await expect(page.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
-  const code = (await page.getByText(/Join code:/).textContent())?.match(/[A-Z2-9]{4}/)?.[0];
+  const code = (await page.getByRole('button', { name: /Copy join code/ }).getAttribute('aria-label'))?.match(/[A-Z2-9]{4}$/)?.[0];
   if (!code) throw new Error('no join code visible');
 
   // A member on a narrower (360px) phone: the participants list now has two
@@ -74,15 +76,16 @@ test('narrow (360px): lobby, member settings modal, error toast fit', async ({ p
   await member.getByRole('button', { name: 'Join' }).click();
 
   // Song/part modal (part picker) is forced open for the member.
-  await expect(member.getByRole('button', { name: 'Select' }).first()).toBeVisible();
+  await expect(member.getByRole('button', { name: 'Guitar', exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(member, '360px member: song/part modal');
-  await member.getByRole('button', { name: 'Select' }).first().click(); // pick a part — auto-closes the modal
+  await member.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick a part — auto-closes the modal
   await expect(member.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
   await expectNoHorizontalOverflow(member, '360px member: lobby');
 
-  await member.getByRole('button', { name: 'Settings' }).click();
-  await expect(member.getByRole('dialog', { name: 'Settings' })).toBeVisible();
-  await expectNoHorizontalOverflow(member, '360px member: settings modal (participant rows)');
+  await member.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(member.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  await member.getByRole('button', { name: 'People', exact: true }).click();
+  await expectNoHorizontalOverflow(member, '360px member: Menu, People (participant rows)');
   await context.close();
 
   // Error toast at narrow width: a failed join surfaces a toast.
@@ -106,8 +109,8 @@ test('playback view fits a phone screen', async ({ page }) => {
   await createSessionAsHost(page, 'Host');
   // The one fixture song whose lyrics live in the GP file: the in-tab lyrics
   // ticker toggled below is disabled for a song without a lyrics track.
-  await page.getByRole('listitem').filter({ hasText: 'Lyrics In Tab Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).first().click(); // pick the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Lyrics In Tab Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick the (only) instrument part — auto-closes the modal
   await expect(page.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
 
   const session = await readStoredSession(page);
@@ -124,16 +127,20 @@ test('playback view fits a phone screen', async ({ page }) => {
   await expect(page.locator('.lyrics-overlay-container')).toContainText('one');
   await expectNoHorizontalOverflow(page, 'playback view with lyrics ticker');
 
-  // Toggling the ticker off collapses its strip; the tab alone must fit too.
-  await page.getByRole('button', { name: 'Toggle lyrics' }).click();
+  // Turning the ticker off (Menu › Lyrics) collapses its strip; the tab
+  // alone must fit too.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Lyrics', exact: true }).click();
+  await page.getByRole('button', { name: 'Lyrics: On' }).click();
+  await page.getByRole('button', { name: 'Close menu' }).click();
   await expect(page.locator('.engine-containers')).toHaveClass(/lyrics-overlay-hidden/);
   await expectNoHorizontalOverflow(page, 'playback view without lyrics ticker');
 });
 
 test('full-lyrics view (lyrics part) fits a phone screen', async ({ page }) => {
   await createSessionAsHost(page, 'Host');
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).last().click(); // Lyrics is the last part row — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Lyrics', exact: true }).click(); // the Lyrics part row — auto-closes the modal
   await expect(page.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
 
   const session = await readStoredSession(page);

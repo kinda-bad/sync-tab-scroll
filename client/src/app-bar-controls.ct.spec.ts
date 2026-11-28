@@ -52,15 +52,6 @@ function instrumentSession(view: 'lobby' | 'playback'): Session {
   };
 }
 
-function lyricsSession(): Session {
-  return {
-    ...instrumentSession('playback'),
-    participants: [
-      { id: 'p1', displayName: 'Alice', role: 'host', connectionStatus: 'connected', selectedPart: 'lyrics', readiness: 'ready', joinedAt: 0, userId: null },
-    ],
-  };
-}
-
 async function setStore(page: import('@playwright/test').Page, view: 'lobby' | 'playback', session: Session) {
   await page.evaluate(
     ({ session, song, view }) => {
@@ -79,58 +70,43 @@ async function setStore(page: import('@playwright/test').Page, view: 'lobby' | '
   );
 }
 
-// T002/T003 (tasks-bottom-bar-icons-47a6.md): the bar's Settings,
-// Start/Pause-Resume/Stop, Leave-session, and (T003) Toggle-lyrics
-// controls are icon-only buttons, each still exposing its original label
-// via aria-label (Button.svelte's iconOnly support from T001).
-test('lobby: Song & part, Settings, Start, and Leave session render icon-only with correct aria-labels', async ({ mount, page }) => {
+// T002/T003 (tasks-bottom-bar-icons-47a6.md), menu-consolidation: the
+// Bar holds Song & part · Menu · transport · Ready, all icon-only, each
+// still exposing its label via aria-label (Button.svelte's iconOnly).
+// Settings, Help & About, the lyrics toggle and Leave session moved into
+// the Menu (menu.ct.spec.ts).
+test('lobby: Song & part, Menu and Start render icon-only; nothing else moved back in', async ({ mount, page }) => {
   await mount(AppHarness);
   await setStore(page, 'lobby', instrumentSession('lobby'));
 
   const songPart = page.getByRole('button', { name: 'Song & part' });
-  const settings = page.getByRole('button', { name: 'Settings' });
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
   const start = page.getByRole('button', { name: 'Start' });
-  const leave = page.getByRole('button', { name: 'Leave session' });
 
   await expect(songPart).toBeVisible();
-  await expect(settings).toBeVisible();
+  await expect(menu).toBeVisible();
   await expect(start).toBeVisible();
-  await expect(leave).toBeVisible();
   await expect(songPart).toHaveText('');
-  await expect(settings).toHaveText('');
+  await expect(menu).toHaveText('');
   await expect(start).toHaveText('');
-  await expect(leave).toHaveText('');
+
+  const bar = page.locator('.bar-wrap');
+  for (const name of ['Settings', 'Help & About', 'Leave session', /Toggle lyrics/]) {
+    await expect(bar.getByRole('button', { name })).toHaveCount(0);
+  }
 });
 
-// Feedback: the lyrics toggle was gated to the Playback view only, so it
-// wasn't reachable before playback started even though the overlay's
-// engine/DOM already exists once a part is picked in the Lobby (ui.md
-// Lobby View: load is triggered "the moment a participant's part is
-// known ... in the Lobby"). Widened the bar's gating from
-// `view === 'playback'` to `hasPart`, so it's visible in both views.
-test('lobby (instrument part selected): Toggle lyrics is visible before playback starts', async ({ mount, page }) => {
-  await mount(AppHarness);
-  await setStore(page, 'lobby', instrumentSession('lobby'));
-
-  const toggleLyrics = page.getByRole('button', { name: 'Toggle lyrics' });
-  await expect(toggleLyrics).toBeVisible();
-  await expect(toggleLyrics).toHaveText('');
-});
-
-test('playback (instrument part): Pause/Resume, Stop, and Toggle lyrics render icon-only in the bar', async ({ mount, page }) => {
+test('playback (instrument part): Pause/Resume and Stop render icon-only in the bar', async ({ mount, page }) => {
   await mount(AppHarness);
   await setStore(page, 'playback', instrumentSession('playback'));
 
   const pause = page.getByRole('button', { name: 'Pause' });
   const stop = page.getByRole('button', { name: 'Stop' });
-  const toggleLyrics = page.getByRole('button', { name: 'Toggle lyrics' });
 
   await expect(pause).toBeVisible();
   await expect(stop).toBeVisible();
-  await expect(toggleLyrics).toBeVisible();
   await expect(pause).toHaveText('');
   await expect(stop).toHaveText('');
-  await expect(toggleLyrics).toHaveText('');
 
   // Moved out of Playback.svelte's own body into the bar (T003) — no
   // standalone control left in the view's own markup.
@@ -195,22 +171,19 @@ for (const { name, session, expected } of [
   });
 }
 
-// T002 (tasks-icons-a11y-ticker-a10d.md, feedback F001/F004): icon
-// reassignment. Leave session drops `log-out` (now reserved for the account
-// menu's actual sign-out); the Settings control moves cog -> settings.
-// feedback-song-part-control-during-playb-dba8 F003: Leave session moves
-// from the bone to lucide `power`.
-test('bar icons: Leave session renders lucide power, Settings renders lucide settings', async ({ mount, page }) => {
+// T002 (tasks-icons-a11y-ticker-a10d.md), menu-consolidation: the Menu
+// control renders lucide `menu`; Leave session keeps lucide `power`
+// (feedback-song-part-control-during-playb-dba8 F003), now inside the Menu.
+test('icons: Menu renders lucide menu; Leave session in the Menu renders lucide power', async ({ mount, page }) => {
   await mount(AppHarness);
   await setStore(page, 'lobby', instrumentSession('lobby'));
 
-  const leave = page.getByRole('button', { name: 'Leave session' });
-  const settings = page.getByRole('button', { name: 'Settings' });
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  await expect(menu.locator('svg.lucide-menu')).toBeVisible();
+  await menu.click();
+  const leave = page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Leave session' });
   await expect(leave.locator('svg.lucide-power')).toBeVisible();
-  await expect(leave.locator('svg.lucide-bone-fracture')).toHaveCount(0);
   await expect(leave.locator('svg.lucide-log-out')).toHaveCount(0);
-  await expect(settings.locator('svg.lucide-settings')).toBeVisible();
-  await expect(settings.locator('svg.lucide-cog')).toHaveCount(0);
 });
 
 // T001 (tasks-icons-a11y-ticker-a10d.md, feedback F005): Bar tooltips
@@ -230,7 +203,7 @@ test('tooltip stacking: bar sits above the lyrics ticker, which sits above the a
   await page.waitForSelector('.lyrics-overlay');
 
   // Show a bar tooltip via mouse hover on an icon-only control.
-  await page.getByRole('button', { name: 'Settings' }).hover();
+  await page.getByRole('button', { name: 'Menu', exact: true }).hover();
   const tooltip = page.locator('body > [role="tooltip"]');
   await expect(tooltip).toBeVisible();
 
@@ -253,102 +226,6 @@ test('tooltip stacking: bar sits above the lyrics ticker, which sits above the a
   expect(tipZ).toBeGreaterThan(overlayZ);
 });
 
-// T004 (tasks-icons-a11y-ticker-a10d.md, feedback F006 — confirmed
-// reversal of ui.md's "absent entirely" decision): the Toggle lyrics
-// control is ALWAYS visible in the bar; when no ticker is available it is
-// disabled with the reason carried in its accessible name/title, never
-// absent.
-test('playback (lyrics part): Toggle lyrics is present but disabled, with the Lyrics-part reason', async ({ mount, page }) => {
-  await mount(AppHarness);
-  await setStore(page, 'playback', lyricsSession());
-
-  const toggle = page.getByRole('button', { name: /Toggle lyrics/ });
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toBeDisabled();
-  await expect(toggle).toHaveAttribute('aria-label', /Lyrics part shows the full sheet/);
-  await expect(toggle).toHaveAttribute('title', /Lyrics part shows the full sheet/);
-});
-
-test('song without a lyrics track: Toggle lyrics is present but disabled, with the no-lyrics reason', async ({ mount, page }) => {
-  await mount(AppHarness);
-  const noLyricsSong: CatalogSong = { ...song, lyricsTrackIndex: null, lyricsLrc: null };
-  const session = instrumentSession('lobby');
-  await page.evaluate(
-    ({ session, song, view }) => {
-      const store = (window as unknown as { __clientStore: { update: (fn: (s: unknown) => unknown) => void } }).__clientStore;
-      const wsClient = (window as unknown as { __wsClient: unknown }).__wsClient;
-      store.update((s) => ({ ...(s as object), view, session, selfParticipantId: 'p1', catalog: [song], wsClient }));
-    },
-    { session, song: noLyricsSong, view: 'lobby' },
-  );
-
-  const toggle = page.getByRole('button', { name: /Toggle lyrics/ });
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toBeDisabled();
-  await expect(toggle).toHaveAttribute('aria-label', /No lyrics for this song/);
-});
-
-// feedback-song-part-control-during-playb-dba8 F004: a song with a
-// line-timed .lrc (so the Lyrics part is offered) but no GP lyrics track
-// has no in-tab ticker. "No lyrics for this song" contradicted the Lyrics
-// part sitting right there, so the reason says what's actually missing.
-test('song with an .lrc but no lyrics track: the disabled reason points at the Lyrics part', async ({ mount, page }) => {
-  await mount(AppHarness);
-  const lrcOnlySong: CatalogSong = { ...song, lyricsTrackIndex: null };
-  const session = instrumentSession('lobby');
-  await page.evaluate(
-    ({ session, song, view }) => {
-      const store = (window as unknown as { __clientStore: { update: (fn: (s: unknown) => unknown) => void } }).__clientStore;
-      const wsClient = (window as unknown as { __wsClient: unknown }).__wsClient;
-      store.update((s) => ({ ...(s as object), view, session, selfParticipantId: 'p1', catalog: [song], wsClient }));
-    },
-    { session, song: lrcOnlySong, view: 'lobby' },
-  );
-
-  const toggle = page.getByRole('button', { name: /Toggle lyrics/ });
-  await expect(toggle).toBeDisabled();
-  await expect(toggle).toHaveAttribute('aria-label', /No in-tab lyrics for this song \(use the Lyrics part\)/);
-  await expect(toggle).not.toHaveAttribute('aria-label', /No lyrics for this song/);
-});
-
-test('lyrics available + instrument part: Toggle lyrics is enabled with no reason suffix', async ({ mount, page }) => {
-  await mount(AppHarness);
-  await setStore(page, 'lobby', instrumentSession('lobby'));
-
-  const toggle = page.getByRole('button', { name: 'Toggle lyrics' });
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toBeEnabled();
-  await expect(toggle).toHaveAttribute('aria-label', 'Toggle lyrics');
-});
-
-/**
- * T004 (tasks-bottom-bar-icons-47a6.md, feedback-bottom-bar-icons-3a15
- * F001): toggling lyrics off must hide the *entire* visible strip band, not
- * just the syllable text. Root cause found live (via a repro CT spec):
- * `.lyrics-overlay.ts`'s `setVisible()` already correctly sets
- * `display: none` on the overlay element itself (verified separately in
- * lyrics-overlay.ct.spec.ts), but `App.svelte`'s
- * `.engine-containers.visible { padding-bottom: calc(var(--lyrics-strip-height) * 2) }`
- * rule — reserved scroll room so the tab's last rows clear the strip
- * (plan-lyrics-ticker-2026-07-03.md) — stayed applied regardless of the
- * toggle, because `showOverlay` lived only in playback-engine.ts's module
- * closure with no reactive signal into App.svelte. On `--canvas-bg`
- * (`.tab-container`'s background), that reserved region reads as a
- * persisting solid band even once the overlay itself is `display: none`.
- */
-test('toggling lyrics off collapses the reserved strip padding, not just the overlay element', async ({ mount, page }) => {
-  await mount(AppHarness);
-  await setStore(page, 'playback', instrumentSession('playback'));
-
-  await page.waitForSelector('.lyrics-overlay');
-  await page.waitForTimeout(300);
-
-  const before = await page.evaluate(() => getComputedStyle(document.querySelector('.engine-containers')!).paddingBottom);
-  expect(before).not.toBe('0px');
-
-  await page.getByRole('button', { name: 'Toggle lyrics' }).click();
-  await page.waitForTimeout(300);
-
-  const after = await page.evaluate(() => getComputedStyle(document.querySelector('.engine-containers')!).paddingBottom);
-  expect(after).toBe('0px');
-});
+// The lyrics toggle's disabled reasons and its strip-padding collapse moved
+// with it into Settings › Lyrics: menu.ct.spec.ts ("Show lyrics") and
+// lyrics-availability.test.ts.

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import SettingsModal from '../components/SettingsModal.svelte';
+  // Settings now live in the Menu (menu-consolidation): mount the real
+  // shell, open, so its section sidebar is how a spec reaches each section.
+  import Menu from '../components/Menu.svelte';
   import { clientStore } from '../store';
   import { barTickMap, type BarTickMap } from '../bar-tick';
   import type { WsClient } from '../ws-client';
@@ -33,4 +35,4 @@
   });
 </script>
 
-<SettingsModal open={true} />
+<Menu open={true} onClose={() => {}} onLeave={() => {}} />

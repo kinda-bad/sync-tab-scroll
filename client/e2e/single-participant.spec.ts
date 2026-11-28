@@ -21,8 +21,8 @@ test('instrument part: Lobby → Playback shows a rendered tab canvas', async ({
   // entirely once a song/part was picked).
   await expect(page.getByText(/Join code:/)).toBeVisible();
 
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).first().click(); // pick the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick the (only) instrument part — auto-closes the modal
 
   // Still visible after song and part selection.
   await expect(page.getByText(/Join code:/)).toBeVisible();
@@ -38,8 +38,8 @@ test('instrument part: Lobby → Playback shows a rendered tab canvas', async ({
 
 test('lyrics part: Lobby → Playback shows the full-lyrics view, not a tab canvas', async ({ page }) => {
   await createSessionAsHost(page, 'Host');
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).last().click(); // Lyrics is the last row in Lobby.svelte's part list — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Lyrics', exact: true }).click(); // the Lyrics part row — auto-closes the modal
 
   const session = await readStoredSession(page);
   await sendAsParticipant(session, { type: 'readiness-update', readiness: 'ready' });
@@ -58,26 +58,22 @@ test('lyrics part: Lobby → Playback shows the full-lyrics view, not a tab canv
 test('Start closes the settings modal (plan-settings-modal-redesign T012)', async ({ page }) => {
   await createSessionAsHost(page, 'Host');
 
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).first().click(); // pick the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick the (only) instrument part — auto-closes the modal
 
   const session = await readStoredSession(page);
   await sendAsParticipant(session, { type: 'readiness-update', readiness: 'ready' });
 
-  // Open the settings modal before starting.
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+  // Open the Menu before starting.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
 
   await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled({ timeout: 10_000 });
-  // The modal's backdrop (z-index 200) visually sits above the nav bar
-  // (z-index 100) while open — a pre-existing overlap unrelated to this
-  // test. A real `.click()` (even `force: true`) hit-tests at the
-  // button's coordinates and would actually land on the backdrop
-  // instead, dismissing the modal via its own onClose without ever
-  // running startPlayback() — a false pass that wouldn't actually
-  // exercise T013's fix. dispatchEvent bypasses hit-testing and fires
-  // the click directly at the Start button's own listener.
-  await page.getByRole('button', { name: 'Start' }).dispatchEvent('click');
+  // The desktop Menu is a side panel ending above the Bar, so Start is
+  // clickable with it open, and it stays open through Start so the tab
+  // can be watched (menu-consolidation; replaces T013's close-on-Start).
+  await page.getByRole('button', { name: 'Start' }).click();
 
-  await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
 });

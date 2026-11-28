@@ -3,7 +3,7 @@ import type { Syllable } from './lyrics-beat-walk';
 import type { MeasureBoundary } from './lyrics-gap-timing';
 import { loadStoredLyricsTickerFontSize, type LyricsTickerFontSize } from './lyrics-ticker-font-size-preference';
 import { loadStoredLyricsTickerPosition, type LyricsTickerPosition } from './lyrics-ticker-position-preference';
-import { loadStoredMeasureMarkers } from './lyrics-measure-markers-preference';
+import { anyMeasureMarker, loadStoredMeasureMarkers, type MeasureMarkers } from './lyrics-measure-markers-preference';
 import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
 import {
   loadStoredLyricsTickerAnchor,
@@ -16,7 +16,8 @@ export interface LyricsOverlay {
   setVisible(visible: boolean): void;
   setFontSize(size: LyricsTickerFontSize): void;
   setPosition(position: LyricsTickerPosition): void;
-  setMeasureMarkersVisible(visible: boolean): void;
+  /** Which parts of each measure marker are drawn: the bar line and the bar number (ui.md "Measure markers"). */
+  setMeasureMarkers(markers: MeasureMarkers): void;
   setAnchor(anchor: LyricsTickerAnchor): void;
   setScroll(scroll: LyricsTickerScroll): void;
   destroy(): void;
@@ -156,7 +157,7 @@ export function createLyricsOverlay(
     return flat.some((s) => s.tickPosition >= measure.tick && s.tickPosition < end);
   });
 
-  let measureMarkersVisible = loadStoredMeasureMarkers();
+  let measureMarkers = loadStoredMeasureMarkers();
 
   // Smooth (glide) mode, the default (lyrics-ticker-scroll-modes, user
   // 2026-11-28: "make the lyrics ticker on the original view use the same
@@ -179,7 +180,7 @@ export function createLyricsOverlay(
         overlay,
         { unit: 'tick', measures },
       );
-      glideBand.setMeasureMarkersVisible(measureMarkersVisible);
+      glideBand.setMeasureMarkers(measureMarkers);
       glidePlayhead = document.createElement('div');
       glidePlayhead.className = 'lyrics-glide-playhead';
       overlay.appendChild(glidePlayhead);
@@ -205,7 +206,9 @@ export function createLyricsOverlay(
       span.style.display = !lineMode || lineOf[i] === shownLine ? '' : 'none';
     });
     markerEls.forEach((el, i) => {
-      el.style.display = measureMarkersVisible && (!lineMode || markerLine[i] === shownLine) ? '' : 'none';
+      el.style.display = anyMeasureMarker(measureMarkers) && (!lineMode || markerLine[i] === shownLine) ? '' : 'none';
+      (el.querySelector('.lyrics-measure-marker-line') as HTMLElement).style.display = measureMarkers.barLine ? '' : 'none';
+      (el.querySelector('.lyrics-measure-marker-number') as HTMLElement).style.display = measureMarkers.barNumber ? '' : 'none';
     });
     placeholder.style.display = sung ? 'none' : '';
   }
@@ -283,7 +286,7 @@ export function createLyricsOverlay(
       return;
     }
     const marker = markerEls[measure];
-    if (measureMarkersVisible && marker) {
+    if (anyMeasureMarker(measureMarkers) && marker) {
       placeAt(anchorPointOf(marker));
       return;
     }
@@ -457,9 +460,9 @@ export function createLyricsOverlay(
       applyVisibility();
       centerActiveSyllable();
     },
-    setMeasureMarkersVisible(visible: boolean) {
-      measureMarkersVisible = visible;
-      glideBand?.setMeasureMarkersVisible(visible);
+    setMeasureMarkers(markers: MeasureMarkers) {
+      measureMarkers = markers;
+      glideBand?.setMeasureMarkers(markers);
       applyVisibility();
       // Markers change the track's widths, and an empty bar centers on its
       // marker only while markers are shown.
