@@ -177,9 +177,11 @@
     {/if}
   </div>
   {#if recordingMode}
+    <p class="hint">Visual pulses the beat widget on every beat. Only you see it.</p>
     <p class="hint">The audible metronome isn't available while playing the recording.</p>
+  {:else}
+    <p class="hint">Visual pulses the beat widget on every beat; Audible plays a click. Only you see and hear your metronome.</p>
   {/if}
-  <p class="hint">Visual pulses the beat widget on every beat; Audible plays a click. Only you see and hear your metronome.</p>
 
   {#if session && session.availableParts.length > 0}
     <span class="section-label">Tracks</span>

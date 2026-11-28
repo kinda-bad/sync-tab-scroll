@@ -693,7 +693,8 @@ The tabs in detail:
     Audible plays a click. Only you see and hear your metronome."). **In
     recording mode** the Audible toggle is hidden and replaced by "The
     audible metronome isn't available while playing the recording."
-    (the library reason isn't given); Visual stays. **Migration**: a
+    (the library reason isn't given); Visual stays, with its own hint
+    ("Visual pulses the beat widget on every beat. Only you see it."). **Migration**: a
     setting with no stored value of its own falls back to the old single
     toggle, so an old "on" keeps both on and an old "off" keeps both off;
     changing either writes both new values and retires the old key.

@@ -1,5 +1,5 @@
 ---
-status: open
+status: planned      # done directly 2026-11-28 (feat/settings-tidy-up), no plan file
 created: 2026-11-28
 plan: null
 ---
