@@ -717,7 +717,9 @@ The tabs in detail:
     **may** mute their own currently-selected/rendered part — no
     restriction; some practice workflows want to hear only the backing
     while reading their own tab. Hint text makes the personal scope plain
-    ("Only you don't hear muted parts — everyone else still does.").
+    ("Only you don't hear muted parts — everyone else still does."). In
+    recording mode the whole list and "Mute all" give way to the
+    recording reason (Playback View, "Recording-mode carve-out", below).
     Each row also carries a "Solo" control alongside its mute toggle:
     clicking it mutes every other available part except that one (calling
     `api.changeTrackMute()` per part, same mechanism as the individual mute
@@ -1128,8 +1130,12 @@ Because alphaTab cannot mix synthesized audio with a backing track, a
 session in recording mode suspends every synth-channel control for all
 participants:
 
-- **Per-part mute/solo** and **"hear only my part"** — disabled, with an
-  explanatory reason rather than a silently inert control.
+- **Per-part mute/solo** and **"hear only my part"** — the Tracks group's
+  parts list and its "Mute all" button are hidden and replaced by the
+  reason ("Unavailable while playing the real recording — it is a single
+  mixed track."), rather than shown disabled above it or left silently
+  inert (feedback-settings-playback-and-view-tabs-5d21 F006). Stored mute
+  choices are kept for when the session returns to the synth.
 - **Count-in** — ignored in recording mode; the recording's own intro
   *is* the count-in. The host's count-in toggle stays meaningful for
   when the session returns to the synth source.

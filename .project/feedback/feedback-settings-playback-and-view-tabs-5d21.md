@@ -43,7 +43,7 @@ View, Lyrics and Audio tabs. Code:
   step-by-step and Smooth styles) and the horizontal view's band. To settle
   at plan time: the defaults, and how an existing "on" maps (likely both
   on). [artifacts: ui]
-- [ ] F006 **Audio: in recording mode, replace the parts list with the
+- [x] F006 **Audio: in recording mode, replace the parts list with the
   message.** When the audio source is the recording, the per-part mute list
   and the mute-all button should be hidden and replaced by the "unavailable
   while playing the recording" text. Today the text shows under the list

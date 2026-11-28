@@ -1057,16 +1057,22 @@ function withParts(overrides: Partial<Session> = {}): Session {
   });
 }
 
-test('Audio tab: recording mode disables mute-all, per-part mute, and solo, with an explanatory reason', async ({ mount }) => {
+// feedback-settings-playback-and-view-tabs-5d21 F006: in recording mode the
+// parts list and Mute all are replaced by the reason, not shown disabled
+// above it.
+test('Audio tab: recording mode replaces the parts list and Mute all with an explanatory reason', async ({ mount }) => {
   const component = await mount(SettingsModalHarness, {
     props: { session: withParts({ playbackSource: 'recording' }), selfParticipantId: 'member-1', catalog: [recordingSong()] },
   });
   await component.getByRole('button', { name: 'Audio' }).click();
 
-  await expect(component.getByRole('button', { name: 'Mute all' })).toBeDisabled();
-  await expect(component.getByRole('button', { name: 'Mute Guitar' })).toBeDisabled();
-  await expect(component.getByRole('button', { name: 'Solo' }).first()).toBeDisabled();
+  await expect(component.locator('.section-label', { hasText: 'Tracks' })).toBeVisible();
   await expect(component.getByText(RECORDING_REASON)).toBeVisible();
+  await expect(component.getByRole('button', { name: /^(Mute|Unmute) all$/ })).toHaveCount(0);
+  await expect(component.getByRole('button', { name: /^(Mute|Unmute) Guitar$/ })).toHaveCount(0);
+  await expect(component.getByRole('button', { name: 'Solo' })).toHaveCount(0);
+  await expect(component.getByText('Guitar')).toHaveCount(0);
+  await expect(component.getByText("Only you don't hear muted parts — everyone else still does.")).toHaveCount(0);
 });
 
 test('Audio tab: synth mode leaves mute/solo enabled', async ({ mount }) => {
@@ -1077,6 +1083,7 @@ test('Audio tab: synth mode leaves mute/solo enabled', async ({ mount }) => {
 
   await expect(component.getByRole('button', { name: 'Mute all' })).toBeEnabled();
   await expect(component.getByRole('button', { name: 'Mute Guitar' })).toBeEnabled();
+  await expect(component.getByText(RECORDING_REASON)).toHaveCount(0);
 });
 
 // The visual metronome stays available in recording mode

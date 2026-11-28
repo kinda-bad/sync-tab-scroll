@@ -31,9 +31,10 @@
   $: playbackRunning = session?.playbackState.status === 'running';
 
   // T018: in recording mode alphaTab plays a single mixed backing track and
-  // cannot mix synth audio with it (upstream #1961), so per-part mute/solo and
-  // the personal synth metronome have no effect — those controls are disabled
-  // with an explanatory reason rather than left silently inert (ui.md).
+  // cannot mix synth audio with it (upstream #1961), so per-part mute/solo,
+  // Mute all and the audible metronome have no effect. Their controls are
+  // replaced by an explanatory reason rather than shown disabled
+  // (feedback-settings-playback-and-view-tabs-5d21 F006/F007, ui.md).
   $: recordingMode = session?.playbackSource === 'recording';
   const RECORDING_DISABLED_REASON = 'Unavailable while playing the real recording — it is a single mixed track.';
 
@@ -202,27 +203,20 @@
 
   {#if session && session.availableParts.length > 0}
     <span class="section-label">Tracks</span>
-    <div class="control-row">
-      <Button
-        variant="ghost"
-        label={allMuted ? 'Unmute all' : 'Mute all'}
-        disabled={recordingMode}
-        onclick={toggleMuteAll}
-        testId="mute-all-parts-button"
-      />
-    </div>
-    {#each session.availableParts as part, i (part.trackIndex)}
-      <TrackRow
-        display={partNames[i] ?? { instrument: part.instrumentName, detail: null }}
-        muted={!!trackMutes[part.trackIndex]}
-        disabled={recordingMode}
-        onToggleMute={() => toggleTrackMute(part.trackIndex)}
-        onSolo={() => soloTrack(part.trackIndex)}
-      />
-    {/each}
     {#if recordingMode}
       <p class="hint">{RECORDING_DISABLED_REASON}</p>
     {:else}
+      <div class="control-row">
+        <Button variant="ghost" label={allMuted ? 'Unmute all' : 'Mute all'} onclick={toggleMuteAll} testId="mute-all-parts-button" />
+      </div>
+      {#each session.availableParts as part, i (part.trackIndex)}
+        <TrackRow
+          display={partNames[i] ?? { instrument: part.instrumentName, detail: null }}
+          muted={!!trackMutes[part.trackIndex]}
+          onToggleMute={() => toggleTrackMute(part.trackIndex)}
+          onSolo={() => soloTrack(part.trackIndex)}
+        />
+      {/each}
       <p class="hint">Only you don't hear muted parts — everyone else still does.</p>
     {/if}
   {/if}
