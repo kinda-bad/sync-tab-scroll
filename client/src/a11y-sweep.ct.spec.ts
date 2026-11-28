@@ -121,7 +121,7 @@ test('sweep: Bar, settings modal (all four tabs), and part picker have no unname
 
   // Settings modal, every tab (People incl. crown, Playback, View, Lyrics,
   // Audio incl. TrackRow's icon-only mute buttons).
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   for (const tab of ['People', 'Playback', 'View', 'Lyrics', 'Audio']) {
     await page.getByRole('button', { name: tab, exact: true }).click();
     expect(await sweep(page), `tab: ${tab}`).toEqual([]);
@@ -138,7 +138,7 @@ test('sweep: Bar, settings modal (all four tabs), and part picker have no unname
 test('targeted: TrackRow mute button keeps the full Mute wording as its accessible name', async ({ mount, page }) => {
   await mount(AppHarness);
   await setStore(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Audio', exact: true }).click();
 
   const mute = page.getByRole('button', { name: /^Mute Guitar/ });

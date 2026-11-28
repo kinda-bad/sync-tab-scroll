@@ -72,9 +72,12 @@ all work fully signed-out — the default — and no view is ever blocked behind
 sign-in.
 
 **Sign-in affordance.** The same small **account menu** (the `AccountMenu`
-component) renders in both the **Landing View** chooser and the Lobby/Playback
-Bar's identity area, so a signed-in user can see who they are and sign out from
-anywhere — before joining a session and inside one. It shows the signed-in
+component) renders in both the **Landing View** chooser and, inside a session,
+the foot of the Menu's section list (menu-consolidation moved it off the Bar,
+which keeps only Song & part · Menu · transport · Ready; guess, 2026-11-28 —
+the signed-in name and text actions don't fit a 360px Bar), so a signed-in user
+can see who they are and sign out from anywhere — before joining a session and
+inside one. It shows the signed-in
 display name (from the provider profile) with a **Sign out** action when
 signed-in, and a compact "Sign in" link when signed-out; on Landing it stays
 visually subordinate to Create/Join (it's optional, never a gate). When
@@ -133,8 +136,8 @@ Reachable only for a signed-in `User` who owns at least one catalogue
 (`CatalogueOwnership`, datamodel.md) — absent entirely for a signed-out or
 non-owner participant, same "absent, not disabled" pattern the account menu
 itself uses. A new "My catalogues" entry in the account menu (Landing and
-Bar, alongside Sign out) opens the authoring surface as its own modal, not a
-tab inside the existing Song & Part or Settings modals — authoring is a
+the Menu, alongside Sign out) opens the authoring surface as its own modal, not a
+tab inside the Song & Part modal or the Menu — authoring is a
 distinct activity from picking a song to play, not a mode of either.
 
 - **Catalogue list** — every catalogue the signed-in user owns, with a
@@ -185,7 +188,29 @@ The persistent Bar's identity area always shows the session's join code
 (`Session.code`), regardless of whether a song has been selected yet —
 once a song is picked, its name/artist render alongside the join code,
 not in place of it, so participants can still read off the code to invite
-others after song selection.
+others after song selection. Below 640px the "Join code:" label is hidden
+(it stays in the accessible name, "Copy join code ABCD"), and the song
+wraps under the code inside the identity area rather than squeezing it.
+
+**Lobby status line** (feedback-lobby-info-placement-8e47 F001/F002,
+menu-consolidation; `client/src/lobby-status.ts`). In the Lobby, a short
+status sits beside the join code, always visible: it's part of the Bar,
+so a top lyrics strip can't hide it (F001) and it never scrolls away.
+There is no "Lobby" heading and no hint above the tab any more: the Lobby
+view body is empty, and the tab (once a part is picked) starts right
+under the hazard strip. Checked in this order:
+
+1. No session loaded yet: "Connecting…"
+2. No song selected: "Pick a song" for the host, "Waiting for a song" for
+   everyone else.
+3. This participant has no part: "Pick your part".
+4. Otherwise the readiness count, "2/3 ready", or "All ready" once
+   everyone is.
+
+It truncates with an ellipsis (full text in its `title`) before the join
+code would. Not a live region: changes are announced by the session
+toasts (States, below), so a screen reader doesn't hear them twice.
+Hidden in Playback.
 
 **Click-to-copy join code (feedback-join-code-click-to-copy-4971 F001).**
 The join-code chip is itself a clickable control (not just selectable
@@ -339,31 +364,75 @@ directly — a song whose `.lrc` came from the lrclib.net fallback has the
 Lyrics part selectable but no in-tab overlay available on any instrument
 part (pipeline.md).
 
-**Help/Info/About panel (`help-info-about-panel-in-nav-b`).** The
-persistent nav bar also carries a `?` (help) icon control, alongside
-"Song & part" and the settings cog, present in every view including
-Landing (the account menu's sibling, not gated on a session existing) —
-opening a plain freely-dismissible modal (same idiom as the settings
-modal) with three tabs:
+**The Menu (`menu-consolidation`, user 2026-11-28).** One "Menu" control
+(lucide `menu` icon) in the Bar holds what used to be four Bar buttons:
+Settings, Help & About, the lyrics toggle and Leave session. The Bar is
+**Song & part · Menu · transport · Ready**. Song & part stays its own
+button: it's the main Lobby action, it auto-opens when you need to pick
+something, and the host uses it for every song change, so folding it in
+would add a tap to the most common action (user decision, 2026-11-28).
 
-- **About** — a shoutout and link to `@coderline/alphatab` as the
-  playback engine, a shoutout and link to Songsterr as this app's
-  inspiration, a link to the GitHub source
-  (`https://github.com/kinda-bad/sync-tab-scroll`), and a sponsor link
-  (`https://github.com/sponsors/moui72`).
-- **Info** — static prose overview of what the app is for (synchronized
-  tab-scrolling for remote musicians, constitution.md's Project Scope).
-- **Help** — static prose walking through how to use the app (create/join
-  a session, pick a song/part, ready up, playback view controls).
+One level of navigation, a list of sections: **People, Playback, View,
+Lyrics, Audio** (Settings, below), then **Help** and **About**, with
+Leave session and the account menu (Account & Sign-In) at the foot of
+the list. Two layouts, split at **640px** viewport width
+(`client/src/layout-breakpoint.ts`; guess, 2026-11-28 — the narrowest
+width where a side panel still leaves some tab beside it; the
+alternative was the 500px phone threshold `tab-scale.ts` uses):
 
-All three tabs are static content, no server round-trip — content
-authored at implementation time, not modeled data. The tab strip follows
-the same segmented-row idiom the settings modal's tabs
-use (above).
+- **Desktop (≥640px): a side panel** on the right, from just under the
+  hazard strip down to the Bar's real top (`--bar-height-live`), about
+  38rem wide, with the section list as a sidebar and the section beside
+  it. It leaves the tab visible, since many settings are tuned by
+  watching the result (lyrics size, position and scrolling, theme, bars
+  per row), and the Bar's transport usable. Non-modal (no
+  `aria-modal`, no focus trap): a `dialog` named "Menu". People is the
+  default section, as it was in Settings (guess). The current section
+  carries `aria-current="page"` and its content opens with a heading.
+  Switching sections replaces in place and adds no history. z-index
+  1005: above the lyrics strip (1001), below modals, toasts and the
+  connection banner (1010), so a start-negotiation modal or a toast is
+  never hidden behind it. It stays open through Start, so the tab can be
+  watched; opening Song & part, or a start-negotiation modal opening,
+  closes it.
+- **Phone (<640px): a full page** over everything, Bar included (z-index
+  1150, below the Tooltip's 1200), `aria-modal="true"` with a focus trap.
+  It opens on the list of sections (no section is current); tapping one
+  opens its page, titled by a heading that takes focus, with a back arrow
+  ("Back to menu") that returns to the list and focuses the section's
+  list item.
 
-The persistent nav bar also always carries a "Leave session" control
-(present in both Lobby and Playback, alongside "Song & part" and the
-settings cog) — clicking it closes the WebSocket connection, clears the
+**Back navigation goes through browser history**, so the system back
+gesture works: opening the Menu pushes one entry; on a phone, opening a
+section pushes a second. Back from a section returns to the list; back
+from the list (or the desktop panel) closes the Menu. Every close from
+inside the app (× "Close menu", Esc, Leave session, Song & part, a
+start-negotiation modal) unwinds the entries it pushed, so the next
+system back doesn't land on a stale Menu state.
+
+**Focus and keys.** Esc closes the Menu from anywhere while it's open
+(on a phone, from a section too). Closing returns focus to whatever
+opened it, normally the Menu button, which carries `aria-expanded` and
+`aria-controls`. Opening focuses the first (phone) or current (desktop)
+section in the list.
+
+**Leave session** lives at the foot of the Menu's list, a text button
+with the `power` icon: rarely used, and better not tapped by accident
+from the Bar. It closes the Menu (unwinding its history) before leaving.
+
+**Help** and **About** are static content, no server round-trip
+(`help-info-about-panel-in-nav-b`). About holds a shoutout and link to
+`@coderline/alphatab` as the playback engine, a shoutout and link to
+Songsterr as this app's inspiration, a link to the GitHub source
+(`https://github.com/kinda-bad/sync-tab-scroll`), the sponsor link
+(`https://github.com/sponsors/moui72`) and the version mark; it also
+absorbed the old Info tab's one-paragraph overview (guess: the Menu
+lists only Help and About). Help walks through using the app (create or
+join a session, pick a song and part, ready up, the Menu). Landing has
+no Bar and so no Menu; Help is reachable once in a session.
+
+The persistent Bar no longer carries Leave session (above): leaving
+closes the WebSocket connection, clears the
 participant's persisted local identity (the code/displayName/participantId
 `session-persistence.ts` stores for refresh-reconnect), and returns to the
 Landing view so the participant can join or create a different session.
@@ -376,14 +445,13 @@ a dropped socket.
 **Bar controls are icon-based** (`lucide-svelte`, adopted per constitution
 Principle V rather than hand-rolled inline SVGs), reclaiming horizontal
 space in the persistent bar: "Song & part" renders as a `ListMusic` icon,
-the settings control as a `Settings` (gear) icon (was a cog — feedback
-feedback-icon-refresh-a11y-39d8 F004), the in-tab lyrics toggle as a
-`MicVocal` icon (Playback View, below — also reachable from the Lobby,
-not just Playback, once a part is picked), "Leave session" as a `Power`
-icon (feedback-song-part-control-during-playb-dba8 F003, replacing an
-earlier `Bone`; the exit-door `LogOut`/`LogIn` pair moved to the account
-menu's actual Sign out/Sign in actions, rendered as decorative icons
-beside their text; feedback F001), and the host's
+the Menu control as a `Menu` icon (menu-consolidation; the Settings
+gear, the Help `?`, the `MicVocal` lyrics toggle and Leave session's
+`Power` left the Bar — Leave session keeps `Power` inside the Menu,
+feedback-song-part-control-during-playb-dba8 F003; the exit-door
+`LogOut`/`LogIn` pair stays on the account menu's actual Sign out/Sign in
+actions, rendered as decorative icons beside their text; feedback F001),
+and the host's
 transport controls (Playback View, below) as tape-recorder-style symbols
 (play/pause/square). In the Participants list, the host designation
 renders as a `Crown` icon in place of the former "HOST" text badge, with
@@ -398,23 +466,27 @@ substitute for it. Decorative icons (including icons inside labelled or
 text-bearing controls, and status icons like the crown) are
 `aria-hidden`, with adjacent or SR-only text wherever the meaning must
 still be announced. Enforced by a sweep-style CT spec
-(`client/src/a11y-sweep.ct.spec.ts`) across the Bar, settings modal
+(`client/src/a11y-sweep.ct.spec.ts`) across the Bar, the Menu's settings sections
 (including TrackRow's mute buttons), part picker, and participant list.
 The native `title`
 attribute alone is an unreliable *visible* hover cue (inconsistent timing
 across browsers, and does nothing on touch screens); a dedicated `Tooltip`
 component supplements it — shown on mouse hover (desktop) and on
 long-press (touch), dismissing on pointer-leave or release/tap-elsewhere —
-applied uniformly to every icon-only bar control listed above.
+applied uniformly to every icon-only bar control listed above. A Bar
+tooltip opens above the **whole Bar** (the Bar marks itself
+`data-tooltip-boundary`), never over the Bar's own identity text: at
+phone widths a tooltip just above its button covered the song title
+(phone-playback-layout-fixes item 2). It is also clamped to the
+viewport's width, so a long label near an edge isn't cut off.
 
-A second, separate modal — opened via a settings-gear control in the
-persistent nav bar — holds everything that used to render inline in the
-Lobby body. Unlike the song/part modal, it's a plain freely-openable/
-dismissible modal with no forced-open gating. The cog itself is reachable
-from both the Lobby view (alongside "Song & part") and the Playback view
-(see Playback View, below) — the settings modal, and its theme toggle in
-particular, needs to be reachable regardless of whether playback has
-started.
+**Settings** are the Menu's first five sections (above). Unlike the
+song/part modal, the Menu is freely openable/dismissible with no
+forced-open gating, and reachable from both the Lobby and the Playback
+view — the theme toggle in particular needs to be reachable regardless of
+whether playback has started. `SettingsModal.svelte` now renders just the
+one section the Menu asks for (its name predates the Menu; renaming it
+waits on the parallel settings tidy-up).
 
 **Organized by what you're trying to do** (`settings-menu-reorganization`,
 user 2026-11-27: "pick categories and tabs that actually make sense and
@@ -422,23 +494,23 @@ make sure settings are easy to find"). Five tabs, each named for a goal
 rather than for who may change it: **People** (who's here, host
 transfer), **Playback** (where a run-through starts, stops and points),
 **View** (how the tab looks), **Lyrics** (the in-tab lyrics ticker) and
-**Audio** (what you hear). The tab strip renders as a segmented row
-at the section-label type size, each cell growing from its own label's
-width (equal fifths don't fit "Playback" at 360px), so all five tabs fit
-on one line down to 360px-wide screens. People is the default tab.
+**Audio** (what you hear). They're sections in the Menu's list (no tab
+strip any more); People is the default on desktop.
 
 **Who can change a control is shown on the control**, not by which tab
 it sits in: every host-only section label carries a small **"Host"**
 badge (`.host-badge`, titled "Only the host can change this"), shown to
 everyone. Non-hosts see the section's current value as a readout plus
-"Only the host can change this." (or an equivalent sentence), never a
-control they can't use, and never nothing — so a non-host looking for
-Count-in finds it, sees it's on, and sees why they can't flip it.
+"Only the host can change this." (or an equivalent sentence; the Playback
+tab, all host settings, says it once at the top: "Only the host can change
+these."), never a control they can't use, and never nothing — so a
+non-host looking for Count-in finds it, sees it's on, and sees why they
+can't flip it.
 Personal sections carry no badge; their hints keep the personal scope
 plain ("Only you hear your metronome.").
 
 **Bars, not ticks.** The Lobby cursor and Early stop point take and show
-bars, like the Start marker. Each bar input shows its current session value, and
+bars, like the Start marker, each input labeled "Measure" on screen. Each bar input shows its current session value, and
 goes back to 1 when that value is cleared (user, 2026-11-28); it changes
 only when the session value does, so typing isn't overwritten. The server never parses the score, so the
 client converts: `client/src/bar-tick.ts` holds the loaded song's bars in
@@ -466,27 +538,29 @@ change it:
 | Make host / Remove / Decline request | Settings › People | Host | session |
 | Request to become host | Settings › People | Non-host, own row | session |
 | Start marker | Settings › Playback | Host (badge) | session |
+| Count-in | Settings › Playback | Host (badge) | session |
 | Early stop point (bar) | Settings › Playback | Host (badge) | session |
-| Lobby cursor (bar) + Spotlight mode | Settings › Playback | Host (badge) | session |
-| Theme (family + light/dark) | Settings › View | Anyone | this device |
-| Bars per row — just you | Settings › View | Anyone | this device |
-| Bars per row — for everyone | Settings › View | Host (badge) | session |
+| Lobby cursor (bar) | Settings › Playback | Host (badge) | session |
+| Spotlight mode | Settings › Playback | Host (badge) | session |
+| Theme (dropdown + light/dark) | Settings › View | Anyone | this device |
+| Bars per row | Settings › View | Anyone (disabled while following the host) | this device |
+| Bars per row — everyone follows me | Settings › View | Host (badge) | session |
 | Horizontal view | Settings › View | Anyone | this device |
+| Show lyrics (the in-tab ticker on/off) | Settings › Lyrics | Anyone | this device |
 | Lyrics ticker font size, position, scrolling, anchor, measure markers | Settings › Lyrics | Anyone | this device |
 | Audio source (Synth / Recording) | Settings › Audio | Host (badge) | session |
-| Count-in | Settings › Audio | Host (badge) | session |
-| Metronome | Settings › Audio | Anyone | this device |
+| Metronome: visual, audible | Settings › Audio | Anyone | this device |
 | Tracks: mute, solo, mute all | Settings › Audio | Anyone | this device |
 | Join code (copy) | Bar, identity | Anyone | — |
+| Lobby status line | Bar, identity (Lobby) | — (readout) | — |
 | Beat widget | Bar | — (readout) | — |
 | Song & part | Bar (Lobby) | Song: host; part: anyone | session / own part |
-| Toggle lyrics | Bar | Anyone | this device |
-| Settings, Help & About | Bar | Anyone | — |
+| Menu (Settings, Help, About, Leave session, account) | Bar | Anyone | — |
 | Start / Pause / Resume / Stop | Bar | Host | session |
-| Leave session | Bar | Anyone | own membership |
+| Leave session | Menu, foot of the list | Anyone | own membership |
 | Ready / un-ready | Bar, status | Anyone, own | own readiness |
-| Sign in / Sign out / My catalogues | Bar and Landing (`AccountMenu`) | Anyone; My catalogues for owners | account |
-| About / Info / Help tabs | Help & About modal | — (static) | — |
+| Sign in / Sign out / My catalogues | Menu, foot of the list, and Landing (`AccountMenu`) | Anyone; My catalogues for owners | account |
+| Help, About | Menu sections | — (static) | — |
 
 The tabs in detail:
 
@@ -545,20 +619,38 @@ The tabs in detail:
 
   This is the default tab, and it holds only the participant list.
 - **Playback**: host-controlled run-through settings broadcast to everyone,
-  each with a Host badge and a readout for everyone:
+  each with a Host badge and a readout for everyone. The sections run in
+  the order of a run-through (feedback-settings-playback-and-view-tabs-5d21
+  F002, guess 2026-11-28): where it starts, the count-in before it, where
+  it stops, then pointing at a bar and Spotlight. A non-host sees one note
+  at the top, "Only the host can change these.", instead of one per
+  section. **Every bar input has a visible "Measure" label** in front of it
+  (a `<label for>`, kept on the same line as its input when the row wraps;
+  F001), and its accessible name says the same ("Start marker measure",
+  "Early stop measure", "Lobby cursor measure"):
   - **Start marker** (`per-song-default-start-point`, Host badge): the bar every Stop
     returns to (Default start point and start marker, above), shown to
     everyone ("Stop returns to bar 9." / "No start marker. Stop returns to
-    bar 1."). For the host only, a wrapping control row with a bar-number
+    bar 1."). For the host only, a wrapping control row with the Measure
     input, "Set start marker", and "Clear start marker", writing
     `Session.startMarkerBar` (datamodel.md; `null` = cleared) — the same
     input/Set/Clear shape as the early stop point and lobby cursor below. A host-only hint says picking a song sets it from the song's
     default start bar, and that clicking the tab while stopped moves
     everyone's cursor without changing the marker. Reset on song change to
     the new song's `defaultStartBar`.
+  - **Count-in** (Host badge; moved here from Audio, F008): the host-only
+    "Count-in" toggle, setting `Session.countInEnabled` (datamodel.md;
+    wired to alphaTab's `countInVolume` in `playback-sync.ts`,
+    infrastructure.md), with the hint "Everyone hears a bar of clicks
+    before playback starts." Non-hosts see a readout instead ("Count-in is
+    on for everyone."). The metronome is a personal preference and stays
+    under Audio: a user-confirmed reversal (2026-07-04) of the original
+    host-controlled `Session.metronomeEnabled` design, since each
+    participant's own alphaTab instance generates the clicks locally, so
+    nobody else is affected and the server has no reason to know.
   - **Early stop point** (`host-set-early-stop-point-for`, Host badge): a
-    host-only control to stop early, after a chosen bar — a bar input,
-    "Set early-stop point" and "Clear early-stop point" — writing
+    host-only control to stop early, after a chosen bar — the Measure
+    input, "Set early-stop point" and "Clear early-stop point" — writing
     `Session.earlyStopTick` (datamodel.md; `null` = no stop point set) as
     the tick where that bar's first pass **ends** ("stop after bar N"). The
     readout, shown to everyone, reads "Playback stops after bar 16." or
@@ -573,59 +665,60 @@ The tabs in detail:
   - **Lobby cursor** (Host badge): the readout (lets the host point at a
     bar for others to see before playback starts — visible to every
     participant, "Host is pointing at bar 12.") and, for the host only, a
-    wrapping control row: bar input, "Set lobby cursor", "Clear", and the
-    "Spotlight mode" toggle. The bar is sent as the tick where its first
-    pass starts (the same first-pass rule as the Start marker). Non-hosts
-    also see "Spotlight is on: your view follows the host's cursor." while
-    it's on.
+    wrapping control row: the Measure input, "Set lobby cursor" and
+    "Clear", with the hint "Points everyone at a bar before playback
+    starts. It resets when playback starts." The bar is sent as the tick
+    where its first pass starts (the same first-pass rule as the Start
+    marker).
+  - **Spotlight mode** (Host badge; its own section since F002, it used to
+    share the lobby cursor's row): the host's "Spotlight mode: on/off"
+    toggle. Non-hosts see "Spotlight is on: your view follows the host's
+    cursor." or "Spotlight is off: you can look around the tab on your
+    own."
     While Spotlight mode is on, the lobby cursor forces every
     participant's view to follow it; while off, each participant is free
     to browse their own rendered tab independently, and the lobby
     cursor's tick is shown only as an informational readout (not applied
     to anyone's view). Spotlight mode resets to off when playback starts,
-    same as the lobby cursor itself resetting to null. This relationship
-    is no longer explained only here: a host-only hint paragraph under
-    the controls carries it in-UI ("Spotlight mode forces every
+    same as the lobby cursor itself resetting to null. A host-only hint
+    under the toggle carries this in-UI ("Spotlight mode forces every
     participant's view to follow the lobby cursor. Off: it's just a
     marker — cursor position and Spotlight state both reset when playback
     starts.").
-- **View**: how the tab looks, personal except the host's layout pin:
+- **View**: how the tab looks, personal except the host's "Everyone follows me":
   - **Theme**: two orthogonal theme controls (`client/src/theme.ts`), per
-    `brand.md`'s Themes section: a **theme** picker (`riot` — the
-    default — `cyberpunk` or `mono`; one button labeled with the current
-    theme, "Theme: Riot", that cycles Riot → Cyberpunk → Mono → Riot) and
-    the existing dark/light toggle, combining into one of six `data-theme`
+    `brand.md`'s Themes section: a **theme** dropdown (a native
+    `<select>` labeled "Theme", listing Riot — the default — Cyberpunk and
+    Mono, so every choice is visible and any one is a single pick away;
+    feedback-settings-playback-and-view-tabs-5d21 F003 replaced the old
+    button that cycled through them) and the separate dark/light toggle, combining into one of six `data-theme`
     values (`dark`, `light`, `cyberpunk-dark`, `cyberpunk-light`,
     `mono-dark`, `mono-light`). Changing either control
     switches the app's CSS palette and the tab notation's colors
     together, and both choices persist across a refresh.
-  - **Bars per row**: one group holding both the personal choice and the
-    host's pin for everyone, so the two no longer live on different tabs.
-    Each row is a labeled `role="group"` ("Your bars per row",
-    "Everyone's bars per row").
-    - **Just you** (sub-label): a personal control (`host-mandated-bars-per-row-layout`),
-      visible to **every** participant (not host-gated): the same "Auto" +
-      fixed-count choices as the host's pin below, persisted
-      client-side (`client/src/bars-per-row-preference.ts`, default
-      **Auto**), applied to this participant's own alphaTab instance only.
-      **Overridden while `Session.hostBarsPerRow` is set** (below) — a hint
-      explains this ("The host has pinned everyone to 4 bars per row. Your
-      own choice comes back once they clear it."), otherwise "Only your tab
-      layout changes."; the
-      preference itself is never cleared by the override, only shadowed,
-      so it resumes the moment the host's pin is lifted.
-    - **For everyone** (`host-mandated-bars-per-row-layout`, Host badge,
-      host only): the host's "Bars per row" pin — an "Auto" default plus a small set of fixed
-      counts (implementation-time judgment on the exact steps) — setting
-      `Session.hostBarsPerRow` (datamodel.md; `null` = auto/unset). When
-      set, it pins `settings.display.barsPerRow` (infrastructure.md's Tab
-      Rendering) for every participant's alphaTab instance, overriding each
-      participant's own layout-density preference (below) while active — a
-      session-wide mandate, not a suggestion, same host-controlled-setting
-      shape as Count-in/Spotlight/Audio source. A host-only hint explains
-      the override ("Pins every participant's tab layout to a fixed number
-      of bars per row, overriding each participant's own choice."). Clearing it (back to "Auto")
-      restores each participant's independent preference immediately.
+  - **Bars per row** (feedback-settings-playback-and-view-tabs-5d21 F004;
+    replaced the "Just you" / "For everyone" pair): **one** labeled
+    `role="group"` ("Bars per row") of "Auto" plus a small set of fixed
+    counts (3–6), visible to **every** participant, setting your own
+    layout: persisted client-side (`client/src/bars-per-row-preference.ts`,
+    default **Auto**, stored meaning unchanged so no migration) and applied
+    to the live tab at once (alphaTab's `settings.display.barsPerRow`,
+    infrastructure.md Tab Rendering). Hint: "Only your tab layout changes."
+    - **Everyone follows me** (sub-label, Host badge, host only): a toggle,
+      "Everyone follows me: Off/On", that makes everyone else's layout
+      follow the host's **own** Bars per row value, live, while it's on —
+      `Session.hostBarsPerRow` (datamodel.md) holds the host's value
+      (Auto included), re-sent each time the host changes it. Hint: "On:
+      everyone else's tab uses your bars per row. Off: each person's own
+      choice comes back." While on, the host's own hint reads "Everyone
+      follows your bars per row, including each change you make."
+    - **While following** (a non-host, toggle on; guesses 2026-11-28): the
+      buttons are **disabled and show the host's value**, with "You're
+      following the host's layout: 4 bars per row. Your own choice comes
+      back when the host turns this off." (or "…layout: Auto."). The
+      participant's stored choice is never changed, only shadowed, so it
+      returns the moment the toggle goes off. The toggle survives a song
+      change and turns off when someone else becomes host.
   - **Horizontal view** (`horizontal-scroll-view`): a personal toggle,
     visible to **every** participant, below Bars per row: persisted
     client-side (`client/src/horizontal-view-preference.ts`, default
@@ -637,6 +730,19 @@ The tabs in detail:
 - **Lyrics**: every lyrics ticker setting in one place, all personal and
   this-device-only, under a hint that only your screen changes and the
   Lyrics part's full lyric sheet keeps its own layout:
+  - **Show lyrics** (menu-consolidation): the in-tab lyrics ticker on or
+    off, "Lyrics: On" / "Lyrics: Off", first in the section. Was the Bar's
+    lyrics toggle. Personal, this device only, as before; now persisted
+    (`client/src/lyrics-visible-preference.ts`, key
+    `sync-tab-scroll:lyrics-visible`, default on), and applied when an
+    engine is built. Before this the toggle lived only in the engine and
+    reset to shown on every new engine, so there was no stored
+    preference to carry over. Disabled, never absent, when this
+    participant has no ticker, with the reason as the hint under it
+    (`client/src/lyrics-availability.ts`): "Pick a part first.", "The
+    Lyrics part shows the full lyric sheet instead.", "This song has no
+    in-tab lyrics. Pick the Lyrics part to read them." or "This song has
+    no lyrics." (the old accessible-name reasons, as sentences).
   - **Font size**: a personal lyrics ticker font size control, visible to **every**
     participant (not host-gated): four steps — small / medium / large /
     huge — persisted client-side like the theme/Metronome choices
@@ -680,35 +786,45 @@ The tabs in detail:
     applied to the live ticker at once. Hints describe the chosen
     scrolling and say Left shows more of what's coming. Behavior:
     Playback View, "Scroll modes", below.
-  - **Measure markers**: a personal toggle, visible to **every** participant
-    (not host-gated): persisted client-side like the theme/Metronome
-    choices (default **off**). When on, the in-tab lyrics overlay ticker
-    (Playback View, below) additionally renders a vertical line and
-    measure number at each measure boundary, interleaved into the
-    syllable strip. Has no effect on the tab-less Lyrics part's full
-    lyric sheet.
+  - **Measure markers**: two personal toggles in one labeled
+    `role="group"`, visible to **every** participant (not host-gated):
+    **"Bar lines"** (the vertical line at each measure boundary) and
+    **"Bar numbers"** (the measure's number), each on or off on its own
+    (feedback-settings-playback-and-view-tabs-5d21 F005; until then one
+    toggle drew both). Persisted client-side
+    (`client/src/lyrics-measure-markers-preference.ts`, both default
+    **off**) and applied to the live ticker at once. They apply wherever
+    markers are drawn: the in-tab lyrics ticker in every scrolling style
+    (the step-by-step strip and Smooth's band) and the horizontal view's
+    band (Playback View, below). Hint: "Marks where each bar starts in
+    the lyrics: a line, the bar's number, or both." **Migration**: a part
+    with no stored value of its own falls back to the old single toggle,
+    so an old "on" shows both and an old "off" shows neither; the next
+    change writes both new values and retires the old key. Has no effect
+    on the tab-less Lyrics part's full lyric sheet.
 - **Audio**: what you hear. The session's sound first (host), then your
   own mix (personal):
   - **Audio source** (Host badge): shown only for a recording-capable song
     — Synth or Recording for the host (disabled while playback runs,
     "Stop playback to change the audio source."), a read-only "Audio
     source: Recording (set by host)." for everyone else.
-  - **Count-in** (Host badge): the host-only "Count-in" toggle, setting
-    `Session.countInEnabled` (datamodel.md; wired to alphaTab's
-    `countInVolume` in `playback-sync.ts`, infrastructure.md), with the
-    hint "Everyone hears a bar of clicks before playback starts."
-    Non-hosts see a readout instead ("Count-in is on for everyone. Only
-    the host can change this."). The metronome sits next to it but is a
-    personal preference (below), a user-confirmed reversal (2026-07-04) of the
-    original host-controlled `Session.metronomeEnabled` design: each
-    participant's own alphaTab instance generates the clicks locally, so
-    nobody else is affected and the server has no reason to know.
-  - **Metronome**: a personal toggle, visible to **every** participant (not
-    host-gated): persisted client-side like the theme choice
-    (`client/src/metronome-preference.ts`, default off), applied to this
-    participant's own alphaTab instance immediately (`metronomeVolume`)
-    whether visible or headless, with a hint making the scope plain
-    ("Only you hear your metronome.").
+  - **Metronome**: two personal toggles in one labeled `role="group"`
+    ("Metronome"), visible to **every** participant (not host-gated)
+    (feedback-settings-playback-and-view-tabs-5d21 F007; until then one
+    toggle drove both): **"Visual"** — the beat widget's playback mode
+    (Count-In & Metronome Beat Widget, below) — and **"Audible"** — the
+    click, applied to this participant's own alphaTab instance immediately
+    (`metronomeVolume`) whether visible or headless. Persisted client-side
+    (`client/src/metronome-preference.ts`, both default **off**); a hint
+    makes the scope plain ("Visual pulses the beat widget on every beat;
+    Audible plays a click. Only you see and hear your metronome."). **In
+    recording mode** the Audible toggle is hidden and replaced by "The
+    audible metronome isn't available while playing the recording."
+    (the library reason isn't given); Visual stays, with its own hint
+    ("Visual pulses the beat widget on every beat. Only you see it."). **Migration**: a
+    setting with no stored value of its own falls back to the old single
+    toggle, so an old "on" keeps both on and an old "off" keeps both off;
+    changing either writes both new values and retires the old key.
   - **Tracks**: personal per-part mute controls, visible to **every**
     participant (not host-gated), each part on its own row rather than
     sharing one flex-wrapped row of buttons. **Each part row is exactly one
@@ -740,7 +856,9 @@ The tabs in detail:
     **may** mute their own currently-selected/rendered part — no
     restriction; some practice workflows want to hear only the backing
     while reading their own tab. Hint text makes the personal scope plain
-    ("Only you don't hear muted parts — everyone else still does.").
+    ("Only you don't hear muted parts — everyone else still does."). In
+    recording mode the whole list and "Mute all" give way to the
+    recording reason (Playback View, "Recording-mode carve-out", below).
     Each row also carries a "Solo" control alongside its mute toggle:
     clicking it mutes every other available part except that one (calling
     `api.changeTrackMute()` per part, same mechanism as the individual mute
@@ -764,31 +882,12 @@ The tabs in detail:
     on) — exact affordance is implementation-time judgment, consistent
     with the single-line row layout below.
 
-Clicking "Start" closes both the song/part modal and this settings modal
-if either is open (not the lyrics overlay, a separate on-tab toggle
-unrelated to either modal).
+Clicking "Start" closes the song/part modal if it's open. The desktop
+Menu stays open (the side panel is for watching the tab); the phone Menu
+covers the Bar, so Start can't be pressed with it open.
 
-With both of those moved out, the routed Lobby view body itself is now
-just a single state-dependent hint line, checked in this order:
-
-1. No session loaded yet (the initial moment after the WS connection is
-   established but the first `session-state` message hasn't arrived):
-   "Connecting…"
-2. Not host, and no song selected yet: "Waiting for the host to pick a
-   song."
-3. Host, and no song selected yet: "Pick a song to get started," plus a
-   pointer to the "Song & part" nav-bar control.
-4. A song is selected but this participant has no part yet: "Select your
-   part," plus the same pointer.
-5. Both are set: "`{readyCount}` of `{totalCount}` ready — waiting for
-   host to start."
-
-Cases 2-4 normally render behind the song/part modal's auto-opened
-backdrop — reachable in principle, not literally dead code, just usually
-covered immediately in today's normal flow. Because the modal is
-dismissible (above), a user who dismisses it while song or part is still
-unset sees these Lobby-body messages directly, with the Bar reachable
-beneath.
+The Lobby view body is empty: its old heading and hint became the Bar's
+Lobby status line (above).
 
 ### Default start point and start marker
 
@@ -812,7 +911,7 @@ the Lobby, before Start:
   client sends the same Stop as the Stop button, and everyone returns to
   the Lobby. Until that Stop arrives, each participant's tab holds still at
   the end rather than starting over (user feedback 2026-11-27).
-- **The host controls the marker** from the Settings modal's Playback tab
+- **The host controls the marker** from the Menu's Settings › Playback section
   ("Start marker", below): set it to a bar, or clear it. Clearing it while
   stopped also sends everyone back to bar 1. Setting it while stopped moves
   everyone there. Non-hosts see where Stop returns to but can't change it.
@@ -857,26 +956,21 @@ identically regardless of which one they're on:
   at Start), so the first Start didn't scroll until the next row. The
   engine force-scrolls on each Start with alphaTab's own
   `scrollToCursor()`, which also clears that memo. An optional
-  lyrics overlay can be toggled on as a single-line horizontal ticker
+  lyrics overlay shows as a single-line horizontal ticker
   fixed to the top or bottom of the viewport (per the personal "Lyrics
-  ticker position" preference; default bottom), via an icon-only "Toggle lyrics"
-  control that lives in the **persistent bar's** controls, not standalone
-  in this view's own body — reachable the same way
-  Settings/transport/Leave-session are. The control is **always visible,
-  never absent**: when no ticker is available it renders disabled with the
-  reason carried in its accessible name/title — "Lyrics part shows the
-  full sheet" for a participant on the tab-less Lyrics part (the full
-  sheet replaces the ticker for them), or, when the song has no
-  GP-sourced lyrics track (`CatalogSong.lyricsTrackIndex` absent), "No
-  in-tab lyrics for this song (use the Lyrics part)" if it still has a
-  line-timed `.lrc` (so the Lyrics part is offered), else "No lyrics for
-  this song" (feedback feedback-song-part-control-during-playb-dba8
-  F004: the ticker needs per-syllable timing, which an `.lrc` alone
-  doesn't give). This reverses the earlier "absent entirely for a participant
-  on the tab-less Lyrics part" decision — confirmed reversal, feedback
-  feedback-icon-refresh-a11y-39d8 F006: a control that vanishes reads as
-  a bug; disabled-with-reason keeps the affordance discoverable.
-  Toggling the strip off hides it **entirely** — both the syllable text
+  ticker position" preference; default bottom), switched on or off by the
+  personal **Show lyrics** setting in Settings › Lyrics (above;
+  menu-consolidation moved it off the Bar). The setting is **always
+  visible, never absent**: when no ticker is available it renders
+  disabled with the reason as its hint — the tab-less Lyrics part (the
+  full sheet replaces the ticker), or a song with no GP-sourced lyrics
+  track (`CatalogSong.lyricsTrackIndex` absent), whose reason points at
+  the Lyrics part if the song still has a line-timed `.lrc`
+  (feedback-song-part-control-during-playb-dba8 F004: the ticker needs
+  per-syllable timing, which an `.lrc` alone doesn't give). Disabled with
+  a reason, not absent: feedback-icon-refresh-a11y-39d8 F006, a control
+  that vanishes reads as a bug.
+  Turning the strip off hides it **entirely** — both the syllable text
   and the strip's own background band/reserved layout space — not just
   the words, leaving nothing behind. Syllable text and tick position
   are read live off `CatalogSong.lyricsTrackIndex`'s beats (not the
@@ -901,9 +995,9 @@ identically regardless of which one they're on:
   actually carries it, which usually isn't the instrument track a
   participant is viewing.
 
-  **Measure markers (personal preference, default off — Lobby View
-  Settings Lyrics tab, above)**: when enabled, a vertical line and measure
-  number are interleaved into the syllable strip at each measure
+  **Measure markers (two personal preferences, bar lines and bar numbers,
+  both default off — Settings › Lyrics, above)**: when enabled, a vertical
+  line, the measure number, or both are interleaved into the syllable strip at each measure
   boundary, reusing the local-tempo/time-signature measure-duration math
   the Gap timing indicator (below) already computes from the headless/
   visible instance's own loaded score. Unlike syllable spans, which lay
@@ -945,8 +1039,8 @@ identically regardless of which one they're on:
   **Empty bars center (2026-11-27)**: entering a bar with no syllable
   start, after the first syllable has been sung, moves the strip to center
   that bar, so the words after a long break are visible just right of
-  center (user feedback). With measure markers shown, the bar's marker is
-  centered. Without them, the boundary before the next word is. The strip
+  center (user feedback). With measure markers shown (either part), the
+  bar's marker is centered. Without them, the boundary before the next word is. The strip
   holds there through any further empty bars (moving marker to marker
   when markers are shown) until the next syllable starts, which centers
   as usual. A bar whose first syllable starts later in the bar doesn't
@@ -976,7 +1070,8 @@ identically regardless of which one they're on:
     right to left, extrapolated per animation frame, so each syllable's
     left edge reaches a fixed playhead line (the view's `--live` line, a
     quarter of the way in) as it is sung. Same highlight and bar-line
-    rules, same measure markers (lines at each bar). The strip keeps its
+    rules, same measure markers (a line, a number or both at each bar, per
+    the two settings). The strip keeps its
     position, background, font-size steps and height (its step-by-step
     track stays in it, hidden and idle, to hold the height the text
     needs, so the reserved space at either position is unchanged).
@@ -1094,8 +1189,8 @@ below). infrastructure.md Tab Rendering has the alphaTab settings.
   stacked sheet. Built from the song's GP lyric track when it has one,
   else from the `.lrc` lines by time. The sheet's gap indicators don't
   carry over.
-- **Host settings**: host-mandated bars-per-row is ignored (a single line
-  has no rows). The start marker, Spotlight, and the host's click-to-seek
+- **Host settings**: bars per row (yours or the host's, when everyone
+  follows the host) is ignored (a single line has no rows). The start marker, Spotlight, and the host's click-to-seek
   all work, and each brings the chosen beat under the playhead while
   stopped. The early-stop point dims the sheet from the stop beat onward,
   scrolling with it, instead of the paged view's bottom-third scrim.
@@ -1155,8 +1250,12 @@ Because alphaTab cannot mix synthesized audio with a backing track, a
 session in recording mode suspends every synth-channel control for all
 participants:
 
-- **Per-part mute/solo** and **"hear only my part"** — disabled, with an
-  explanatory reason rather than a silently inert control.
+- **Per-part mute/solo** and **"hear only my part"** — the Tracks group's
+  parts list and its "Mute all" button are hidden and replaced by the
+  reason ("Unavailable while playing the real recording — it is a single
+  mixed track."), rather than shown disabled above it or left silently
+  inert (feedback-settings-playback-and-view-tabs-5d21 F006). Stored mute
+  choices are kept for when the session returns to the synth.
 - **Count-in** — ignored in recording mode; the recording's own intro
   *is* the count-in. The host's count-in toggle stays meaningful for
   when the session returns to the synth source.
@@ -1164,18 +1263,15 @@ participants:
 **Metronome preference stays interactive in recording mode**
 (feedback-recording-mode-metronome-lock-reconsidered-c415 F001 —
 reconsideration of the prior "disabled, same treatment" stance above).
-The personal Metronome toggle (Preferences, above) is **not** disabled
-during recording playback: the beat widget (Count-In & Metronome Beat
-Widget, below) has a visual component independent of audio, so a
-participant can still turn the *visual* metronome on/off regardless of
-audio source. Whether the toggle also produces an audible click layered
-over the recording is an **open implementation question** — alphaTab
-cannot mix synthesized audio with a backing track (upstream #1961,
-infrastructure.md), which is exactly the constraint the original disable
-was built around, so audible click-over-recording may not be achievable
-at all; if it isn't, the toggle drives the beat widget only while in
-recording mode (audio stays silent for that toggle specifically, distinct
-from the toggle being disabled) — implementation confirms which.
+The personal **visual** metronome (Settings › Audio, above) stays
+available during recording playback: the beat widget (Count-In &
+Metronome Beat Widget, below) is independent of audio, so a participant
+can still turn it on or off regardless of audio source. The **audible**
+metronome can't play over the recording — alphaTab cannot mix synthesized
+audio with a backing track (upstream #1961, infrastructure.md) — so since
+feedback-settings-playback-and-view-tabs-5d21 F007 its toggle is hidden in
+recording mode behind a short note, and its stored value is kept for when
+the session returns to the synth.
 
 The source control is host-only and lives with the other host playback
 controls, appearing only for a song that is actually recording-capable.
@@ -1184,8 +1280,8 @@ read-only-for-non-hosts shape the existing host playback controls use.
 
 Both renderings share alphaTab's native metronome and count-in
 (`metronomeVolume`, `countInVolume` — both off by default; count-in is
-toggled via `Session.countInEnabled`, the metronome via the personal
-client-local preference above), so the audio is identical
+toggled via `Session.countInEnabled`, the click via the personal
+client-local audible-metronome preference above), so the audio is identical
 whether or not the participant's alphaTab instance has a visible staff.
 Host controls start/pause/resume/seek via the persistent bar's icon-only
 tape-recorder-style transport controls (play/pause/square — see above); a
@@ -1194,10 +1290,10 @@ seek (click-to-position) when paused or stopped (in the Lobby, before
 Start); participants' views don't. While stopped, every participant's
 cursor parks at the host's chosen position (Default start point, above).
 
-The settings-gear control (Lobby View, above) remains in the persistent
-nav bar here too, so the View tab's theme toggle stays reachable
-without stopping playback — the app's theme control isn't gated to any
-one view. "Leave session" (Lobby View, above) is likewise always present.
+The Menu control (Lobby View, above) remains in the persistent Bar here
+too, so the View section's theme toggle stays reachable without stopping
+playback — the app's theme control isn't gated to any one view. Leave
+session (in the Menu) is likewise always reachable.
 
 ### Explicit Readiness & Start Negotiation
 
@@ -1243,9 +1339,10 @@ secondary→primary on 2→3 and 4→1. Two modes sharing the one widget:
   audio click itself.
 - **Playback mode**: during playback it counts up 1→4 and additionally
   shows the current measure, less prominently than the beat count.
-  Personal/per-participant, gated on each participant's own Metronome
-  preference (`metronome-preference.ts`) — matching that toggle's
-  existing personal, this-device-only scope.
+  Personal/per-participant, gated on each participant's own **visual**
+  metronome setting (`metronome-preference.ts`'s `visualMetronomeStore`)
+  — matching that toggle's personal, this-device-only scope. The audible
+  click is its own setting and doesn't affect the widget.
 
 **Layout** (feedback beat-widget-layout F001/F002): the measure display
 renders to the **left of** the beat count, as the measure number
@@ -1289,14 +1386,22 @@ every rule below assumes):
   and only the app scrolls it, so the user never scrolls sideways.
 - **Layouts wrap rather than breakpoint.** Preference order: intrinsic
   fluidity (flex-wrap, `min()`, `max-width: 100%`) over `@media`
-  queries. Control rows in the settings modal, `ListRow`'s trailing
-  controls, and the persistent Bar's sections all wrap. The Bar is
-  `position: fixed`, so overflowing it clips *invisibly* (fixed
-  elements don't contribute to document scroll size) — wrapping is the
-  only acceptable behavior there. Bar identity text truncates with
-  ellipsis, except the join code, which never truncates (participants
-  read it off the bar to invite others); the song title/artist give
-  way instead.
+  queries. Control rows in the Menu's settings sections and `ListRow`'s
+  trailing controls wrap. Two deliberate breakpoints at 640px: the
+  Menu's phone/desktop layouts (Lobby View, The Menu), and the Bar's
+  phone trim (below).
+- **The Bar is one row from 360px up** (menu-consolidation,
+  phone-playback-layout-fixes item 1). It holds only Song & part, Menu,
+  the host's transport, the beat widget and Ready, so its controls never
+  wrap (`flex-wrap: nowrap`); below 640px its padding and gaps tighten and
+  its icon buttons trim to the icon plus a small pad. The Bar is
+  `position: fixed`, so overflowing it clips *invisibly* (fixed elements
+  don't contribute to document scroll size); the identity area takes what
+  the controls leave instead. Inside it the song wraps under the join code
+  and Lobby status, and the texts truncate with an ellipsis, except the
+  join code, which never truncates (participants read it off the bar to
+  invite others). Checked at 360 and 390px for a host in Playback with the
+  beat widget showing (`client/src/bar-layout.ct.spec.ts`).
 - **Tab notation scales up on phones**: alphaTab `display.scale` 1.3
   below 500px viewport width (`client/src/tab-scale.ts`), chosen so
   fret numbers are legible without pinch-zoom. `LayoutMode.Page`
@@ -1304,6 +1409,8 @@ every rule below assumes):
   per row, never horizontal overflow. Fixed at renderer creation — a
   deliberate non-adjustable default; revisit only if it proves wrong
   in live use.
+- **The Menu** is a full page below 640px (Lobby View, The Menu); its
+  body scrolls vertically.
 - **alphaTab's own lyrics row stays readable**
   (phone-playback-layout-fixes item 3): the syllables a vocal track's
   GP file puts on its beats never draw on top of each other, at phone
@@ -1359,6 +1466,40 @@ every rule below assumes):
   between clicking a Host Transfer control and that participant's state
   changing), and requesting host while a request is already pending —
   surfaced as toasts, not blocking modals.
+- **Session toasts** (menu-consolidation, user 2026-11-28: "I think
+  toasts when lobby status or settings change would be nice in
+  addition"; `client/src/session-toasts.ts`). Besides the Lobby status
+  line, short toasts (3s) tell you what *other people* changed. Built by
+  diffing consecutive `session-state` snapshots in the store, so no new
+  wire message:
+  - **Lobby status**, in the Lobby only: someone readies or un-readies
+    ("Bob is ready", "Bob is no longer ready"); everyone's ready
+    ("Everyone's ready"); someone joins or leaves ("Erin joined", "Erin
+    left"; in Lobby and Playback both); the host picks a song ("Host
+    picked Creep", for non-hosts).
+  - **Shared settings** the host changed, shown to everyone but the host:
+    start marker, early stop ("Host set the early stop to bar 32", or
+    "Host set an early stop point" when the song isn't loaded here, so
+    bars can't be counted), lobby cursor, Spotlight, "Everyone follows
+    me" for bars per row (turned on, "Everyone now follows the host's bars
+    per row (4)"; the followed value changed; turned off), count-in (now in
+    Settings › Playback) and audio source. A host change that turns
+    "Everyone follows me" off by itself gets no toast.
+  - **Never your own change**: your own ready, join or leave, and the
+    host's own settings and song pick, get no toast; you can see the
+    result. Personal settings never toast.
+  - **No spam**: each kind has a key, and a new toast of the same kind
+    replaces the old one in place instead of stacking (`toastStore.push`'s
+    `key` option). A burst of readiness changes within 2s becomes one
+    count ("3 of 4 ready"). Side effects of a song pick (every part
+    cleared, a start marker from the song's default) and of Start or Stop
+    (the lobby cursor and Spotlight reset) get no toasts of their own.
+    The first snapshot after a join or reconnect toasts nothing.
+  - **Placement and accessibility**: toasts sit bottom-left above the Bar
+    (they used to be bottom-right), so they stay visible beside the
+    desktop Menu panel; the phone Menu page covers them. The toast stack
+    is an `aria-live="polite"` `status` region, so each new or replaced
+    toast is announced once without interrupting.
 - **Removed from session**: the host removed this participant (Participants
   tab, above) via `host-remove-participant`. The removed participant's own
   client detects it from the ordinary `session-state` broadcast it still

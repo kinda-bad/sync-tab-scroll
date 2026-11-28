@@ -26,8 +26,9 @@ test('the song/part modal is dismissible via × while still unset, leaving the B
   await page.waitForTimeout(500);
   await expect(modal).not.toBeVisible();
 
-  // The persistent Bar is reachable: its "Leave session" control is clickable.
-  await expect(page.getByRole('button', { name: 'Leave session' })).toBeEnabled();
+  // The persistent Bar is reachable: its Menu control (which holds Leave
+  // session) is clickable.
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeEnabled();
 
   // Reopens via the "Song & part" nav control.
   await page.getByRole('button', { name: 'Song & part' }).click();

@@ -4,7 +4,7 @@ import type { LyricsOverlay } from './lyrics-overlay';
 import type { MeasureBoundary } from './lyrics-gap-timing';
 import { layoutBandItems, xAtPosition, type BandAnchor } from './horizontal-lyrics-layout';
 import { loadStoredLyricsTickerFontSize, type LyricsTickerFontSize } from './lyrics-ticker-font-size-preference';
-import { loadStoredMeasureMarkers } from './lyrics-measure-markers-preference';
+import { anyMeasureMarker, loadStoredMeasureMarkers, type MeasureMarkers } from './lyrics-measure-markers-preference';
 
 export interface BandItem {
   text: string;
@@ -74,8 +74,16 @@ export function createHorizontalLyricsBand(
     track.appendChild(marker);
     return marker;
   });
-  let measureMarkersVisible = loadStoredMeasureMarkers();
-  const applyMarkerVisibility = () => markerEls.forEach((el) => (el.style.display = measureMarkersVisible ? '' : 'none'));
+  // The marker element is itself the bar line (its background); the
+  // `--no-line` modifier hides that, leaving just the number
+  // (ui.md "Measure markers": two settings).
+  let measureMarkers = loadStoredMeasureMarkers();
+  const applyMarkerVisibility = () =>
+    markerEls.forEach((el) => {
+      el.style.display = anyMeasureMarker(measureMarkers) ? '' : 'none';
+      el.classList.toggle('hview-lyrics-marker--no-line', !measureMarkers.barLine);
+      (el.firstElementChild as HTMLElement).style.display = measureMarkers.barNumber ? '' : 'none';
+    });
   applyMarkerVisibility();
 
   let pxPerUnit = 0;
@@ -221,8 +229,8 @@ export function createHorizontalLyricsBand(
       // are the ticker's only: the band always glides past the fixed playhead.
     },
     setScroll() {},
-    setMeasureMarkersVisible(visible: boolean) {
-      measureMarkersVisible = visible;
+    setMeasureMarkers(markers: MeasureMarkers) {
+      measureMarkers = markers;
       applyMarkerVisibility();
     },
     destroy() {

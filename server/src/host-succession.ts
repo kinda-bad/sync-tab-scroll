@@ -18,6 +18,10 @@ export function transferHost(session: Session, toParticipantId: string): void {
   if (outgoingHost) outgoingHost.role = 'member';
   nextHost.role = 'host';
   session.hostId = nextHost.id;
+  // "Everyone follows my bars per row" shares the outgoing host's own
+  // layout, which the server doesn't know for the new host: turn it off
+  // (feedback-settings-playback-and-view-tabs-5d21 F004).
+  session.hostBarsPerRow = null;
 }
 
 /**

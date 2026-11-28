@@ -1,0 +1,452 @@
+<script lang="ts" module>
+  export type MenuSection = 'people' | 'playback' | 'view' | 'lyrics' | 'audio' | 'help' | 'about';
+  /** The Menu's element id, for the Bar's Menu button's aria-controls. */
+  export const MENU_ID = 'app-menu';
+</script>
+
+<script lang="ts">
+  import { onMount, tick } from 'svelte';
+  import SettingsModal from './SettingsModal.svelte';
+  import HelpAboutSections from './HelpAboutSections.svelte';
+  import AccountMenu from './AccountMenu.svelte';
+  import { phoneLayout } from '../layout-breakpoint';
+  import { accountStore, signIn, signOut, authoringModalOpen } from '../account';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Power from '@lucide/svelte/icons/power';
+
+  // The Menu (menu-consolidation, ui.md Menu): Settings' five sections,
+  // Help, About and Leave session behind one Bar button.
+  // - Desktop: a non-modal side panel ending above the Bar, with the
+  //   section list as a sidebar, so the tab (and the Bar's transport) stay
+  //   visible while settings are tuned by watching the result.
+  // - Phone: a full page over everything, the Bar included. It opens on the
+  //   section list; a section opens as its own page with a back arrow.
+  // The system back gesture walks back through it: opening pushes one
+  // history entry, and on a phone opening a section pushes a second. Every
+  // close from inside the app unwinds the entries it pushed.
+  export let open: boolean;
+  export let onClose: () => void;
+  export let onLeave: () => void;
+
+  const SECTIONS: { id: MenuSection; label: string }[] = [
+    { id: 'people', label: 'People' },
+    { id: 'playback', label: 'Playback' },
+    { id: 'view', label: 'View' },
+    { id: 'lyrics', label: 'Lyrics' },
+    { id: 'audio', label: 'Audio' },
+    { id: 'help', label: 'Help' },
+    { id: 'about', label: 'About' },
+  ];
+  const SETTINGS_SECTIONS = new Set<MenuSection>(['people', 'playback', 'view', 'lyrics', 'audio']);
+
+  // The section the desktop sidebar shows; People first, as Settings was.
+  let active: MenuSection = 'people';
+  // The section page open on a phone; null shows the list.
+  let phoneSection: MenuSection | null = null;
+  // History entries this Menu pushed and still owns.
+  let depth = 0;
+  let wasOpen = false;
+  let returnFocusTo: HTMLElement | null = null;
+  let panelEl: HTMLDivElement | undefined;
+  let headingEl: HTMLHeadingElement | undefined;
+
+  $: phone = $phoneLayout;
+  // Phone with no section open shows the list instead of a section.
+  $: shown = phone ? phoneSection : active;
+  $: shownLabel = SECTIONS.find((s) => s.id === shown)?.label ?? '';
+
+  $: handleOpenChange(open);
+
+  function handleOpenChange(isOpen: boolean) {
+    if (isOpen === wasOpen) return;
+    wasOpen = isOpen;
+    if (isOpen) opened();
+    else closed();
+  }
+
+  async function opened() {
+    returnFocusTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    phoneSection = null;
+    history.pushState({ stsMenu: 'list' }, '');
+    depth = 1;
+    await tick();
+    sectionButton(phone ? SECTIONS[0].id : active)?.focus();
+  }
+
+  function closed() {
+    if (depth > 0) {
+      const n = depth;
+      depth = 0;
+      history.go(-n);
+    }
+    if (returnFocusTo?.isConnected) returnFocusTo.focus();
+    returnFocusTo = null;
+  }
+
+  function sectionButton(sectionId: MenuSection): HTMLButtonElement | null {
+    return panelEl?.querySelector<HTMLButtonElement>(`[data-section="${sectionId}"]`) ?? null;
+  }
+
+  async function openSection(sectionId: MenuSection) {
+    active = sectionId;
+    if (!phone) return;
+    phoneSection = sectionId;
+    history.pushState({ stsMenu: sectionId }, '');
+    depth = 2;
+    await tick();
+    headingEl?.focus();
+  }
+
+  /** The back arrow is the same as the system back gesture. */
+  function back() {
+    history.back();
+  }
+
+  function onPopState(event: PopStateEvent) {
+    if (!open) return;
+    const state = (event.state as { stsMenu?: string } | null)?.stsMenu;
+    if (!state) {
+      depth = 0;
+      onClose();
+    } else if (state === 'list') {
+      depth = 1;
+      const left = phoneSection;
+      phoneSection = null;
+      if (left) tick().then(() => sectionButton(left)?.focus());
+    } else {
+      depth = 2;
+      phoneSection = state as MenuSection;
+      active = phoneSection;
+    }
+  }
+
+  function trapFocus(event: KeyboardEvent) {
+    if (!phone || event.key !== 'Tab' || !panelEl) return;
+    const focusables = [...panelEl.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
+      (el) => !el.hasAttribute('disabled') && el.getClientRects().length > 0,
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const current = document.activeElement;
+    const inside = current instanceof HTMLElement && panelEl.contains(current);
+    if (event.shiftKey && (current === first || !inside)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (current === last || !inside)) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  // Esc closes from anywhere while open (the desktop panel is non-modal, so
+  // focus may be in the Bar). A Modal above it stops its own keydowns.
+  function onWindowKeydown(event: KeyboardEvent) {
+    if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
+    onClose();
+  }
+
+  function leave() {
+    // Close first, so the history entries are unwound before the view changes.
+    onClose();
+    onLeave();
+  }
+
+  function openAuthoring() {
+    onClose();
+    authoringModalOpen.set(true);
+  }
+
+  onMount(() => {
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  });
+</script>
+
+<svelte:window onkeydown={onWindowKeydown} />
+
+{#if open}
+  <div
+    bind:this={panelEl}
+    id={MENU_ID}
+    class="menu"
+    class:phone
+    role="dialog"
+    aria-label="Menu"
+    aria-modal={phone ? 'true' : undefined}
+    tabindex="-1"
+    onkeydown={trapFocus}
+  >
+    <div class="menu-header">
+      {#if phone && phoneSection}
+        <button type="button" class="icon-button" aria-label="Back to menu" onclick={back}>
+          <ArrowLeft size={20} aria-hidden="true" />
+        </button>
+        <h2 class="menu-title glitch-text" tabindex="-1" bind:this={headingEl}>{shownLabel}</h2>
+      {:else}
+        <span class="menu-title glitch-text" aria-hidden="true">Menu</span>
+      {/if}
+      <button type="button" class="icon-button menu-close" aria-label="Close menu" onclick={() => onClose()}>×</button>
+    </div>
+
+    <div class="menu-body">
+      {#if !phone || !phoneSection}
+        <div class="menu-sidebar">
+          <nav aria-label="Menu sections">
+            <ul class="section-list">
+              {#each SECTIONS as section (section.id)}
+                <li>
+                  <button
+                    type="button"
+                    class="section-button"
+                    data-section={section.id}
+                    aria-current={!phone && active === section.id ? 'page' : undefined}
+                    onclick={() => openSection(section.id)}
+                  >
+                    {section.label}{#if phone}<ChevronRight size={18} aria-hidden="true" />{/if}
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          </nav>
+          <div class="menu-footer">
+            <div class="account">
+              <AccountMenu
+                status={$accountStore.status}
+                displayName={$accountStore.displayName}
+                onSignIn={signIn}
+                onSignOut={signOut}
+                ownedCatalogueIds={$accountStore.ownedCatalogueIds}
+                onOpenAuthoring={openAuthoring}
+              />
+            </div>
+            <button type="button" class="leave-button" onclick={leave}>
+              <Power size={16} aria-hidden="true" />
+              Leave session
+            </button>
+          </div>
+        </div>
+      {/if}
+
+      {#if shown}
+        <section class="menu-content" aria-label={phone ? undefined : shownLabel}>
+          {#if !phone}
+            <h2 class="section-title">{shownLabel}</h2>
+          {/if}
+          {#if SETTINGS_SECTIONS.has(shown)}
+            <SettingsModal activeTab={shown as 'people' | 'playback' | 'view' | 'lyrics' | 'audio'} />
+          {:else}
+            <HelpAboutSections section={shown as 'help' | 'about'} />
+          {/if}
+        </section>
+      {/if}
+    </div>
+  </div>
+{/if}
+
+<style>
+  /* Desktop: a side panel from just under the hazard strip down to the
+     Bar's real top (--bar-height-live), so the Bar's transport is never
+     under it. z-index 1005: above the lyrics strip (1001), below modals,
+     toasts and the connection banner (1010), so a start-negotiation modal
+     or a toast is never hidden behind it. */
+  .menu {
+    position: fixed;
+    top: 0.75rem;
+    right: 0;
+    bottom: var(--bar-height-live, var(--bar-height));
+    width: min(38rem, calc(100vw - 4rem));
+    z-index: 1005;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    box-shadow: -0.5rem 0 1.5rem rgba(0, 0, 0, 0.35);
+  }
+
+  /* Phone: a full page over everything, the Bar (1100) included; below
+     the Tooltip (1200). */
+  .menu.phone {
+    inset: 0;
+    width: auto;
+    z-index: 1150;
+    border-left: none;
+    box-shadow: none;
+  }
+
+  .menu:focus {
+    outline: none;
+  }
+
+  .menu-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .menu-title {
+    flex: 1;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+
+  .menu-title:focus {
+    outline: none;
+  }
+
+  .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    background: none;
+    border: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .menu-close {
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
+  .icon-button:focus-visible,
+  .section-button:focus-visible,
+  .leave-button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  .menu-body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+  }
+
+  .menu.phone .menu-body {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .menu-sidebar {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-height: 0;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+  }
+
+  .menu.phone .menu-sidebar {
+    border-right: none;
+    flex: 1;
+    overflow-y: visible;
+  }
+
+  .section-list {
+    list-style: none;
+    margin: 0;
+    padding: var(--space-2) 0;
+  }
+
+  .section-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: var(--space-2) var(--space-4);
+    background: none;
+    border: none;
+    border-left: 3px solid transparent;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .section-button:hover {
+    background: var(--bg);
+  }
+
+  .section-button[aria-current='page'] {
+    border-left-color: var(--riot);
+    background: var(--bg);
+  }
+
+  .menu.phone .section-button {
+    min-height: 3.25rem;
+    font-size: 0.9375rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .menu-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+
+  .account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .account:empty {
+    display: none;
+  }
+
+  .leave-button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 2.75rem;
+    padding: var(--space-2) var(--space-3);
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .leave-button:hover {
+    border-color: var(--hazard);
+    color: var(--hazard);
+  }
+
+  .menu-content {
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-4);
+  }
+
+  .section-title {
+    margin: 0 0 var(--space-4);
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+</style>

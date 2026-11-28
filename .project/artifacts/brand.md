@@ -1,7 +1,7 @@
 ---
 name: brand
 status: stable
-last_updated: 2026-11-27
+last_updated: 2026-11-28
 ---
 
 # Brand & Theming
@@ -179,8 +179,8 @@ Respects `prefers-reduced-motion`.
 ## Themes
 
 Three fully distinct themes, each with its own dark/light pair — orthogonal
-controls (per `ui.md`'s View tab): a **theme** picker (`riot` /
-`cyberpunk` / `mono`) and the existing light/dark toggle, combining into six flat
+controls (per `ui.md`'s View tab): a **theme** dropdown listing every
+theme (`riot` / `cyberpunk` / `mono`) and the existing light/dark toggle, combining into six flat
 `data-theme` values: `dark`, `light` (theme `riot`, the default — see UI
 Chrome Redesign above for its palette), `cyberpunk-dark`,
 `cyberpunk-light`, `mono-dark`, `mono-light`. `riot` keeps the `dark`/`light` values rather than

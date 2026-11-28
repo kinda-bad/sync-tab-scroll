@@ -7,9 +7,11 @@ import { ConnectionRegistry } from '../connections.js';
 import type { HandlerContext } from './context.js';
 import { handleBarsPerRowSet } from './bars-per-row-set.js';
 
-// T012 (host-mandated-bars-per-row-layout): a new host-only `bars-per-row-set`
-// message updates Session.hostBarsPerRow and broadcasts session-state, and is
-// rejected for a non-host sender — same pattern as spotlight-mode-set.ts.
+// The host's "Everyone follows my bars per row" toggle
+// (feedback-settings-playback-and-view-tabs-5d21 F004): `bars-per-row-set`
+// carries the host's own choice (`{ barsPerRow }`, null = Auto) while the
+// toggle is on, or null to turn it off. Host-only, same pattern as
+// spotlight-mode-set.ts.
 
 function fakeSocket(): WebSocket {
   return { send: () => {} } as unknown as WebSocket;
@@ -17,6 +19,22 @@ function fakeSocket(): WebSocket {
 
 function makeCtx() {
   return { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues: [], songs: [] } } satisfies HandlerContext;
+}
+
+function hostSetup() {
+  const ctx = makeCtx();
+  const session = ctx.sessionStore.create('host-1');
+  const hostSocket = fakeSocket();
+  ctx.connections.attach(hostSocket, { sessionCode: session.code, participantId: 'host-1' });
+  const broadcasts: ServerMessage[] = [];
+  ctx.connections.broadcast = (_code, buildMessage) => {
+    broadcasts.push(buildMessage('host-1'));
+  };
+  const sent: ServerMessage[] = [];
+  ctx.connections.send = (_socket, message) => {
+    sent.push(message);
+  };
+  return { ctx, session, hostSocket, broadcasts, sent };
 }
 
 describe('bars-per-row-set', () => {
@@ -31,40 +49,50 @@ describe('bars-per-row-set', () => {
       sent.push(message);
     };
 
-    handleBarsPerRowSet(ctx, memberSocket, { type: 'bars-per-row-set', barsPerRow: 4 });
+    handleBarsPerRowSet(ctx, memberSocket, { type: 'bars-per-row-set', hostBarsPerRow: { barsPerRow: 4 } });
 
     expect(session.hostBarsPerRow).toBeNull();
     expect(sent).toEqual([{ type: 'error', message: 'Only the host can set the bars-per-row layout' }]);
   });
 
-  it('lets the host set hostBarsPerRow and broadcasts session-state', () => {
-    const ctx = makeCtx();
-    const session = ctx.sessionStore.create('host-1');
-    const hostSocket = fakeSocket();
-    ctx.connections.attach(hostSocket, { sessionCode: session.code, participantId: 'host-1' });
+  it("turns the toggle on with the host's value and broadcasts session-state", () => {
+    const { ctx, session, hostSocket, broadcasts } = hostSetup();
 
-    const broadcasts: ServerMessage[] = [];
-    ctx.connections.broadcast = (_code, buildMessage) => {
-      broadcasts.push(buildMessage('host-1'));
-    };
+    handleBarsPerRowSet(ctx, hostSocket, { type: 'bars-per-row-set', hostBarsPerRow: { barsPerRow: 4 } });
 
-    handleBarsPerRowSet(ctx, hostSocket, { type: 'bars-per-row-set', barsPerRow: 4 });
-
-    expect(session.hostBarsPerRow).toBe(4);
+    expect(session.hostBarsPerRow).toEqual({ barsPerRow: 4 });
     expect(broadcasts).toHaveLength(1);
-    expect(broadcasts[0]).toMatchObject({ type: 'session-state', session: { hostBarsPerRow: 4 } });
+    expect(broadcasts[0]).toMatchObject({ type: 'session-state', session: { hostBarsPerRow: { barsPerRow: 4 } } });
   });
 
-  it('lets the host clear the pin back to null (Auto)', () => {
-    const ctx = makeCtx();
-    const session = ctx.sessionStore.create('host-1');
-    session.hostBarsPerRow = 4;
-    const hostSocket = fakeSocket();
-    ctx.connections.attach(hostSocket, { sessionCode: session.code, participantId: 'host-1' });
-    ctx.connections.broadcast = () => {};
+  it("can share a host's Auto (null) as the value everyone follows", () => {
+    const { ctx, session, hostSocket } = hostSetup();
 
-    handleBarsPerRowSet(ctx, hostSocket, { type: 'bars-per-row-set', barsPerRow: null });
+    handleBarsPerRowSet(ctx, hostSocket, { type: 'bars-per-row-set', hostBarsPerRow: { barsPerRow: null } });
+
+    expect(session.hostBarsPerRow).toEqual({ barsPerRow: null });
+  });
+
+  it('turns the toggle off with null', () => {
+    const { ctx, session, hostSocket } = hostSetup();
+    session.hostBarsPerRow = { barsPerRow: 4 };
+
+    handleBarsPerRowSet(ctx, hostSocket, { type: 'bars-per-row-set', hostBarsPerRow: null });
 
     expect(session.hostBarsPerRow).toBeNull();
+  });
+
+  it('rejects a value that is not a whole number of bars (1 or more)', () => {
+    const { ctx, session, hostSocket, broadcasts, sent } = hostSetup();
+
+    for (const barsPerRow of [0, -2, 2.5, Number.NaN]) {
+      handleBarsPerRowSet(ctx, hostSocket, { type: 'bars-per-row-set', hostBarsPerRow: { barsPerRow } });
+    }
+    handleBarsPerRowSet(ctx, hostSocket, { type: 'bars-per-row-set', hostBarsPerRow: 4 as never });
+
+    expect(session.hostBarsPerRow).toBeNull();
+    expect(broadcasts).toHaveLength(0);
+    expect(sent).toHaveLength(5);
+    expect(sent[0]).toEqual({ type: 'error', message: 'Bars per row must be Auto or a whole number of bars (1 or more)' });
   });
 });

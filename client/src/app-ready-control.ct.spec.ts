@@ -123,7 +123,7 @@ test('participants list badges: clock for loaded, check for ready', async ({ mou
   await mount(AppHarness);
   await setStore(page, makeSession('ready', 'loaded'));
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
 
   const aliceRow = page.locator('li', { hasText: 'Alice' });
   const bobRow = page.locator('li', { hasText: 'Bob' });

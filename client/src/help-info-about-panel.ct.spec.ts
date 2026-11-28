@@ -2,10 +2,10 @@ import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 import AppHarness from './test-harness/AppHarness.svelte';
 
-// T008 (help-info-about-panel-in-nav-b): a new "?" icon control in the
-// persistent nav bar opens a modal with three tabs (About, Info, Help); the
-// About tab renders the alphaTab/Songsterr shoutout links, the GitHub source
-// link, and the sponsor link.
+// T008 (help-info-about-panel-in-nav-b), menu-consolidation: Help and About
+// are sections of the Bar's Menu (the old Help & About modal's Info tab is
+// folded into About); About renders the alphaTab/Songsterr shoutout links,
+// the GitHub source link, and the sponsor link.
 
 const song: CatalogSong = {
   id: 'creep',
@@ -55,26 +55,29 @@ async function setStore(page: import('@playwright/test').Page, session: Session)
   );
 }
 
-test('a "?" nav control opens a modal with About, Info, and Help tabs', async ({ mount, page }) => {
+async function openAbout(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: 'About', exact: true }).click();
+}
+
+test('the Menu has Help and About sections, and no separate Help & About button', async ({ mount, page }) => {
   await mount(AppHarness);
   await setStore(page, lobbySession());
 
-  const helpButton = page.getByRole('button', { name: 'Help & About' });
-  await expect(helpButton).toBeVisible();
-  await helpButton.click();
+  await expect(page.getByRole('button', { name: 'Help & About' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
 
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'About', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Info', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Info', exact: true })).toHaveCount(0);
 });
 
 test('the About tab renders the alphaTab/Songsterr shoutout, GitHub source link, and sponsor link', async ({ mount, page }) => {
   await mount(AppHarness);
   await setStore(page, lobbySession());
 
-  await page.getByRole('button', { name: 'Help & About' }).click();
-  await page.getByRole('button', { name: 'About', exact: true }).click();
+  await openAbout(page);
 
   await expect(page.getByText(/alphaTab/i)).toBeVisible();
   await expect(page.getByText(/Songsterr/i)).toBeVisible();
@@ -93,7 +96,7 @@ for (const theme of ['dark', 'light', 'cyberpunk-dark', 'cyberpunk-light', 'mono
       document.documentElement.dataset.theme = t;
     }, theme);
 
-    await page.getByRole('button', { name: 'Help & About' }).click();
+    await openAbout(page);
     const link = page.locator('a[href="https://github.com/kinda-bad/sync-tab-scroll"]');
     await expect(link).toBeVisible();
 
@@ -117,7 +120,7 @@ test('a hovered link switches to the normal text color', async ({ mount, page })
   await mount(AppHarness);
   await setStore(page, lobbySession());
 
-  await page.getByRole('button', { name: 'Help & About' }).click();
+  await openAbout(page);
   const link = page.locator('a[href="https://github.com/kinda-bad/sync-tab-scroll"]');
   await link.hover();
 
@@ -137,7 +140,7 @@ test('the About tab shows a version mark', async ({ mount, page }) => {
   await mount(AppHarness);
   await setStore(page, lobbySession());
 
-  await page.getByRole('button', { name: 'Help & About' }).click();
+  await openAbout(page);
   // The CT bundle is built without a commit, so it reports a dev build.
   await expect(page.getByTestId('version-mark')).toHaveText('Version dev');
 });

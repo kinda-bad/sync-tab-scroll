@@ -66,12 +66,12 @@ async function enterPlayback(page: Page) {
 }
 
 async function turnOnHorizontalView(page: Page) {
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'View', exact: true }).click();
   await page.getByRole('button', { name: 'Horizontal view: Off' }).click();
   await expect(page.getByRole('button', { name: 'Horizontal view: On' })).toBeVisible();
-  await page.locator('.modal-backdrop').click({ position: { x: 5, y: 40 } });
-  await expect(page.locator('.modal-backdrop')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close menu' }).click();
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveCount(0);
 }
 
 test('the View tab row turns the horizontal view on, persisted on this device only, and the tab rebuilds as one line', async ({
@@ -103,14 +103,14 @@ test('a phone in portrait gets a rotate prompt over the tab, which leaves the Ba
   const prompt = page.locator('.hview-rotate-prompt');
   await expect(prompt).toBeVisible();
   await expect(prompt).toContainText('Turn your phone sideways');
-  await expect(page.getByRole('button', { name: 'Leave session' })).toBeVisible();
-  // The Bar isn't covered: its Settings control is still the topmost element at its own position.
-  const box = (await page.getByRole('button', { name: 'Settings' }).first().boundingBox())!;
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+  // The Bar isn't covered: its Menu control is still the topmost element at its own position.
+  const box = (await page.getByRole('button', { name: 'Menu', exact: true }).first().boundingBox())!;
   const topmost = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label'), {
     x: box.x + box.width / 2,
     y: box.y + box.height / 2,
   });
-  expect(topmost).toBe('Settings');
+  expect(topmost).toBe('Menu');
 
   await prompt.getByRole('button', { name: 'Use the paged view instead' }).click();
   await expect(prompt).toHaveCount(0);

@@ -46,9 +46,10 @@ export function handleSongSelect(ctx: HandlerContext, socket: WebSocket, message
     // song, and a song can't become non-recording-capable without a song
     // change. The host can still switch this song to synth afterward.
     session.playbackSource = isRecordingCapable(song) ? 'recording' : 'synth';
-    // Host-mandated bars-per-row pin and early-stop point are per-song
-    // settings (datamodel.md), same reset-on-song-change pattern.
-    session.hostBarsPerRow = null;
+    // The early-stop point is a per-song setting (datamodel.md). The host's
+    // "everyone follows my bars per row" is the host's own layout, not a
+    // per-song pin, so it carries over (feedback-settings-playback-and-view-
+    // tabs-5d21 F004).
     session.earlyStopTick = null;
     // The start marker is seeded from the new song's own defaultStartBar
     // (null when it has none). A same-song re-select skips this whole block,

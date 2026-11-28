@@ -20,6 +20,10 @@
   // `mute-all-parts-button`) so that identifier is genuinely queryable on
   // the DOM element, not just a feature-tag string in comments.
   export let testId: string | undefined = undefined;
+  // A control that opens a panel (the Bar's Menu button): aria-expanded and
+  // aria-controls, set only when given.
+  export let expanded: boolean | undefined = undefined;
+  export let controls: string | undefined = undefined;
 
   // tasks-hover-long-press-tooltip-for-i-9124.md T002: the native `title`
   // attribute above is an unreliable *visible* hover cue (inconsistent
@@ -71,6 +75,8 @@
     {disabled}
     {onclick}
     data-testid={testId}
+    aria-expanded={expanded}
+    aria-controls={controls}
     aria-label={iconOnly ? label : undefined}
     title={iconOnly ? label : undefined}
     onpointerenter={iconOnly ? handlePointerEnter : undefined}

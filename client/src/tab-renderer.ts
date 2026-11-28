@@ -31,10 +31,11 @@ export interface TabRendererOptions {
   /** Tick↔recording-time anchors applied via `Score.applyFlatSyncPoints()`; used only in backing-track mode. */
   syncPoints?: FlatSyncPoint[];
   /**
-   * Effective bars-per-row pin at construction (host-mandated-bars-per-row-
-   * layout): `Session.hostBarsPerRow` when the host has pinned a layout,
-   * falling back to the participant's own personal preference otherwise;
-   * `null`/omitted means alphaTab's native auto-wrap.
+   * Effective bars per row at construction (bars-per-row-preference.ts's
+   * `effectiveBarsPerRow`): the host's own value while everyone follows the
+   * host (`Session.hostBarsPerRow`), the participant's own otherwise;
+   * `null`/omitted means alphaTab's native auto-wrap. Later changes apply
+   * live (playback-engine.ts `setEngineBarsPerRow`).
    */
   barsPerRow?: number | null;
   /**
@@ -137,9 +138,8 @@ export function createTabRenderer({
   // of 5 lets a line of x-height-only syllables ("were") sit too close to
   // the line below; 8 clears a full line at the 12 px lyric font.
   settings.display.lyricLinesPaddingBetween = 8;
-  // Host-mandated bars-per-row layout (host-mandated-bars-per-row-layout):
-  // pins alphaTab's native display.barsPerRow when set (host pin or the
-  // participant's own personal preference, resolved by the caller);
+  // Bars per row: sets alphaTab's native display.barsPerRow when set (the
+  // host's value or the participant's own, resolved by the caller);
   // omitted/null leaves alphaTab's own auto-wrap behavior unchanged.
   if (barsPerRow != null && !horizontalScrollElement) settings.display.barsPerRow = barsPerRow;
   if (horizontalScrollElement) {

@@ -45,9 +45,11 @@ test('lobby with song/part modal, then settings modal, fits a phone screen', asy
   await expect(page.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
   await expectNoHorizontalOverflow(page, 'lobby, no modal');
 
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
-  await expectNoHorizontalOverflow(page, 'lobby with settings modal open');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  await expectNoHorizontalOverflow(page, 'lobby with the Menu open');
+  await page.getByRole('button', { name: 'People', exact: true }).click();
+  await expectNoHorizontalOverflow(page, 'lobby with the Menu on People');
 });
 
 test('narrow (360px): lobby, member settings modal, error toast fit', async ({ page, browser }) => {
@@ -55,7 +57,7 @@ test('narrow (360px): lobby, member settings modal, error toast fit', async ({ p
   await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
   await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // pick the (only) instrument part — auto-closes the modal
   await expect(page.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
-  const code = (await page.getByText(/Join code:/).textContent())?.match(/[A-Z2-9]{4}/)?.[0];
+  const code = (await page.getByRole('button', { name: /Copy join code/ }).getAttribute('aria-label'))?.match(/[A-Z2-9]{4}$/)?.[0];
   if (!code) throw new Error('no join code visible');
 
   // A member on a narrower (360px) phone: the participants list now has two
@@ -80,9 +82,10 @@ test('narrow (360px): lobby, member settings modal, error toast fit', async ({ p
   await expect(member.getByRole('dialog', { name: 'Song & part' })).not.toBeVisible();
   await expectNoHorizontalOverflow(member, '360px member: lobby');
 
-  await member.getByRole('button', { name: 'Settings' }).click();
-  await expect(member.getByRole('dialog', { name: 'Settings' })).toBeVisible();
-  await expectNoHorizontalOverflow(member, '360px member: settings modal (participant rows)');
+  await member.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(member.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  await member.getByRole('button', { name: 'People', exact: true }).click();
+  await expectNoHorizontalOverflow(member, '360px member: Menu, People (participant rows)');
   await context.close();
 
   // Error toast at narrow width: a failed join surfaces a toast.
@@ -124,8 +127,12 @@ test('playback view fits a phone screen', async ({ page }) => {
   await expect(page.locator('.lyrics-overlay-container')).toContainText('one');
   await expectNoHorizontalOverflow(page, 'playback view with lyrics ticker');
 
-  // Toggling the ticker off collapses its strip; the tab alone must fit too.
-  await page.getByRole('button', { name: 'Toggle lyrics' }).click();
+  // Turning the ticker off (Menu › Lyrics) collapses its strip; the tab
+  // alone must fit too.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Lyrics', exact: true }).click();
+  await page.getByRole('button', { name: 'Lyrics: On' }).click();
+  await page.getByRole('button', { name: 'Close menu' }).click();
   await expect(page.locator('.engine-containers')).toHaveClass(/lyrics-overlay-hidden/);
   await expectNoHorizontalOverflow(page, 'playback view without lyrics ticker');
 });
