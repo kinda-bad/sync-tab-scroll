@@ -236,7 +236,12 @@ before. A non-host participant never sees the locked catalogues nor the unlock
 control — waiting on the host, same as every other host-gated action in
 this modal. Selecting an entry broadcasts the choice to every
 participant in the session so the part picker reflects the newly-selected
-song's `Session.availableParts`.
+song's `Session.availableParts`. Re-selecting a different song while
+participants already have parts chosen resets those choices (a part
+index/id from the old song's `CatalogSong.parts` has no guaranteed
+meaning against the new song) — each participant's `selectedPart`
+reverts to `null` and readiness to `'no-part'`, same as first joining.
+Each participant picks their part and signals readiness.
 
 **Picker rows** (feedback song-catalog-picker-unwieldy-7c3e F004;
 `client/src/components/PickerRow.svelte`): there is no per-row "Select"
@@ -279,12 +284,7 @@ F001–F003):
   restores it. A status line under the box, announced politely to screen
   readers, reads "1 song matches", "N songs match" or, as the empty state,
   "No songs match"; it is empty when there is no query. The query is
-  local only and clears when a song is picked or the modal closes. Re-selecting a different song while
-participants already have parts chosen resets those choices (a part
-index/id from the old song's `CatalogSong.parts` has no guaranteed
-meaning against the new song) — each participant's `selectedPart`
-reverts to `null` and readiness to `'no-part'`, same as first joining.
-Each participant picks their part and signals readiness.
+  local only and clears when a song is picked or the modal closes.
 
 **During playback** (feedback feedback-song-part-control-during-playb-dba8
 F001/F002) the "Song & part" control stays in the bar and opens the same

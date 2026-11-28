@@ -456,6 +456,9 @@ test('F003: picking a song clears the search', async ({ mount }) => {
 
 for (const width of [360, 390]) {
   test.describe(`at ${width}px`, () => {
+    // A narrow desktop window, not isMobile: the CT shell (playwright/
+    // index.html) has no viewport meta, so mobile emulation would lay out
+    // at 980px. The e2e small-screen spec covers real mobile emulation.
     test.use({ viewport: { width, height: 740 } });
 
     test('long titles truncate inside full-width row buttons, with no sideways scroll', async ({ mount, page }) => {
