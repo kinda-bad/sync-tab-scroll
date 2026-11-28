@@ -115,10 +115,20 @@
   color: var(--ink-dim);
   opacity: 0.7;
 }
+/* Bar numbers ride in a rail above the words, smaller than them, so they
+   never sit on a syllable (user feedback 2026-11-28): the words move down
+   by half the rail while numbers are shown. In the paged view's Smooth
+   ticker the strip grows by the same rail (motifs.css
+   .lyrics-overlay--bar-numbers), so the words stay centered below it. */
+.hview-lyrics--bar-numbers .hview-lyrics-item {
+  top: calc(50% + 0.45em);
+}
 .hview-lyrics-marker .lyrics-measure-marker-number {
   position: absolute;
-  top: var(--space-2);
-  left: 0.25em;
+  top: var(--space-1);
+  left: 0.35em;
+  font-size: 0.55em;
+  line-height: 1;
 }
 .hview-lyrics-marker.lyrics-measure-marker--current {
   background: var(--ink);
