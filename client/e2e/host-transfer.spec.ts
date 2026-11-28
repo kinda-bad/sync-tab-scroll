@@ -4,12 +4,12 @@ import { createSessionAsHost, joinSessionAsMember, readStoredSession } from './h
 async function setUpHostAndMember(page: import('@playwright/test').Page, browser: import('@playwright/test').Browser) {
   await createSessionAsHost(page, 'Host');
   // See host-controls.spec.ts (T023/T024) for why this can't be `.first()`.
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click();
-  await page.getByRole('button', { name: 'Select' }).first().click(); // the (only) instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click();
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // the (only) instrument part — auto-closes the modal
   const hostSession = await readStoredSession(page);
 
   const { context: memberContext, page: memberPage } = await joinSessionAsMember(browser, 'Member', hostSession.code);
-  await memberPage.getByRole('button', { name: 'Select' }).last().click(); // Lyrics — auto-closes the modal
+  await memberPage.getByRole('button', { name: 'Lyrics', exact: true }).click(); // Lyrics — auto-closes the modal
 
   return { memberContext, memberPage, hostSession };
 }

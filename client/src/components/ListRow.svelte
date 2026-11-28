@@ -6,7 +6,7 @@
   // designation announced to screen readers.
   import Crown from '@lucide/svelte/icons/crown';
 
-  // Generic row used for both the participant list and the catalog picker —
+  // Generic row used for the participant list and the authoring modal —
   // a label, optional dim secondary text, and trailing content (a badge or
   // action button).
   export let label: string;

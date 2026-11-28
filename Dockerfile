@@ -17,6 +17,9 @@ RUN npm install -g pnpm@10.33.0
 # Install first, from just the manifests, so dependency layers cache
 # independently of source changes.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+# pnpm applies patches/ (pnpm-workspace.yaml patchedDependencies) during
+# install, so they must be present before it runs.
+COPY patches patches
 COPY client/package.json client/package.json
 COPY server/package.json server/package.json
 COPY packages/shared/package.json packages/shared/package.json

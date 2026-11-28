@@ -268,6 +268,49 @@ meaning against the new song) — each participant's `selectedPart`
 reverts to `null` and readiness to `'no-part'`, same as first joining.
 Each participant picks their part and signals readiness.
 
+**Picker rows** (feedback song-catalog-picker-unwieldy-7c3e F004;
+`client/src/components/PickerRow.svelte`): there is no per-row "Select"
+button. For the host, each song row is itself one button spanning the
+whole row, named after the song with the artist as its description, with
+a hover/pressed state and a visible focus ring. For a non-host, song rows
+are plain, non-interactive text. While browsing ("Change song"), the
+current song's row is highlighted and marked `aria-current`; it stays
+tappable, since re-picking it is a server no-op that returns to the
+summary. The "Your part" list works the same way for everyone: tapping a
+part row picks it. The part you have selected is shown by highlighting
+the whole row (plus a check mark, so color isn't the only cue), is marked
+`aria-current`, and is not a button, so it can't be tapped again (user,
+2026-11-27: "highlight the whole row and make it not clickable"). This
+includes the Lyrics row; when the song has no `.lrc`, it is a disabled
+button.
+
+**Catalog list layout** (feedback song-catalog-picker-unwieldy-7c3e
+F001–F003):
+- **Even spacing (F001).** The search box, each catalogue section and the
+  host's activation-key control sit in one column with one fixed gap, so
+  every catalogue heading (and the lone "Catalog" heading) has the same
+  space above it and the same, smaller space below it, whatever comes
+  before it.
+- **Collapsible sections (F002).** When the list is grouped, each
+  catalogue heading is a native `<details>`/`<summary>` toggle (keyboard
+  and screen reader support come with it) with a chevron and a visible
+  focus ring. Sections start expanded. Which ones this browser has
+  collapsed is remembered per device in localStorage
+  (`client/src/collapsed-catalogues-preference.ts`, same pattern as the
+  other client-local preferences); the server doesn't know about it. A
+  lone, ungrouped catalog has a plain "Catalog" heading and no toggle.
+- **Search (F003).** A "Search songs" box above the list, for everyone
+  (non-hosts can browse too). A song stays visible when its title or
+  artist contains the query, ignoring case, accents, punctuation and
+  spacing (`client/src/song-search.ts`: "dont look" finds "Don't Look
+  Down", "cafe" finds "Café"). While searching, a catalogue with no
+  matching song is hidden and every section with matches is shown open,
+  without changing the remembered collapsed state; clearing the search
+  restores it. A status line under the box, announced politely to screen
+  readers, reads "1 song matches", "N songs match" or, as the empty state,
+  "No songs match"; it is empty when there is no query. The query is
+  local only and clears when a song is picked or the modal closes.
+
 **During playback** (feedback feedback-song-part-control-during-playb-dba8
 F001/F002) the "Song & part" control stays in the bar and opens the same
 modal; only the automatic open is Lobby-only. Opening it never stops or
@@ -286,7 +329,7 @@ resume in another song), so the host first gets an in-modal confirm,
 with Cancel and "Stop and switch"; confirming sends the `song-select`,
 which the server treats as a Stop (infrastructure.md), returning everyone
 to the Lobby. Re-selecting the current song, a server no-op, never asks.
-In the Lobby (stopped), Select sends at once, as before.
+In the Lobby (stopped), tapping a song sends at once, as before.
 
 **Part-name display rule** (feedback part-name-instrument-ux F001;
 `client/src/part-display-name.ts`): everywhere a part renders — the part
@@ -1368,6 +1411,14 @@ every rule below assumes):
   in live use.
 - **The Menu** is a full page below 640px (Lobby View, The Menu); its
   body scrolls vertically.
+- **alphaTab's own lyrics row stays readable**
+  (phone-playback-layout-fixes item 3): the syllables a vocal track's
+  GP file puts on its beats never draw on top of each other, at phone
+  or desktop width. Each syllable reserves its width in the beat
+  spacing (an alphaTab 1.9.0 patch, `patches/`), the lyric font
+  doesn't take the phone zoom above (it stays alphaTab's 12 px on
+  screen), and stacked lyric lines are 8 apart
+  (`display.lyricLinesPaddingBetween`, alphaTab's default is 5).
 - **Modals**: the shell clamps to viewport width (backdrop padding +
   `width: 100%`), caps height at `85dvh` (`dvh`, not `vh`, so mobile
   URL-bar chrome doesn't eat the panel) and at the space above the Bar
