@@ -275,4 +275,17 @@ describe('groupPlacedIntoLines', () => {
   it('returns no lines for no syllables', () => {
     expect(groupPlacedIntoLines([], [2])).toEqual([]);
   });
+
+  // feature per-pass-lyrics: a pass line's syllables are their own lines,
+  // grouped by that line's own breaks.
+  it("gives a per-pass line's syllables their own lines, split at that line's breaks", () => {
+    const pass = (sourceIndex: number, tickPosition: number) => ({ ...placed(sourceIndex, tickPosition), line: 1 });
+    const syllables = [placed(0, 0), placed(1, 1), placed(2, 2), pass(0, 10), pass(1, 11), pass(2, 12), placed(3, 20)];
+    expect(groupPlacedIntoLines(syllables, [3, 1], new Map([[1, [1, 2]]]))).toEqual([
+      syllables.slice(0, 3),
+      [syllables[3]],
+      syllables.slice(4, 6),
+      [syllables[6]],
+    ]);
+  });
 });

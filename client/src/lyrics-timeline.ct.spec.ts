@@ -80,6 +80,38 @@ test("ticker shows a repeated bar's syllables again on the second pass, and late
   await expect(highlighted).toHaveText('seven ');
 });
 
+// feature per-pass-lyrics: GP lyric line 2 (index 1), starting at bar 2
+// (0-based 1), is sung on the repeat's second pass of bar 2; bar 3 has no
+// line-2 syllable, so its second pass keeps the song line's.
+const PASS_SONG = {
+  lyricLineBreaks: [8],
+  lyricsRawLine: 'one two three four five six seven eight',
+  lyricsPassLines: [{ line: 1, rawLine: 'nine ten', startBar: 1, lineBreaks: [2] }],
+};
+
+test("ticker shows lyric line 2's syllables on a repeated bar's second pass", async ({ mount, page }) => {
+  await mount(PlaybackEngineHarness, { props: { gpFilePath: '/repeat.gp', trackIndex: 0, songOverrides: PASS_SONG } });
+  await page.waitForSelector('.lyrics-overlay', { timeout: 20_000 });
+  const highlighted = page.locator('.lyric-syllable.at-highlight');
+
+  await trigger(page, { currentTick: BAR + 100 }); // bar 2, first pass: the song line
+  await expect(highlighted).toHaveText('three ');
+  await trigger(page, { currentTick: 3 * BAR + 100 }); // bar 2, second pass: line 2
+  await expect(highlighted).toHaveText('nine ');
+  await trigger(page, { currentTick: 3 * BAR + 1920 + 100 });
+  await expect(highlighted).toHaveText('ten ');
+  await trigger(page, { currentTick: 4 * BAR + 100 }); // bar 3, second pass: no line-2 syllable there
+  await expect(highlighted).toHaveText('five ');
+});
+
+test("horizontal view's lyrics band shows lyric line 2 on the second pass", async ({ mount, page }) => {
+  await mount(PlaybackEngineHarness, { props: { gpFilePath: '/repeat.gp', trackIndex: 0, horizontal: true, songOverrides: PASS_SONG } });
+  await expect(page.locator('.hview-lyrics-item')).toHaveText(
+    ['one', 'two', 'three', 'four', 'five', 'six', 'nine', 'ten', 'five', 'six', 'seven', 'eight'].map((t) => new RegExp(`^\\s*${t}\\s*$`)),
+    { timeout: 20_000 },
+  );
+});
+
 test('measure markers follow the playback order (bar numbers repeat on the second pass)', async ({ mount, page }) => {
   await page.evaluate(() => localStorage.setItem('sync-tab-scroll:lyrics-measure-markers', 'on'));
   await mount(PlaybackEngineHarness, {
