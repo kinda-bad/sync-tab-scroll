@@ -78,12 +78,15 @@ export function createHorizontalLyricsBand(
   // `--no-line` modifier hides that, leaving just the number
   // (ui.md "Measure markers": two settings).
   let measureMarkers = loadStoredMeasureMarkers();
-  const applyMarkerVisibility = () =>
+  const applyMarkerVisibility = () => {
+    // Bar numbers get their own rail above the words (horizontal-view.css).
+    band.classList.toggle('hview-lyrics--bar-numbers', measures.length > 0 && measureMarkers.barNumber);
     markerEls.forEach((el) => {
       el.style.display = anyMeasureMarker(measureMarkers) ? '' : 'none';
       el.classList.toggle('hview-lyrics-marker--no-line', !measureMarkers.barLine);
       (el.firstElementChild as HTMLElement).style.display = measureMarkers.barNumber ? '' : 'none';
     });
+  };
   applyMarkerVisibility();
 
   let pxPerUnit = 0;

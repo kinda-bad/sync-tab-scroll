@@ -753,7 +753,11 @@ The tabs in detail:
     **off**) and applied to the live ticker at once. They apply wherever
     markers are drawn: the in-tab lyrics ticker in every scrolling style
     (the step-by-step strip and Smooth's band) and the horizontal view's
-    band (Playback View, below). Hint: "Marks where each bar starts in
+    band (Playback View, below). Bar numbers are drawn smaller than the
+    words (about half their size), in their own rail above them, never on
+    the lyric line; while they're on, the strip (or band) makes room for
+    that rail, and in whole-line mode each wrapped row has its own (user
+    feedback 2026-11-28). Hint: "Marks where each bar starts in
     the lyrics: a line, the bar's number, or both." **Migration**: a part
     with no stored value of its own falls back to the old single toggle,
     so an old "on" shows both and an old "off" shows neither; the next

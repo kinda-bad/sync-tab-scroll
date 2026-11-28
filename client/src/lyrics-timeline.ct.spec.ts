@@ -147,6 +147,44 @@ for (const mode of MODES) {
     });
   }
 
+  // User feedback 2026-11-28: bar numbers sat on top of the words. They now
+  // ride smaller, in their own rail above the words.
+  test(`measure markers (${mode.scroll}): bar numbers are smaller than the words and sit above them`, async ({ mount, page }) => {
+    await page.evaluate((scroll) => {
+      localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-line', 'on');
+      localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-number', 'on');
+      localStorage.setItem('sync-tab-scroll:lyrics-ticker-scroll', scroll);
+    }, mode.scroll);
+    await mount(PlaybackEngineHarness, {
+      props: { gpFilePath: '/repeat.gp', trackIndex: 0, songOverrides: { lyricLineBreaks: [8] } },
+    });
+    await page.waitForSelector('.lyrics-overlay', { timeout: 20_000 });
+    await trigger(page, { currentTick: BAR + 100 });
+    await page.waitForTimeout(300);
+    const layout = await page.evaluate(
+      ({ item, marker }) => {
+        const box = (el: Element) => el.getBoundingClientRect();
+        const words = Array.from(document.querySelectorAll(item)).filter((el) => box(el).width > 0);
+        const numbers = Array.from(document.querySelectorAll(marker)).filter((el) => box(el).width > 0);
+        const strip = box(document.querySelector('.lyrics-overlay')!);
+        return {
+          wordsTop: Math.min(...words.map((w) => box(w).top)),
+          numbersBottom: Math.max(...numbers.map((n) => box(n).bottom)),
+          numbersTop: Math.min(...numbers.map((n) => box(n).top)),
+          stripTop: strip.top,
+          wordSize: parseFloat(getComputedStyle(words[0]).fontSize),
+          numberSize: parseFloat(getComputedStyle(numbers[0]).fontSize),
+          count: numbers.length,
+        };
+      },
+      { item: mode.item, marker: mode.marker },
+    );
+    expect(layout.count).toBeGreaterThan(0);
+    expect(layout.numberSize).toBeLessThan(layout.wordSize * 0.7);
+    expect(layout.numbersBottom).toBeLessThanOrEqual(layout.wordsTop + 1);
+    expect(layout.numbersTop).toBeGreaterThanOrEqual(layout.stripTop);
+  });
+
   // feature per-pass-lyrics: GP lyric line 2 (index 1), starting at bar 2
   // (0-based 1), is sung on the repeat's second pass of bar 2; bar 3 has no
   // line-2 syllable, so its second pass keeps the song line's.

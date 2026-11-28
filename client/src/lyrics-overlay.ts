@@ -211,6 +211,9 @@ export function createLyricsOverlay(
       (el.querySelector('.lyrics-measure-marker-number') as HTMLElement).style.display = measureMarkers.barNumber ? '' : 'none';
     });
     placeholder.style.display = sung ? 'none' : '';
+    // Bar numbers sit in their own rail above the words (motifs.css), which
+    // the strip only makes room for while they're shown.
+    overlay.classList.toggle('lyrics-overlay--bar-numbers', measureMarkers.barNumber);
   }
   applyVisibility();
 

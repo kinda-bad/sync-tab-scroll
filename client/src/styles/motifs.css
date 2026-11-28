@@ -547,6 +547,7 @@
    (display: none set inline by lyrics-overlay.ts) until the "Measure
    markers" preference is on. */
 .lyrics-measure-marker {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.25em;
@@ -559,8 +560,29 @@
   align-self: stretch;
   background: var(--ink-dim);
 }
+/* Bar numbers ride in their own rail above the words, smaller than them,
+   so they never sit on a syllable (user feedback 2026-11-28). The strip
+   grows by the rail only while numbers are shown (lyrics-overlay.ts sets
+   .lyrics-overlay--bar-numbers); in whole-line mode each wrapped row gets
+   its own rail. */
+.lyrics-overlay {
+  --bar-number-rail: 0.9em;
+}
+.lyrics-overlay.lyrics-overlay--bar-numbers {
+  /* Two classes: lyrics.css's later `.lyrics-overlay { padding }` would win
+     over one. */
+  padding-top: calc(var(--space-2) + var(--bar-number-rail));
+}
+.lyrics-overlay--line.lyrics-overlay--bar-numbers .lyrics-track {
+  row-gap: var(--bar-number-rail);
+}
 .lyrics-measure-marker-number {
-  font-size: 0.75em;
+  position: absolute;
+  bottom: 100%;
+  left: 0.25em;
+  font-size: 0.55em;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 /* The bar playback is in (ui.md "Measure markers", lyrics-overlay.ts
    updateCurrentMeasure): full-strength --ink instead of the dimmed
