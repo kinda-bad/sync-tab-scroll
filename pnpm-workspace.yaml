@@ -2,3 +2,12 @@ packages:
   - client
   - server
   - packages/*
+# alphaTab 1.9.0's lyrics effect doesn't take part in beat spacing (its
+# EffectInfo lacks `contributesToBeatSpacing: true`, which fermatas and
+# ornaments set), so neighboring syllables on short notes draw on top of each
+# other (phone-playback-layout-fixes item 3). The patch sets that flag in the
+# two unminified bundles the app loads (alphaTab.core.mjs, alphaTab.js).
+# Still unset on alphaTab's develop branch as of 2026-11-28; drop the patch
+# once an upstream release reserves room for lyrics.
+patchedDependencies:
+  '@coderline/alphatab@1.9.0': patches/@coderline__alphatab@1.9.0.patch
