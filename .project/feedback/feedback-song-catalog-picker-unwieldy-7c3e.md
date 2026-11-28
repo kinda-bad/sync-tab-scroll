@@ -1,5 +1,5 @@
 ---
-status: open
+status: planned      # done directly 2026-11-28 (branch feat/song-picker-search-and-collapse), no plan file
 created: 2026-11-28
 plan: null
 ---
@@ -10,7 +10,7 @@ The song catalog in the "Song & part" modal (`client/src/components/SongPartModa
 is getting unwieldy as songs and catalogues grow (user, 2026-11-28).
 
 ## Bugs
-- [ ] F001 The catalogue section headings are unevenly spaced. Likely cause, from a
+- [x] F001 The catalogue section headings are unevenly spaced. Likely cause, from a
   code read: each grouped heading is a `.section-label` wrapped alone in a
   `div.catalogue-header`, so `.section-label:first-child { margin-top: 0 }` matches
   every grouped heading, not just the first one in the modal. The gap above a heading
@@ -20,12 +20,12 @@ is getting unwieldy as songs and catalogues grow (user, 2026-11-28).
   in the modal flush to the top. [artifacts: ui]
 
 ## UX
-- [ ] F002 Catalogue sections should be collapsible. Each catalogue heading toggles
+- [x] F002 Catalogue sections should be collapsible. Each catalogue heading toggles
   its song list. To settle at plan time: whether sections start expanded, whether the
   collapsed state is remembered (per device), and whether a lone ungrouped catalog
   gets a toggle at all. A native `<details>`/`<summary>` may be enough before building
   anything custom (constitution Principle V). [artifacts: ui]
-- [ ] F003 Add a search box above the catalog that hides songs whose title or artist
+- [x] F003 Add a search box above the catalog that hides songs whose title or artist
   doesn't match. To settle at plan time: matching rules (case-insensitive substring is
   the obvious start; also ignoring accents and punctuation, e.g. "Do I Wanna Know?"),
   whether a catalogue heading with no matches is hidden, whether a search expands

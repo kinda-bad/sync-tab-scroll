@@ -252,7 +252,34 @@ the whole row (plus a check mark, so color isn't the only cue), is marked
 `aria-current`, and is not a button, so it can't be tapped again (user,
 2026-11-27: "highlight the whole row and make it not clickable"). This
 includes the Lyrics row; when the song has no `.lrc`, it is a disabled
-button. Re-selecting a different song while
+button.
+
+**Catalog list layout** (feedback song-catalog-picker-unwieldy-7c3e
+F001–F003):
+- **Even spacing (F001).** The search box, each catalogue section and the
+  host's activation-key control sit in one column with one fixed gap, so
+  every catalogue heading (and the lone "Catalog" heading) has the same
+  space above it and the same, smaller space below it, whatever comes
+  before it.
+- **Collapsible sections (F002).** When the list is grouped, each
+  catalogue heading is a native `<details>`/`<summary>` toggle (keyboard
+  and screen reader support come with it) with a chevron and a visible
+  focus ring. Sections start expanded. Which ones this browser has
+  collapsed is remembered per device in localStorage
+  (`client/src/collapsed-catalogues-preference.ts`, same pattern as the
+  other client-local preferences); the server doesn't know about it. A
+  lone, ungrouped catalog has a plain "Catalog" heading and no toggle.
+- **Search (F003).** A "Search songs" box above the list, for everyone
+  (non-hosts can browse too). A song stays visible when its title or
+  artist contains the query, ignoring case, accents, punctuation and
+  spacing (`client/src/song-search.ts`: "dont look" finds "Don't Look
+  Down", "cafe" finds "Café"). While searching, a catalogue with no
+  matching song is hidden and every section with matches is shown open,
+  without changing the remembered collapsed state; clearing the search
+  restores it. A status line under the box, announced politely to screen
+  readers, reads "1 song matches", "N songs match" or, as the empty state,
+  "No songs match"; it is empty when there is no query. The query is
+  local only and clears when a song is picked or the modal closes. Re-selecting a different song while
 participants already have parts chosen resets those choices (a part
 index/id from the old song's `CatalogSong.parts` has no guaranteed
 meaning against the new song) — each participant's `selectedPart`

@@ -305,3 +305,179 @@ test('the Lyrics row, once picked, is current and not a button', async ({ mount 
   await expect(component.getByRole('listitem').filter({ hasText: 'Lyrics' })).toHaveAttribute('aria-current', 'true');
   await expect(component.getByRole('button', { name: 'Lyrics' })).toHaveCount(0);
 });
+
+// feedback song-catalog-picker-unwieldy-7c3e F001–F003: an even, collapsible,
+// searchable catalog list. Made-up titles and artists.
+function namedSong(id: string, catalogueId: string, name: string, artist: string): CatalogSong {
+  return { ...song(id, catalogueId), name, artist };
+}
+const threeCatalogues: Catalogue[] = [
+  { id: 'default', name: 'House Set', public: true },
+  { id: 'pack-b', name: 'Pack B', public: true },
+  { id: 'pack-c', name: 'Pack C', public: true },
+];
+const spreadCatalog: CatalogSong[] = [
+  namedSong('s1', 'default', 'Paper Lanterns', 'The Gray Owls'),
+  namedSong('s2', 'default', 'Café Señora', 'Zoë Brandt'),
+  namedSong('s3', 'pack-b', "Don't Look Down", 'Night/Shift'),
+  namedSong('s4', 'pack-c', 'Harbor Lights', 'The Gray Owls'),
+];
+const mountGrouped = (mount: Parameters<Parameters<typeof test>[2]>[0]['mount'], selfParticipantId = 'host-1') =>
+  mount(SongPartModalHarness, {
+    props: { session: baseSession(), selfParticipantId, catalog: spreadCatalog, catalogues: threeCatalogues },
+  });
+
+async function sectionGaps(page: import('@playwright/test').Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid="catalog-section"]')].map((section) => {
+      const heading = section.querySelector('[data-testid="catalog-heading"]')!.getBoundingClientRect();
+      const list = section.querySelector('ul')!.getBoundingClientRect();
+      const prev = section.previousElementSibling!.getBoundingClientRect();
+      return { above: Math.round(heading.top - prev.bottom), below: Math.round(list.top - heading.bottom) };
+    }),
+  );
+}
+
+test('F001: every catalogue heading has the same space above and below', async ({ mount, page }) => {
+  await mountGrouped(mount);
+  const gaps = await sectionGaps(page);
+  expect(gaps).toHaveLength(3);
+  for (const g of gaps) expect(g).toEqual(gaps[0]);
+  expect(gaps[0].above).toBeGreaterThan(gaps[0].below);
+});
+
+test('F001: the lone "Catalog" heading is spaced the same as grouped ones', async ({ mount, page }) => {
+  const first = await mountGrouped(mount);
+  const grouped = (await sectionGaps(page))[0];
+  await first.unmount();
+  await mount(SongPartModalHarness, {
+    props: { session: baseSession(), selfParticipantId: 'host-1', catalog: twoSongs, catalogues },
+  });
+  const lone = await sectionGaps(page);
+  expect(lone).toEqual([grouped]);
+});
+
+test('F002: a catalogue heading is a toggle that collapses and expands its songs, by mouse or keyboard', async ({ mount, page }) => {
+  const component = await mountGrouped(mount);
+  const section = component.getByTestId('catalog-section').filter({ hasText: 'Pack B' });
+  const toggle = section.getByTestId('catalog-heading');
+  await expect(section).toHaveAttribute('open');
+
+  await toggle.click();
+  await expect(component.getByText("Don't Look Down")).toBeHidden();
+  await expect(section).not.toHaveAttribute('open');
+  await expect(component.getByText('Paper Lanterns')).toBeVisible();
+
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(component.getByText("Don't Look Down")).toBeVisible();
+});
+
+test('F002: collapsed sections are remembered in this browser', async ({ mount, page }) => {
+  const component = await mountGrouped(mount);
+  await component.getByTestId('catalog-heading').filter({ hasText: 'Pack C' }).click();
+  await expect(component.getByText('Harbor Lights')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:collapsed-catalogues'))).toBe('["pack-c"]');
+
+  await component.unmount();
+  const again = await mountGrouped(mount);
+  await expect(again.getByText('Harbor Lights')).toBeHidden();
+  await expect(again.getByTestId('catalog-section').filter({ hasText: 'Pack C' })).not.toHaveAttribute('open');
+  await page.evaluate(() => localStorage.removeItem('sync-tab-scroll:collapsed-catalogues'));
+});
+
+test('F002: a lone ungrouped catalog has no toggle', async ({ mount }) => {
+  const component = await mount(SongPartModalHarness, {
+    props: { session: baseSession(), selfParticipantId: 'host-1', catalog: twoSongs, catalogues },
+  });
+  await expect(component.getByText('Catalog', { exact: true })).toBeVisible();
+  await expect(component.locator('summary, details')).toHaveCount(0);
+});
+
+test('F003: the search box hides songs matching neither title nor artist, and empty sections', async ({ mount }) => {
+  const component = await mountGrouped(mount);
+  const search = component.getByRole('searchbox', { name: 'Search songs' });
+
+  await search.fill('gray owls');
+  await expect(component.getByRole('button', { name: 'Paper Lanterns' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Harbor Lights' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Café Señora' })).toHaveCount(0);
+  await expect(component.getByText('Pack B')).toHaveCount(0);
+  await expect(component.getByRole('status')).toHaveText('2 songs match');
+
+  await search.fill('dont look');
+  await expect(component.getByRole('button', { name: "Don't Look Down" })).toBeVisible();
+  await expect(component.getByRole('status')).toHaveText('1 song matches');
+
+  await search.fill('cafe senora');
+  await expect(component.getByRole('button', { name: 'Café Señora' })).toBeVisible();
+
+  await search.fill('zzz');
+  await expect(component.getByRole('status')).toHaveText('No songs match');
+  await expect(component.getByRole('listitem')).toHaveCount(0);
+
+  await search.fill('');
+  await expect(component.getByRole('status')).toHaveText('');
+  await expect(component.getByRole('listitem')).toHaveCount(4);
+});
+
+test('F003: a search opens collapsed sections that have matches, without remembering that', async ({ mount, page }) => {
+  const component = await mountGrouped(mount);
+  await component.getByTestId('catalog-heading').filter({ hasText: 'Pack C' }).click();
+  await expect(component.getByText('Harbor Lights')).toBeHidden();
+
+  await component.getByRole('searchbox', { name: 'Search songs' }).fill('harbor');
+  await expect(component.getByText('Harbor Lights')).toBeVisible();
+
+  await component.getByRole('searchbox', { name: 'Search songs' }).fill('');
+  await expect(component.getByText('Harbor Lights')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:collapsed-catalogues'))).toBe('["pack-c"]');
+  await page.evaluate(() => localStorage.removeItem('sync-tab-scroll:collapsed-catalogues'));
+});
+
+test('F003: non-hosts can search too', async ({ mount }) => {
+  const component = await mountGrouped(mount, 'member-1');
+  await component.getByRole('searchbox', { name: 'Search songs' }).fill('harbor');
+  await expect(component.getByText('Harbor Lights')).toBeVisible();
+  await expect(component.getByText('Paper Lanterns')).toHaveCount(0);
+});
+
+test('F003: picking a song clears the search', async ({ mount }) => {
+  const component = await mount(SongPartModalHarness, {
+    props: { session: baseSession({ selectedSong: 's1' }), selfParticipantId: 'host-1', catalog: spreadCatalog, catalogues: threeCatalogues },
+  });
+  await component.getByRole('button', { name: 'Change song' }).click();
+  await component.getByRole('searchbox', { name: 'Search songs' }).fill('harbor');
+  await component.getByRole('button', { name: 'Harbor Lights' }).click();
+  // The harness session doesn't follow the pick, so the summary is back.
+  await component.getByRole('button', { name: 'Change song' }).click();
+  await expect(component.getByRole('searchbox', { name: 'Search songs' })).toHaveValue('');
+});
+
+for (const width of [360, 390]) {
+  test.describe(`at ${width}px`, () => {
+    test.use({ viewport: { width, height: 740 } });
+
+    test('long titles truncate inside full-width row buttons, with no sideways scroll', async ({ mount, page }) => {
+      const longCatalog = [
+        ...spreadCatalog,
+        namedSong('s5', 'pack-b', 'An Extremely Long Made Up Song Title That Keeps Going Well Past The Edge', 'A Band With An Equally Long Made Up Name'),
+      ];
+      const component = await mount(SongPartModalHarness, {
+        props: { session: baseSession(), selfParticipantId: 'host-1', catalog: longCatalog, catalogues: threeCatalogues },
+      });
+      const row = component.getByRole('button', { name: /An Extremely Long/ });
+      await expect(row).toBeVisible();
+      // No sideways scroll on the page or in any scrollable box (an
+      // overflow-y: auto modal body also scrolls sideways; ui.md).
+      const overflow = await page.evaluate(() => {
+        const doc = document.documentElement;
+        const scrollers = [...document.querySelectorAll('*')].filter((el) => ['auto', 'scroll'].includes(getComputedStyle(el).overflowX));
+        return doc.scrollWidth > doc.clientWidth || scrollers.some((el) => el.scrollWidth > el.clientWidth);
+      });
+      expect(overflow).toBe(false);
+      const box = (await row.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    });
+  });
+}
