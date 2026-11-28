@@ -2167,6 +2167,243 @@ sha256 after:
     c01437b851724be812011e38155e4a3932d122049216aa9e98b1ad77ab46dea9  meta.json
     bed6749f1a595b3812a072b9b481d336a0b2778177a0f84006bc8cd751876880  lyrics.lrc
 
+## kinda-bad/my-chemical-romance-teenagers: vocal rhythm at phrase endings, and the bar 41 split (patch 5, 2026-11-28, on top of patch 4)
+
+*Why:* the user said the lyrics felt "a little sluggish". In the verses and
+choruses, the held word that ends a phrase is sung on or near beat 3. The
+vocal track writes it on 3.5 (or 4.0), so it lit up 115–284 ms late. Bar 41
+also still had two words joined on the 41:1.0 quarter, sung about an eighth
+apart (the open question in patch 4).
+
+**Track correction:** the vocal track is track 5 ("Gerard Way | Vocals",
+`lyricsTrackIndex` 5). The patch 4 entry above calls the vocal track
+"Track 0", which is wrong. Track 0 is the lead guitar.
+
+*Measurement:* a word's sung onset is the CTC forced-alignment start
+(`vocal-align.py` on the Demucs vocal stem) averaged with the stem's own
+onset peak, when the two agree. The note moves to the nearest 16th of that,
+and only when that 16th differs from where it's written. Words were skipped
+when they had no peak of their own, or only a weak CTC score.
+
+*The edit* (`Content/score.gpif`, track 5 only):
+- **Rhythm changes:** only `Rhythm ref` changes, using the existing Rhythm
+  elements: 0 quarter, 2 eighth, 3 16th, 6 dotted quarter, 9 dotted eighth.
+- **Unchanged:** Note elements, ties and slides. Every beat edited is used
+  by exactly one voice.
+- **Reordered:** voices 386 (bar 17) and 391 (bar 22) put their rest after
+  the moved note.
+- **New beats:** 1040 is a copy of 724 without its stale per-beat lyrics. It
+  sits in bar 41 at 1.5 as an eighth on the same note. 1041 is a copy of
+  rest beat 606, an eighth rest at 32:4.5.
+- **Raw line:** offset 1058's `+` becomes a space. sha256 goes from
+  `765f4c2666ba149d46472b57b50a2c4ea8e66b1d6ff3f03d32fffce1ba778309` to
+  `5bd02e4fb3e46dc45b683a42f056da4cdf8c2b3a0e64cadc32d7868b29e3fca0`
+  (1715 characters).
+- **`meta.json`:** a minimal `jq` edit, which keeps the key order and the
+  hand-set fields. `lyricsRawLine` becomes the new line, and
+  `lyricLineBreaks` entry 26 (1-based) goes 9 → 10 (sum 356).
+  `extract-lyrics` regenerates the same breaks, but it reorders keys, so it
+  wasn't used for `meta.json`.
+- **`lyrics.lrc`:** from `extract-lyrics`, which gives line 26 its new text.
+  Line start times are unchanged. The end markers of lines 7, 8, 11, 12, 15,
+  18, 20 and 21 move 0.13–0.27 s earlier.
+
+| Bar:beat moved | Highlight minus sung, before | After |
+|---|---|---|
+| 10:3.5 → 3.25 | +203 ms | +67 |
+| 11:3.5 → 3.25 | +188 | +51 |
+| 12:3.5 → 3.0 (dotted quarter) | +267 | −6 |
+| 15:3.5 → 3.0 | +267 | −5 |
+| 16:3.5 → 3.25 | +181 | +46 |
+| 17:2.0 → 1.5 | +254 | −17 |
+| 20:3.5 → 3.0 | +210 | −61 |
+| 22:3.5 → 3.0 | +253 | −14 |
+| 23:3.5 → 3.0 | +201 | −66 |
+| 24:3.5 → 3.0 | +205 | −62 |
+| 27:3.5 → 3.25 | +187 | +54 |
+| 30:3.5 → 3.25 / 30:4.0 → 3.5 | +154 / +284 | +21 / +17 |
+| 31:3.5 → 3.25 / 31:4.0 → 3.5 | +188 / +208 | +55 / −59 |
+| 32:4.0 → 3.75 | +144 | +11 |
+| 34:4.0 → 3.75 | +115 | −18 |
+| 50:3.5 → 3.25 / 50:4.0 → 3.5 | ≈ +130 to +190 (weak) / +259 | ≈ −5 to +55 / −7 |
+| 52:3.5 → 3.0 | +227 | −38 |
+| 41: second word, 1.0 (joined) → 1.5 | −203 | +62 |
+
+30:3.5, 31:3.5 and 50:3.5 moved only to make room for the line end after
+them.
+
+**Skipped:**
+- 12:4.5, the joined last chunk. Its held word is on the 13:1 tie.
+- 16:4.0 and 24:4.0 are already on time.
+- 32:3.5 and 52:4.0: weak scores and peaks.
+- 34:3.5: the peak falls between 16ths.
+- 56:3.5/4.0, 64:3.5/4.0 and 68:3.5: no stem peaks of their own.
+- 72:3.5/4.0: the 3.5 peak is shared with 72:2.5, and 4.0's CTC score is
+  0.03.
+
+**Follow-ups (not line endings):** 11:4.0, 17:1.0/3.0/4.0, bar 25, 33:1.0,
+57:1.0–2.5, bar 65 and 73:1.0.
+
+*Verification:*
+- **Placed syllables:** 355 → 356, equal to the sum of `lyricLineBreaks`.
+  In an aligned (tick, text) diff, exactly 20 syllables move, in bars 10–12,
+  15–17, 20, 22–24, 27, 30–32, 34, 50 and 52. The 41:1.0 chunk splits into
+  41:1.0 and 41:1.5. Every other syllable keeps its tick.
+- **Beats:** an alphaTab beat diff over all 8 tracks × 74 bars shows only
+  track 5, in those bars plus 41. Masterbars are identical, and every
+  track-5 bar sums to four beats.
+- **LRC round-trip:** `rebuild-lrc.ts` with `-` reproduces `lyrics.lrc` byte
+  for byte.
+- **Zip:** `unzip -t` is clean, with no `._*` or `__MACOSX` entries.
+- **Tests:** pipeline 58/58, shared 24/24.
+- Catalog commit 66f921a. Backup:
+  `catalog-originals/kinda-bad/my-chemical-romance-teenagers/pre-rhythm-2026-11-28/`.
+  Not yet applied to production.
+
+sha256 before (patch 4): `.gp` `435cfd95df42df2940852cde599b1fa4e47bde39e2777784025b911165ed423d`,
+`meta.json` `c01437b851724be812011e38155e4a3932d122049216aa9e98b1ad77ab46dea9`,
+`lyrics.lrc` `bed6749f1a595b3812a072b9b481d336a0b2778177a0f84006bc8cd751876880`.
+
+sha256 after:
+    5ffda47f9baf7073b6bbc5fea40ee0263566e680bd7ef36d38e876d69c58107a  My Chemical Romance-Teenagers-06-02-2026.gp
+    44c0778ad9c6a24b2214fefbd901c3303a4f2e76f79f79fec04aff09a65a3d00  (Content/score.gpif)
+    84895fa4a37604a63727686fe1d2076727496008ad20d5d1a44b9396cdcd1c1d  meta.json
+    e4597a61ea980db56ab17efb74cc5e0ec494c87fde2476db30547ca4a151f3f1  lyrics.lrc
+
+*Reapplying:*
+1. Run `python3 -I patch.py <patch-4 .gp> <out.gp>` (the script below). The
+   gpif should hash to `44c0778a…`.
+2. Make the `meta.json` edit:
+   `jq --indent 2 --rawfile r new-raw.txt '.lyricsRawLine=$r | .lyricLineBreaks[25]=10'`.
+   Extract `new-raw.txt` from the patched gpif.
+3. Run `extract-lyrics` into a scratch root holding a copy of the song's
+   `meta.json`, and take only its `lyrics.lrc`.
+
+```python
+"""patch.py <in.gp> <out.gp>: Teenagers patch 5 (vocal track 5 rhythm + bar 41 split). No lyric text inside.
+
+Edits only Content/score.gpif:
+- RHYTHM: Beat -> new Rhythm ref (existing Rhythm elements: 0 quarter, 2 eighth, 3 16th,
+  6 dotted quarter, 9 dotted eighth). Shared Rhythm/Note elements are never edited.
+- ORDER: Voice -> new Beats order (same beats, a rest moved after the note).
+- NEW: new Beat elements (copies without per-beat Lyrics), inserted in the Beats section right
+  after their source and into a Voice's Beats list after a given beat.
+- RAW: one offset in track 5's raw lyric line: '+' -> ' ' (sha256-checked before and after).
+The zip is rewritten entry by entry (same order and compression), skipping __MACOSX and ._* entries.
+"""
+import hashlib, re, sys, zipfile
+
+RHYTHM = {  # beat id: (expected old ref, new ref)
+    "529": ("0", "9"), "530": ("2", "9"),            # bar 10: 2.5 dotted 8th, line end 3.25
+    "536": ("0", "9"), "537": ("2", "9"),            # bar 11: line end 3.25
+    "543": ("0", "2"), "544": ("0", "6"),            # bar 12: held word 3.0 (dotted quarter to 4.5)
+    "561": ("0", "2"), "562": ("2", "0"),            # bar 15: line end 3.0
+    "568": ("0", "9"), "569": ("2", "9"),            # bar 16: 3.25
+    "592": ("0", "2"), "593": ("2", "0"),            # bar 20: 3.0
+    "613": ("0", "2"), "614": ("2", "0"),            # bar 23: 3.0
+    "620": ("0", "2"), "621": ("2", "0"),            # bar 24: 3.0
+    "637": ("0", "9"), "638": ("2", "9"),            # bar 27: 3.25
+    "655": ("0", "9"), "656": ("2", "3"), "657": ("2", "0"),   # bar 30: 3.25 and 3.5
+    "662": ("0", "9"), "663": ("2", "3"), "664": ("2", "0"),   # bar 31: 3.25 and 3.5
+    "670": ("2", "3"), "671": ("0", "9"),            # bar 32: line end 3.75 (dotted 8th), rest added at 4.5
+    "681": ("2", "3"), "682": ("2", "9"),            # bar 34: 3.75
+    "743": ("0", "9"), "744": ("2", "3"), "745": ("2", "0"),   # bar 50: 3.25 and 3.5
+    "756": ("0", "2"), "757": ("2", "0"),            # bar 52: 3.0
+    "724": ("0", "2"),                               # bar 41: quarter -> eighth (+ new eighth 1040)
+}
+ORDER = {  # voice id: (old beats, new beats)
+    "386": ("571 572 573 574 575", "571 573 572 574 575"),            # bar 17: line end 1.5, rest after it
+    "391": ("602 603 604 605 606 607 608 609", "602 603 604 605 607 606 608 609"),  # bar 22: 3.0, rest after
+}
+NEW = [  # (new id, source beat, voice, insert after beat, rhythm ref)
+    ("1040", "724", "410", "724", "2"),   # bar 41: second eighth on the same note
+    ("1041", "606", "401", "671", "2"),   # bar 32: eighth rest at 4.5 (copy of a rest beat)
+]
+RAW_OFF = 1058
+RAW_OLD = "765f4c2666ba149d46472b57b50a2c4ea8e66b1d6ff3f03d32fffce1ba778309"
+
+
+def section(g, tag):
+    m = re.search(rf"^  <{tag}>$", g, re.M); a = m.start()
+    return a, re.compile(rf"^  </{tag}>$", re.M).search(g, a).end()
+
+
+def beat_span(g, bid):
+    a, b = section(g, "Beats")
+    m = re.compile(rf'^    <Beat id="{bid}">.*?^    </Beat>\n', re.S | re.M).search(g, a, b)
+    assert m, bid
+    return m
+
+
+src, dst = sys.argv[1:3]
+z = zipfile.ZipFile(src); g = z.read("Content/score.gpif").decode("utf-8")
+
+# reference counts: every beat touched is used by exactly one voice, every voice by one bar
+va, vb = section(g, "Voices")
+voices = {m.group(1): m.group(2) for m in re.finditer(r'<Voice id="(\d+)">\s*<Beats>([^<]*)</Beats>', g[va:vb])}
+refs = {}
+for bs in voices.values():
+    for b in bs.split(): refs[b] = refs.get(b, 0) + 1
+bars_v = re.findall(r'<Bar id="\d+">.*?<Voices>([^<]*)</Voices>', g, re.S)
+vrefs = {}
+for vs in bars_v:
+    for v in vs.split():
+        if v != "-1": vrefs[v] = vrefs.get(v, 0) + 1
+for b in list(RHYTHM) + [s for _, s, _, _, _ in NEW]:
+    assert refs.get(b) == 1, (b, refs.get(b))
+for v in list(ORDER) + [v for _, _, v, _, _ in NEW]:
+    assert vrefs.get(v) == 1, (v, vrefs.get(v))
+for nid, *_ in NEW:
+    assert f'<Beat id="{nid}">' not in g, nid
+
+for bid, (old, new) in RHYTHM.items():
+    m = beat_span(g, bid); blk = m.group(0)
+    assert blk.count(f'<Rhythm ref="{old}"/>') == 1, (bid, old)
+    g = g[: m.start()] + blk.replace(f'<Rhythm ref="{old}"/>', f'<Rhythm ref="{new}"/>') + g[m.end():]
+
+for nid, srcb, vid, after, rref in NEW:
+    m = beat_span(g, srcb); blk = m.group(0)
+    blk2 = blk.replace(f'<Beat id="{srcb}">', f'<Beat id="{nid}">')
+    blk2 = re.sub(r'<Rhythm ref="\d+"/>', f'<Rhythm ref="{rref}"/>', blk2)
+    blk2 = re.sub(r"\n\s*<Lyrics>.*?</Lyrics>", "", blk2, flags=re.S)   # no stale per-beat lyrics
+    g = g[: m.end()] + blk2 + g[m.end():]
+    ORDER.setdefault(vid, None)
+    va, vb = section(g, "Voices")
+    mv = re.compile(rf'(<Voice id="{vid}">\s*<Beats>)([^<]*)(</Beats>)').search(g, va, vb)
+    lst = mv.group(2).split(); k = lst.index(after); lst.insert(k + 1, nid)
+    g = g[: mv.start(2)] + " ".join(lst) + g[mv.end(2):]
+    if ORDER[vid] is None: del ORDER[vid]
+
+for vid, (old, new) in ORDER.items():
+    va, vb = section(g, "Voices")
+    mv = re.compile(rf'(<Voice id="{vid}">\s*<Beats>)([^<]*)(</Beats>)').search(g, va, vb)
+    assert mv.group(2) == old, (vid, mv.group(2))
+    assert sorted(old.split()) == sorted(new.split())
+    g = g[: mv.start(2)] + new + g[mv.end(2):]
+
+# raw line of track 5
+pos = g.index("<Tracks>")
+for _ in range(6):
+    t = g.index("<Track ", pos); pos = t + 1
+assert re.search(r'<Name>\s*<!\[CDATA\[[^\]]*Vocals\]\]>', g[t:t + 400]), "track 5 is not the vocal track"
+m = re.compile(r"<Line>\s*<Text>\s*<!\[CDATA\[(.*?)\]\]>", re.S).search(g, g.index('<Lyrics dispatched="true">', t))
+raw = m.group(1)
+assert hashlib.sha256(raw.encode()).hexdigest() == RAW_OLD, "raw line differs"
+assert raw[RAW_OFF] == "+"
+new_raw = raw[:RAW_OFF] + " " + raw[RAW_OFF + 1:]
+g = g[: m.start(1)] + new_raw + g[m.end(1):]
+print("raw line sha256", hashlib.sha256(new_raw.encode()).hexdigest(), len(new_raw))
+
+with zipfile.ZipFile(dst, "w") as out:
+    for info in z.infolist():
+        if info.filename.startswith("__MACOSX") or "/._" in "/" + info.filename: continue
+        out.writestr(info, g.encode("utf-8") if info.filename == "Content/score.gpif" else z.read(info), compress_type=info.compress_type)
+print("wrote", dst)
+```
+
+Catalog commit 66f921a. Applied to production 2026-11-28; previous production files backed up in
+`catalog-originals/prod-backups/pre-teenagers-rhythm-2026-11-28/`.
+
 ## Line breaks on sentence starts — 1979 and Time Is Running Out `meta.json` `lyricLineBreaks` and `lyrics.lrc` (2026-11-30)
 
 **Report.** Line mode showed lines breaking at odd places: a line ended on the
