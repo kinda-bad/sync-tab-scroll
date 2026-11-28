@@ -221,6 +221,35 @@ test.describe('phone full page', () => {
   });
 });
 
+test('leaving the session any other way closes the Menu for good', async ({ mount, page }) => {
+  await openLobby(page, mount);
+  await menuButton(page).click();
+  await expect(menu(page)).toBeVisible();
+  // Removed by the host, or a stale session: straight to Landing.
+  await page.evaluate(() =>
+    (window as unknown as { __clientStore: { update: (fn: (s: object) => object) => void } }).__clientStore.update((s) => ({ ...s, view: 'landing', session: null })),
+  );
+  await expect(menu(page)).toHaveCount(0);
+  await setStore(page, 'lobby', session('lobby'));
+  await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(menu(page)).toHaveCount(0);
+});
+
+test('the Song & part picker auto-opening closes the Menu', async ({ mount, page }) => {
+  await page.setViewportSize(PHONE);
+  await mount(AppHarness);
+  const s = session('lobby', { selectedSong: null });
+  await setStore(page, 'lobby', s, 'bob');
+  await expect(page.getByRole('dialog', { name: 'Song & part' })).toBeVisible();
+  // The Bar stays usable above the picker; the phone Menu covers it.
+  await menuButton(page).click();
+  await expect(menu(page)).toBeVisible();
+  // The host picks a song: Bob now needs a part, and the picker must show.
+  await setStore(page, 'lobby', { ...s, selectedSong: 'creep', participants: s.participants.map((p) => ({ ...p, selectedPart: null, readiness: 'no-part' as const })) }, 'bob');
+  await expect(menu(page)).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Song & part' })).toBeVisible();
+});
+
 test.describe('Leave session', () => {
   for (const size of [DESKTOP, PHONE]) {
     test(`lives in the Menu, not the Bar (${size.width}px)`, async ({ mount, page }) => {

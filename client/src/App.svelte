@@ -61,6 +61,10 @@
   let songPartModalOpen = false;
   let songPartDismissed = false;
   let menuOpen = false;
+  // Landing has no Bar, so no Menu. Leaving without the Menu's own Leave
+  // session (removed by the host, a stale session) must not leave it set to
+  // reopen on the next join.
+  $: if (!showBar) menuOpen = false;
 
   // Toasts for other people's Lobby and shared-setting changes
   // (session-toasts.ts), fed from the store's session snapshots.
@@ -183,7 +187,16 @@
   // by the dismissed flag so a completed selection or a manual dismiss doesn't
   // get snapped back open.
   $: needsSongOrPart = $clientStore.view === 'lobby' && (!session?.selectedSong || !hasPart);
-  $: if (needsSongOrPart && !songPartDismissed) songPartModalOpen = true;
+  // A primitive, so the block below reruns on a song change, not on every
+  // session broadcast.
+  $: selectedSongId = session?.selectedSong ?? null;
+  $: if (needsSongOrPart && !songPartDismissed) {
+    songPartModalOpen = true;
+    // The phone Menu is a full page above every modal: get it out of the
+    // way when the picker (re)appears, including when the host picks a song.
+    void selectedSongId;
+    menuOpen = false;
+  }
 
   function toggleSongPartModal() {
     if (songPartModalOpen) {
