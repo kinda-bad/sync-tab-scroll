@@ -1016,7 +1016,9 @@ moves under it smoothly and never jumps (except back to a repeat's start,
 below). infrastructure.md Tab Rendering has the alphaTab settings.
 
 - **Bands**: the view fills the screen between the hazard strip and the
-  Bar. The lyrics band sits above the tab and takes about a third of the
+  Bar, sized by the Bar's real height (it's taller than its 3.5rem
+  minimum), with the same space kept free below the view so the page can
+  always scroll it fully into place. The lyrics band sits above the tab and takes about a third of the
   height, the tab the other two thirds (a starting point to tune). With no
   lyrics (toggled off, or a song with no lyric track) the tab takes the
   whole height. The staff is scaled to fit its band's height, both ways:
