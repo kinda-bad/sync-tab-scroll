@@ -7,7 +7,8 @@ plan: null
 # Feedback
 
 On the reorganized Settings menu (`settings-menu-reorganization`): "settings
-menu is much better" (user, 2026-11-28), with these notes on two tabs. Code:
+menu is much better" (user, 2026-11-28), with these notes on the Playback,
+View, Lyrics and Audio tabs. Code:
 `client/src/components/SettingsModal.svelte`; spec: ui.md Settings.
 
 ## UX
@@ -35,10 +36,22 @@ menu is much better" (user, 2026-11-28), with these notes on two tabs. Code:
   control disabled, showing the host's value?), whether their own choice
   comes back when it's turned off, and how this maps onto the existing
   `hostBarsPerRow` session field. [artifacts: ui, datamodel, infrastructure]
-- [ ] F005 **View: split Measure markers into two settings**: show or hide the
+- [ ] F005 **Lyrics: split Measure markers into two settings**: show or hide the
   bar line (the "|"), and show or hide the bar number. Today one toggle
   shows both (ui.md "Measure markers", `lyrics-measure-markers-preference.ts`).
   They apply to every lyrics view that draws markers: the ticker (both its
   step-by-step and Smooth styles) and the horizontal view's band. To settle
   at plan time: the defaults, and how an existing "on" maps (likely both
   on). [artifacts: ui]
+- [ ] F006 **Audio: in recording mode, replace the parts list with the
+  message.** When the audio source is the recording, the per-part mute list
+  and the mute-all button should be hidden and replaced by the "unavailable
+  while playing the recording" text. Today the text shows under the list
+  instead. [artifacts: ui]
+- [ ] F007 **Audio: separate controls for the visual and the audible
+  metronome.** Today one Metronome toggle covers both. Split it into two
+  settings. In recording mode, hide the audible metronome's control and show
+  a short explanation that it isn't available with the recording (no need to
+  say it's an alphaTab limitation). The visual metronome stays available.
+  To settle at plan time: the defaults, and how today's single stored value
+  maps onto the two. [artifacts: ui]
