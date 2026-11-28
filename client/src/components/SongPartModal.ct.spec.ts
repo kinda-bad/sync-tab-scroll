@@ -125,7 +125,7 @@ test('submitting an activation key sends a keyless catalogue-unlock message', as
 // feedback-song-part-control-during-playb-dba8 F002: during playback, a
 // different song needs a full stop and reset for everyone (song-select.ts
 // stops playback), so the host confirms first. In the Lobby (stopped)
-// Select still sends at once.
+// tapping a song sends at once.
 const twoSongs: CatalogSong[] = [song('creep', 'default'), song('bonus', 'default')];
 const sentSongSelects = (page: import('@playwright/test').Page) =>
   page.evaluate(() => (window as unknown as { __sentMessages: { type: string }[] }).__sentMessages.filter((m) => m.type === 'song-select'));
@@ -142,7 +142,7 @@ for (const status of ['running', 'paused'] as const) {
     });
 
     await component.getByRole('button', { name: 'Change song' }).click();
-    await component.getByRole('listitem').filter({ hasText: 'bonus' }).getByRole('button', { name: 'Select' }).click();
+    await component.getByRole('button', { name: 'bonus' }).click();
 
     await expect(component.getByText(/stops playback for everyone/)).toBeVisible();
     expect(await sentSongSelects(page)).toEqual([]);
@@ -164,7 +164,7 @@ test('host confirming a different song during playback sends song-select', async
   });
 
   await component.getByRole('button', { name: 'Change song' }).click();
-  await component.getByRole('listitem').filter({ hasText: 'bonus' }).getByRole('button', { name: 'Select' }).click();
+  await component.getByRole('button', { name: 'bonus' }).click();
   await page.evaluate(() => {
     (window as unknown as { __clientStore: { update: (fn: (s: object) => object) => void } }).__clientStore.update((s) => ({ ...s, playbackProgress: 0.6 }));
   });
@@ -192,7 +192,7 @@ test('re-selecting the current song during playback sends at once, with no warni
   });
 
   await component.getByRole('button', { name: 'Change song' }).click();
-  await component.getByRole('listitem').filter({ hasText: 'creep' }).getByRole('button', { name: 'Select' }).click();
+  await component.getByRole('button', { name: 'creep' }).click();
 
   await expect(component.getByText(/stops playback for everyone/)).toHaveCount(0);
   expect(await sentSongSelects(page)).toEqual([{ type: 'song-select', songId: 'creep' }]);
@@ -204,8 +204,104 @@ test('in the Lobby (stopped) a different song is selected at once, with no confi
   });
 
   await component.getByRole('button', { name: 'Change song' }).click();
-  await component.getByRole('listitem').filter({ hasText: 'bonus' }).getByRole('button', { name: 'Select' }).click();
+  await component.getByRole('button', { name: 'bonus' }).click();
 
   await expect(component.getByText(/stops playback for everyone/)).toHaveCount(0);
   expect(await sentSongSelects(page)).toEqual([{ type: 'song-select', songId: 'bonus' }]);
+});
+
+// feedback-song-catalog-picker-unwieldy-7c3e F004: the whole row is the tap
+// target. No per-row "Select" button; the row itself is a real button named
+// after the song (or part), with the artist as its description.
+function partSession(overrides: Partial<Session> = {}): Session {
+  return baseSession({
+    selectedSong: 'creep',
+    availableParts: [
+      { trackIndex: 0, instrumentName: 'Guitar' },
+      { trackIndex: 1, instrumentName: 'Bass' },
+    ],
+    ...overrides,
+  });
+}
+
+test('host: each song row is one button named after the song, with no Select buttons', async ({ mount, page }) => {
+  const component = await mount(SongPartModalHarness, {
+    props: { session: baseSession(), selfParticipantId: 'host-1', catalog: twoSongs, catalogues },
+  });
+
+  await expect(component.getByRole('button', { name: 'Select' })).toHaveCount(0);
+  const row = component.getByRole('button', { name: 'bonus', exact: true });
+  await expect(row).toHaveAccessibleDescription('Artist');
+  // The button fills its row: clicking near the row's right edge still picks.
+  const li = component.getByRole('listitem').filter({ hasText: 'bonus' });
+  const liBox = (await li.boundingBox())!;
+  const btnBox = (await row.boundingBox())!;
+  expect(btnBox.width).toBeGreaterThan(liBox.width - 2);
+  await row.focus();
+  await page.keyboard.press('Enter');
+  expect(await sentSongSelects(page)).toEqual([{ type: 'song-select', songId: 'bonus' }]);
+});
+
+test('non-host: song rows are plain text, not buttons', async ({ mount }) => {
+  const component = await mount(SongPartModalHarness, {
+    props: { session: baseSession(), selfParticipantId: 'member-1', catalog: twoSongs, catalogues },
+  });
+
+  await expect(component.getByText('bonus')).toBeVisible();
+  await expect(component.getByRole('button', { name: 'bonus' })).toHaveCount(0);
+  await expect(component.getByRole('button', { name: 'Select' })).toHaveCount(0);
+});
+
+test('while browsing, the current song row is highlighted and marked current', async ({ mount }) => {
+  const component = await mount(SongPartModalHarness, {
+    props: { session: baseSession({ selectedSong: 'creep' }), selfParticipantId: 'host-1', catalog: twoSongs, catalogues },
+  });
+
+  await component.getByRole('button', { name: 'Change song' }).click();
+  await expect(component.getByRole('button', { name: 'creep' })).toHaveAttribute('aria-current', 'true');
+  await expect(component.getByRole('button', { name: 'bonus' })).not.toHaveAttribute('aria-current');
+});
+
+test('part rows are buttons; tapping one sends part-select', async ({ mount, page }) => {
+  const component = await mount(SongPartModalHarness, {
+    props: { session: partSession(), selfParticipantId: 'member-1', catalog: twoSongs, catalogues },
+  });
+
+  await expect(component.getByRole('button', { name: 'Select' })).toHaveCount(0);
+  await component.getByRole('button', { name: 'Bass' }).click();
+  const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
+  expect(sent).toContainEqual({ type: 'part-select', part: 1 });
+});
+
+test('the selected part row is highlighted, marked current, and not a button', async ({ mount }) => {
+  const session = partSession();
+  session.participants[1].selectedPart = 0;
+  const component = await mount(SongPartModalHarness, {
+    props: { session, selfParticipantId: 'member-1', catalog: twoSongs, catalogues },
+  });
+
+  const current = component.getByRole('listitem').filter({ hasText: 'Guitar' });
+  await expect(current).toHaveAttribute('aria-current', 'true');
+  await expect(current.getByRole('button')).toHaveCount(0);
+  await expect(component.getByRole('button', { name: 'Guitar' })).toHaveCount(0);
+  await expect(component.getByRole('button', { name: 'Bass' })).toBeEnabled();
+});
+
+test('the Lyrics row is a disabled button when the song has no .lrc', async ({ mount }) => {
+  const component = await mount(SongPartModalHarness, {
+    props: { session: partSession(), selfParticipantId: 'member-1', catalog: twoSongs, catalogues },
+  });
+  await expect(component.getByRole('button', { name: 'Lyrics' })).toBeDisabled();
+});
+
+test('the Lyrics row, once picked, is current and not a button', async ({ mount }) => {
+  const session = partSession();
+  session.participants[1].selectedPart = 'lyrics';
+  const withLyrics = twoSongs.map((s) => (s.id === 'creep' ? { ...s, lyricsLrc: '/catalog/creep/lyrics.lrc' } : s));
+  const component = await mount(SongPartModalHarness, {
+    props: { session, selfParticipantId: 'member-1', catalog: withLyrics, catalogues },
+  });
+
+  await expect(component.getByRole('listitem').filter({ hasText: 'Lyrics' })).toHaveAttribute('aria-current', 'true');
+  await expect(component.getByRole('button', { name: 'Lyrics' })).toHaveCount(0);
 });

@@ -1,7 +1,7 @@
 ---
 name: ui
 status: stable
-last_updated: 2026-11-27
+last_updated: 2026-11-28
 diagram_type: graph TD
 render_section: UI
 diagram_status: current
@@ -236,7 +236,23 @@ before. A non-host participant never sees the locked catalogues nor the unlock
 control — waiting on the host, same as every other host-gated action in
 this modal. Selecting an entry broadcasts the choice to every
 participant in the session so the part picker reflects the newly-selected
-song's `Session.availableParts`. Re-selecting a different song while
+song's `Session.availableParts`.
+
+**Picker rows** (feedback song-catalog-picker-unwieldy-7c3e F004;
+`client/src/components/PickerRow.svelte`): there is no per-row "Select"
+button. For the host, each song row is itself one button spanning the
+whole row, named after the song with the artist as its description, with
+a hover/pressed state and a visible focus ring. For a non-host, song rows
+are plain, non-interactive text. While browsing ("Change song"), the
+current song's row is highlighted and marked `aria-current`; it stays
+tappable, since re-picking it is a server no-op that returns to the
+summary. The "Your part" list works the same way for everyone: tapping a
+part row picks it. The part you have selected is shown by highlighting
+the whole row (plus a check mark, so color isn't the only cue), is marked
+`aria-current`, and is not a button, so it can't be tapped again (user,
+2026-11-27: "highlight the whole row and make it not clickable"). This
+includes the Lyrics row; when the song has no `.lrc`, it is a disabled
+button. Re-selecting a different song while
 participants already have parts chosen resets those choices (a part
 index/id from the old song's `CatalogSong.parts` has no guaranteed
 meaning against the new song) — each participant's `selectedPart`
@@ -261,7 +277,7 @@ resume in another song), so the host first gets an in-modal confirm,
 with Cancel and "Stop and switch"; confirming sends the `song-select`,
 which the server treats as a Stop (infrastructure.md), returning everyone
 to the Lobby. Re-selecting the current song, a server no-op, never asks.
-In the Lobby (stopped), Select sends at once, as before.
+In the Lobby (stopped), tapping a song sends at once, as before.
 
 **Part-name display rule** (feedback part-name-instrument-ux F001;
 `client/src/part-display-name.ts`): everywhere a part renders — the part

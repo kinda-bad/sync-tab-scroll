@@ -1,7 +1,7 @@
 <script lang="ts">
   import { clientStore } from '../store';
   import Modal from './Modal.svelte';
-  import ListRow from './ListRow.svelte';
+  import PickerRow from './PickerRow.svelte';
   import Button from './Button.svelte';
   import TextInput from './TextInput.svelte';
   import { partDisplayNames } from '../part-display-name';
@@ -126,11 +126,13 @@
         <span class="section-label">Catalog</span>
         <ul class="list">
           {#each catalog as song (song.id)}
-            <ListRow label={song.name} sublabel={song.artist}>
-              {#if isHost}
-                <Button variant="ghost" label="Select" onclick={() => selectSong(song.id)} />
-              {/if}
-            </ListRow>
+            <PickerRow
+              label={song.name}
+              sublabel={song.artist}
+              current={song.id === session.selectedSong}
+              currentSelectable
+              onselect={isHost ? () => selectSong(song.id) : undefined}
+            />
           {/each}
         </ul>
       {:else}
@@ -141,11 +143,13 @@
 
           <ul class="list">
             {#each group.songs as song (song.id)}
-              <ListRow label={song.name} sublabel={song.artist}>
-                {#if isHost}
-                  <Button variant="ghost" label="Select" onclick={() => selectSong(song.id)} />
-                {/if}
-              </ListRow>
+              <PickerRow
+                label={song.name}
+                sublabel={song.artist}
+                current={song.id === session.selectedSong}
+                currentSelectable
+                onselect={isHost ? () => selectSong(song.id) : undefined}
+              />
             {/each}
           </ul>
         {/each}
@@ -185,23 +189,19 @@
       <span class="section-label">Your part</span>
       <ul class="list">
         {#each session.availableParts as part, i (part.trackIndex)}
-          <ListRow label={partNames[i]?.instrument ?? part.instrumentName} sublabel={partNames[i]?.detail ?? undefined}>
-            <Button
-              variant={selfParticipant?.selectedPart === part.trackIndex ? 'riot' : 'ghost'}
-              label="Select"
-              disabled={selfParticipant?.selectedPart === part.trackIndex}
-              onclick={() => selectPart(part.trackIndex)}
-            />
-          </ListRow>
-        {/each}
-        <ListRow label="Lyrics">
-          <Button
-            variant={selfParticipant?.selectedPart === 'lyrics' ? 'riot' : 'ghost'}
-            label="Select"
-            disabled={!selectedSong?.lyricsLrc || selfParticipant?.selectedPart === 'lyrics'}
-            onclick={() => selectPart('lyrics')}
+          <PickerRow
+            label={partNames[i]?.instrument ?? part.instrumentName}
+            sublabel={partNames[i]?.detail ?? undefined}
+            current={selfParticipant?.selectedPart === part.trackIndex}
+            onselect={() => selectPart(part.trackIndex)}
           />
-        </ListRow>
+        {/each}
+        <PickerRow
+          label="Lyrics"
+          current={selfParticipant?.selectedPart === 'lyrics'}
+          disabled={!selectedSong?.lyricsLrc}
+          onselect={() => selectPart('lyrics')}
+        />
       </ul>
     {/if}
   {/if}

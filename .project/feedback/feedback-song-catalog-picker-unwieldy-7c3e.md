@@ -32,7 +32,7 @@ is getting unwieldy as songs and catalogues grow (user, 2026-11-28).
   collapsed sections that have matches, and the empty state ("No songs match").
   It should be available to non-hosts too, since everyone can browse the list.
   [artifacts: ui]
-- [ ] F004 Drop the per-song "Select" button: the whole song row should be tappable to
+- [x] F004 Drop the per-song "Select" button: the whole song row should be tappable to
   select that song (user, 2026-11-28). Today each row in the catalog is a `ListRow`
   with a host-only ghost "Select" `Button`. The row itself needs to be a real button
   (or contain one spanning it), with the song name as its accessible name, keyboard
