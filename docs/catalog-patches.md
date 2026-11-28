@@ -2029,3 +2029,62 @@ Expected sha256 after the patch:
 | Lazy Eye `lyrics.lrc` | `7a4f01fd358158fc8b1096ccfda9830db627cdbf743566e604a9db4c26ef8089` |
 
 Originals: Low `.gp` `f8a2c139…5e65`, Lazy Eye `.gp` `f77a3aeb…92ff`.
+
+**Patch 4 — vocal pickup notes before bars 48 and 52 (applied 2026-11-28).**
+
+*Why:* after Patch 2, the pickup words at the start of bars 48 and 52 shared
+the next note (48:2.75, tick 182160; 52:2.33, tick 197120) and lit up about
+0.54 s after they were sung, over a written rest. This is the `.gp` rhythm
+edit Patch 2 listed as not done. **Notes are added, so synth playback now
+plays two extra vocal notes.**
+
+*The edit* (inside the `.gp` zip, `Content/score.gpif`, on top of Patch 3):
+1. Bar 48 (Voice 47): Beat 222, the dotted-eighth rest at 48:2.0, gets
+   `<Notes>0</Notes>` (Note 0, midi 55, untied). Its rhythm is unchanged.
+2. Bar 52 (Voice 51): Beat 242 (quarter rest at 52:1.0) changes `Rhythm ref`
+   5 → 3 (plain Eighth). A new Beat 1089, a copy of it with `<Notes>23</Notes>`
+   (midi 59, untied), goes right after 242 in Voice 51's `<Beats>`. Shared
+   Rhythm and Note elements are not edited.
+3. Raw line (Track 0 CDATA): the `+` inside the 12th and 20th `+`-joined
+   tokens of the Patch 3 line (each unique) becomes a space. Line sha256
+   `8692e425c2c4b311cd57db610ea96353c2631dd7866159b89f4c313a3abb4555`
+   (949 characters, 26 standalone `+`).
+4. `lyricLineBreaks` entries 20 and 21 (1-based) go 6 → 7 and 8 → 9:
+   `[6,7,6,5,8,6,6,6,8,9,5,6,6,7,6,7,4,6,5,7,9,8,13,5,7,5,6,4,5,5,8,9,5,5]`
+   (sum 220). Set them before running `extract-lyrics` so they are kept.
+   `meta.json` also gains the pipeline's `trackNames`.
+
+*Verification:* bar start ticks identical; 228 words both ways, only the two
+pickups move (182160 → 181440 = 48:2.0, 197120 → 196320 = 52:1.5); last tick
+338400. Vocal-stem alignment (sung minus shown): −542 → −47 ms (score 0.94),
+−540 → +10 ms (score 0.45). Shared dispatch tests 16/16, pipeline 58/58.
+Patched `.gp` sha256 b6a1f94277dd4820c50566f1e7dbd66ea85f495cefdcf8648a7a33177f20d80a.
+
+## kinda-bad/my-chemical-romance-teenagers: last line's two words on two notes (patch 4, 2026-11-28, on top of patch 3)
+
+The song's last line had two words sharing one highlight on the quarter note
+at 73:1.0, because the tab has no note for the second word (patch 3 joined
+them there). Track 0's quarter at 73:1.0 is now two eighths on the same
+pitch (E), using a new beat only bar 73 uses, and the raw-line token that
+joined the two words is split so the second word lands on 73:1.5 (153.42 s,
+placed from the vocal stem: the vowel change and pitch fall start near
+73:1.6). Bar 73 still sums to four beats.
+
+- Placed syllables: only the joined entry at tick 276480 changed, into two
+  entries (276480 and 276960). Count 355, equal to the sum of
+  `lyricLineBreaks` (last entry 9 → 10).
+- `lyrics.lrc`: only the end marker moves, 02:34.29 → 02:34.55.
+- `meta.json` also gains the pipeline's `trackNames` field.
+- "Sluggish" check: per-section highlights lead the singing by about
+  30–260 ms; drums match the stem within 20 ms, so sync points are
+  unchanged. The likely cause is line-ending held words written later than
+  sung; left as a proposal in the private listening notes. Patch 3's
+  "+130–160 ms (lyrics late)" for bars 25–40 had the sign backwards.
+- Catalog commit 7e24857. Backup:
+  `catalog-originals/kinda-bad/my-chemical-romance-teenagers/pre-2026-11-28/`.
+  Applied to production 2026-11-28.
+
+sha256 after:
+    435cfd95df42df2940852cde599b1fa4e47bde39e2777784025b911165ed423d  My Chemical Romance-Teenagers-06-02-2026.gp
+    c01437b851724be812011e38155e4a3932d122049216aa9e98b1ad77ab46dea9  meta.json
+    bed6749f1a595b3812a072b9b481d336a0b2778177a0f84006bc8cd751876880  lyrics.lrc
