@@ -250,3 +250,40 @@ describe('session-join', () => {
     expect(session.participants[0].displayName).toBe('Bob');
   });
 });
+
+describe('session-join default display name (default-display-name)', () => {
+  function sessionWithHost(hostName: string) {
+    const ctx = makeCtx();
+    ctx.connections.broadcast = () => {};
+    const session = ctx.sessionStore.create('host-1');
+    session.participants.push({ id: 'host-1', displayName: hostName, role: 'host', connectionStatus: 'connected', selectedPart: null, readiness: 'no-part', joinedAt: 0, userId: null });
+    return { ctx, session };
+  }
+
+  it('names unnamed joiners Bill, Bill II, Bill III in join order', () => {
+    const { ctx, session } = sessionWithHost('Ann');
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: '' });
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: '   ' });
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: '' });
+    expect(session.participants.map((p) => p.displayName)).toEqual(['Ann', 'Bill', 'Bill II', 'Bill III']);
+  });
+
+  it('follows on from an unnamed host', () => {
+    const { ctx, session } = sessionWithHost('Bill');
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: '' });
+    expect(session.participants[1].displayName).toBe('Bill II');
+  });
+
+  it('keeps a reclaimed seat\'s name when the rejoin sends no name', () => {
+    const { ctx, session } = sessionWithHost('Bill II');
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: '', participantId: 'host-1' });
+    expect(session.participants).toHaveLength(1);
+    expect(session.participants[0].displayName).toBe('Bill II');
+  });
+
+  it('still uses a typed name as given', () => {
+    const { ctx, session } = sessionWithHost('Ann');
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: 'Cam' });
+    expect(session.participants[1].displayName).toBe('Cam');
+  });
+});

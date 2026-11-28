@@ -74,3 +74,14 @@ describe('session-create', () => {
     expect(ctx.connections.get(socket)).toBeUndefined();
   });
 });
+
+describe('session-create default display name (default-display-name)', () => {
+  it('calls a creator who typed no name "Bill"', () => {
+    const ctx: HandlerContext = { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues: [], songs: [] } };
+    ctx.connections.send = () => {};
+    const socket = fakeSocket();
+    handleSessionCreate(ctx, socket, { type: 'session-create', displayName: '' });
+    const session = ctx.sessionStore.get(ctx.connections.get(socket)!.sessionCode)!;
+    expect(session.participants[0].displayName).toBe('Bill');
+  });
+});

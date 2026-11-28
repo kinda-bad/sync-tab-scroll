@@ -164,3 +164,18 @@ test('AuthoringModal add-song form shows inline feedback for an invalid submitte
 
   await expect(modal.getByText(/invalid/i)).toBeVisible();
 });
+
+// default-display-name: a blank name no longer blocks Create session or Join;
+// the server fills in "Bill" (and later numerals).
+test('Landing create and join submit with the name left blank', async ({ mount, page }) => {
+  await page.addInitScript(() => localStorage.removeItem('sync-tab-scroll:session'));
+  const component = await mount(LandingHarness, { props: { status: 'signed-out', displayName: null } });
+  await component.getByRole('button', { name: 'Create a session' }).click();
+  await expect(component.getByLabel('Your name')).toHaveValue('');
+  await expect(component.getByRole('button', { name: 'Create session' })).toBeEnabled();
+  await component.getByRole('button', { name: 'Back' }).click();
+  await component.getByRole('button', { name: 'Join a session' }).click();
+  await expect(component.getByRole('button', { name: 'Join' })).toBeDisabled();
+  await component.getByLabel('Session code').fill('ABCD');
+  await expect(component.getByRole('button', { name: 'Join' })).toBeEnabled();
+});

@@ -7,6 +7,7 @@ import { seedHostMembershipUnlocks } from '../membership-unlock.js';
 import { promoteNextHost } from '../host-succession.js';
 import { sendOwnerVisibleCatalog } from '../owner-visibility.js';
 import { validateDisplayName } from '../input-validation.js';
+import { isBlankDisplayName, nextDefaultDisplayName } from '../default-display-name.js';
 import { isValidJoinCodeFormat } from '../session-store.js';
 
 export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'session-join' }>): void {
@@ -15,7 +16,9 @@ export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, messag
     ctx.connections.send(socket, { type: 'error', message: 'Display name is invalid' });
     return;
   }
-  const displayName = displayNameResult.value;
+  // Blank means "no name typed" (default-display-name): a reclaimed seat keeps
+  // its name, and a new participant gets the next free "Bill" below.
+  const typedName = isBlankDisplayName(displayNameResult.value) ? null : displayNameResult.value;
 
   // T006: join-code format audit — a code that can't possibly match a real
   // session (wrong length, or a character outside the generated alphabet,
@@ -53,7 +56,7 @@ export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, messag
   let participantId: string;
   if (existing) {
     participantId = existing.id;
-    existing.displayName = displayName;
+    if (typedName !== null) existing.displayName = typedName;
     existing.connectionStatus = 'connected';
     // The participant's own renderer/headless instance is gone after a
     // refresh (fresh page load) — their part choice is kept, but readiness
@@ -74,7 +77,7 @@ export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, messag
     participantId = crypto.randomUUID();
     session.participants.push({
       id: participantId,
-      displayName,
+      displayName: typedName ?? nextDefaultDisplayName(session.participants.map((p) => p.displayName)),
       role: 'member',
       connectionStatus: 'connected',
       selectedPart: null,

@@ -38,14 +38,15 @@
     displayName = $accountStore.displayName;
   }
 
+  // The name is optional (default-display-name): left blank, the server names
+  // the participant "Bill", "Bill II", "Bill III"... in that session.
   function createSession() {
-    if (!displayName) return;
-    connect(displayName);
+    connect(displayName.trim());
   }
 
   function joinSession() {
-    if (!displayName || !joinCode) return;
-    connect(displayName, joinCode);
+    if (!joinCode) return;
+    connect(displayName.trim(), joinCode);
   }
 </script>
 
@@ -84,15 +85,15 @@
       {/if}
     {:else if mode === 'create'}
       <form onsubmit={(e) => { e.preventDefault(); createSession(); }}>
-        <TextInput label="Your name" placeholder="Musician" bind:value={displayName} error={nameError} onblur={handleNameBlur} />
-        <Button variant="riot" type="submit" label="Create session" disabled={!displayName || !!nameError} />
+        <TextInput label="Your name (optional)" placeholder="Bill" bind:value={displayName} error={nameError} onblur={handleNameBlur} />
+        <Button variant="riot" type="submit" label="Create session" disabled={!!nameError} />
         <button type="button" class="landing-back" onclick={() => (mode = 'choice')}>Back</button>
       </form>
     {:else if mode === 'join'}
       <form onsubmit={(e) => { e.preventDefault(); joinSession(); }}>
-        <TextInput label="Your name" placeholder="Musician" bind:value={displayName} error={nameError} onblur={handleNameBlur} />
+        <TextInput label="Your name (optional)" placeholder="Bill" bind:value={displayName} error={nameError} onblur={handleNameBlur} />
         <TextInput label="Session code" placeholder="AB12" uppercase bind:value={joinCode} error={joinCodeErrorMsg} onblur={handleJoinCodeBlur} />
-        <Button variant="ghost" type="submit" label="Join" disabled={!displayName || !joinCode || !!nameError || !!joinCodeErrorMsg} />
+        <Button variant="ghost" type="submit" label="Join" disabled={!joinCode || !!nameError || !!joinCodeErrorMsg} />
         <button type="button" class="landing-back" onclick={() => (mode = 'choice')}>Back</button>
       </form>
     {/if}
