@@ -12,6 +12,7 @@ import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
 import type { LyricsTickerFontSize } from './lyrics-ticker-font-size-preference';
 import type { LyricsTickerPosition } from './lyrics-ticker-position-preference';
 import type { LyricsTickerAnchor, LyricsTickerScroll } from './lyrics-ticker-motion-preference';
+import type { MeasureMarkers } from './lyrics-measure-markers-preference';
 import { parseLrc, type LrcLine } from './lrc-parser';
 import { findLyricGaps, playbackMeasureBoundaries, type LyricGap } from './lyrics-gap-timing';
 import { lrcToTabTime } from './lrc-time-base';
@@ -1041,9 +1042,9 @@ export function setEngineLyricsTickerScroll(scroll: LyricsTickerScroll): void {
   state?.overlay?.setScroll(scroll);
 }
 
-/** Applies the personal "Measure markers" preference to the live overlay (if one exists); no-op otherwise — same contract as setEngineMetronome. */
-export function setEngineMeasureMarkersVisible(visible: boolean): void {
-  state?.overlay?.setMeasureMarkersVisible(visible);
+/** Applies the personal "Measure markers" preference (bar line, bar number) to the live overlay (if one exists); no-op otherwise — same contract as setEngineMetronome. */
+export function setEngineMeasureMarkers(markers: MeasureMarkers): void {
+  state?.overlay?.setMeasureMarkers(markers);
 }
 
 export function setEngineTrackMute(trackIndex: number, muted: boolean): void {

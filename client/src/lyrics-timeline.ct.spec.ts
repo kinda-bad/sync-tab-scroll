@@ -89,7 +89,7 @@ for (const mode of MODES) {
     await expect(highlighted).toHaveText(`seven${mode.gap}`);
   });
 
-  test(`measure markers (${mode.scroll}) follow the playback order (bar numbers repeat on the second pass)`, async ({ mount, page }) => {
+  test(`measure markers (${mode.scroll}) follow the playback order (bar numbers repeat on the second pass), with the old single toggle's "on" showing them`, async ({ mount, page }) => {
     await page.evaluate((scroll) => {
       localStorage.setItem('sync-tab-scroll:lyrics-measure-markers', 'on');
       localStorage.setItem('sync-tab-scroll:lyrics-ticker-scroll', scroll);
@@ -100,6 +100,46 @@ for (const mode of MODES) {
     await page.waitForSelector('.lyrics-overlay', { timeout: 20_000 });
     await expect(page.locator(mode.marker)).toHaveText(['1', '2', '3', '2', '3', '4']);
   });
+
+  // feedback-settings-playback-and-view-tabs-5d21 F005: the bar line and
+  // the bar number are separate settings, in both ticker styles.
+  for (const parts of [
+    { barLine: true, barNumber: false },
+    { barLine: false, barNumber: true },
+  ]) {
+    test(`measure markers (${mode.scroll}): bar line ${parts.barLine ? 'on' : 'off'}, bar number ${parts.barNumber ? 'on' : 'off'}`, async ({ mount, page }) => {
+      await page.evaluate(
+        ({ scroll, barLine, barNumber }) => {
+          localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-line', barLine ? 'on' : 'off');
+          localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-number', barNumber ? 'on' : 'off');
+          localStorage.setItem('sync-tab-scroll:lyrics-ticker-scroll', scroll);
+        },
+        { scroll: mode.scroll, ...parts },
+      );
+      await mount(PlaybackEngineHarness, {
+        props: { gpFilePath: '/repeat.gp', trackIndex: 0, songOverrides: { lyricLineBreaks: [8] } },
+      });
+      await page.waitForSelector('.lyrics-overlay', { timeout: 20_000 });
+      const shown = await page.locator(mode.marker).evaluateAll((els) =>
+        els.map((number) => {
+          const marker = number.parentElement!;
+          const line = marker.querySelector('.lyrics-measure-marker-line');
+          // The ticker draws the line as its own child; the band's marker
+          // element is itself the line (its background).
+          const lineShown = line
+            ? getComputedStyle(line).display !== 'none'
+            : getComputedStyle(marker).backgroundColor !== 'rgba(0, 0, 0, 0)';
+          return {
+            marker: getComputedStyle(marker).display !== 'none',
+            line: lineShown,
+            number: getComputedStyle(number).display !== 'none',
+          };
+        }),
+      );
+      expect(shown).toHaveLength(6);
+      for (const s of shown) expect(s).toEqual({ marker: true, line: parts.barLine, number: parts.barNumber });
+    });
+  }
 }
 
 test("lyric sheet converts an lrclib .lrc's recording times to tab time through the song's sync points", async ({ mount, page }) => {

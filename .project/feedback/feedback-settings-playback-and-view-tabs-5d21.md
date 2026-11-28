@@ -36,7 +36,7 @@ View, Lyrics and Audio tabs. Code:
   control disabled, showing the host's value?), whether their own choice
   comes back when it's turned off, and how this maps onto the existing
   `hostBarsPerRow` session field. [artifacts: ui, datamodel, infrastructure]
-- [ ] F005 **Lyrics: split Measure markers into two settings**: show or hide the
+- [x] F005 **Lyrics: split Measure markers into two settings**: show or hide the
   bar line (the "|"), and show or hide the bar number. Today one toggle
   shows both (ui.md "Measure markers", `lyrics-measure-markers-preference.ts`).
   They apply to every lyrics view that draws markers: the ticker (both its

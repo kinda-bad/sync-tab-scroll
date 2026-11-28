@@ -638,13 +638,22 @@ The tabs in detail:
     applied to the live ticker at once. Hints describe the chosen
     scrolling and say Left shows more of what's coming. Behavior:
     Playback View, "Scroll modes", below.
-  - **Measure markers**: a personal toggle, visible to **every** participant
-    (not host-gated): persisted client-side like the theme/Metronome
-    choices (default **off**). When on, the in-tab lyrics overlay ticker
-    (Playback View, below) additionally renders a vertical line and
-    measure number at each measure boundary, interleaved into the
-    syllable strip. Has no effect on the tab-less Lyrics part's full
-    lyric sheet.
+  - **Measure markers**: two personal toggles in one labeled
+    `role="group"`, visible to **every** participant (not host-gated):
+    **"Bar lines"** (the vertical line at each measure boundary) and
+    **"Bar numbers"** (the measure's number), each on or off on its own
+    (feedback-settings-playback-and-view-tabs-5d21 F005; until then one
+    toggle drew both). Persisted client-side
+    (`client/src/lyrics-measure-markers-preference.ts`, both default
+    **off**) and applied to the live ticker at once. They apply wherever
+    markers are drawn: the in-tab lyrics ticker in every scrolling style
+    (the step-by-step strip and Smooth's band) and the horizontal view's
+    band (Playback View, below). Hint: "Marks where each bar starts in
+    the lyrics: a line, the bar's number, or both." **Migration**: a part
+    with no stored value of its own falls back to the old single toggle,
+    so an old "on" shows both and an old "off" shows neither; the next
+    change writes both new values and retires the old key. Has no effect
+    on the tab-less Lyrics part's full lyric sheet.
 - **Audio**: what you hear. The session's sound first (host), then your
   own mix (personal):
   - **Audio source** (Host badge): shown only for a recording-capable song
@@ -859,9 +868,9 @@ identically regardless of which one they're on:
   actually carries it, which usually isn't the instrument track a
   participant is viewing.
 
-  **Measure markers (personal preference, default off — Lobby View
-  Settings Lyrics tab, above)**: when enabled, a vertical line and measure
-  number are interleaved into the syllable strip at each measure
+  **Measure markers (two personal preferences, bar lines and bar numbers,
+  both default off — Settings › Lyrics, above)**: when enabled, a vertical
+  line, the measure number, or both are interleaved into the syllable strip at each measure
   boundary, reusing the local-tempo/time-signature measure-duration math
   the Gap timing indicator (below) already computes from the headless/
   visible instance's own loaded score. Unlike syllable spans, which lay
@@ -900,8 +909,8 @@ identically regardless of which one they're on:
   **Empty bars center (2026-11-27)**: entering a bar with no syllable
   start, after the first syllable has been sung, moves the strip to center
   that bar, so the words after a long break are visible just right of
-  center (user feedback). With measure markers shown, the bar's marker is
-  centered. Without them, the boundary before the next word is. The strip
+  center (user feedback). With measure markers shown (either part), the
+  bar's marker is centered. Without them, the boundary before the next word is. The strip
   holds there through any further empty bars (moving marker to marker
   when markers are shown) until the next syllable starts, which centers
   as usual. A bar whose first syllable starts later in the bar doesn't
@@ -931,7 +940,8 @@ identically regardless of which one they're on:
     right to left, extrapolated per animation frame, so each syllable's
     left edge reaches a fixed playhead line (the view's `--live` line, a
     quarter of the way in) as it is sung. Same highlight and bar-line
-    rules, same measure markers (lines at each bar). The strip keeps its
+    rules, same measure markers (a line, a number or both at each bar, per
+    the two settings). The strip keeps its
     position, background, font-size steps and height (its step-by-step
     track stays in it, hidden and idle, to hold the height the text
     needs, so the reserved space at either position is unchanged).

@@ -329,20 +329,40 @@ test('Lyrics tab: the lyrics ticker position control renders Top/Bottom and sele
   expect(stored).toBe('top');
 });
 
-test('Lyrics tab: the "Measure markers" toggle defaults off, persists, and sends nothing', async ({ mount, page }) => {
+// feedback-settings-playback-and-view-tabs-5d21 F005: Measure markers is two
+// settings, the bar line and the bar number.
+test('Lyrics tab: Measure markers has separate bar line and bar number toggles, both off by default, persisted, sending nothing', async ({ mount, page }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
 
   await component.getByRole('button', { name: 'Lyrics' }).click();
-  await expect(component.getByText('Measure markers: Off')).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Bar lines: Off' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Bar numbers: Off' })).toBeVisible();
 
-  await component.getByText('Measure markers: Off').click();
-  await expect(component.getByText('Measure markers: On')).toBeVisible();
+  await component.getByRole('button', { name: 'Bar lines: Off' }).click();
+  await expect(component.getByRole('button', { name: 'Bar lines: On' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Bar numbers: Off' })).toBeVisible();
 
-  const stored = await page.evaluate(() => localStorage.getItem('sync-tab-scroll:lyrics-measure-markers'));
-  expect(stored).toBe('on');
+  const stored = await page.evaluate(() => [
+    localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-line'),
+    localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-number'),
+  ]);
+  expect(stored).toEqual(['on', 'off']);
+
+  await component.getByRole('button', { name: 'Bar numbers: Off' }).click();
+  await expect(component.getByRole('button', { name: 'Bar numbers: On' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-number'))).toBe('on');
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
   expect(sent).toEqual([]);
+});
+
+test('Lyrics tab: an old "Measure markers: On" shows as both bar lines and bar numbers on', async ({ mount, page }) => {
+  await page.evaluate(() => localStorage.setItem('sync-tab-scroll:lyrics-measure-markers', 'on'));
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
+
+  await component.getByRole('button', { name: 'Lyrics' }).click();
+  await expect(component.getByRole('button', { name: 'Bar lines: On' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Bar numbers: On' })).toBeVisible();
 });
 
 // lyrics-ticker-scroll-modes: how the ticker moves, with the other lyrics

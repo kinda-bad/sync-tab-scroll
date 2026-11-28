@@ -7,7 +7,7 @@
   import {
     setEngineLyricsTickerFontSize,
     setEngineLyricsTickerPosition,
-    setEngineMeasureMarkersVisible,
+    setEngineMeasureMarkers,
     setEngineLyricsTickerAnchor,
     setEngineLyricsTickerScroll,
   } from '../../playback-engine';
@@ -29,10 +29,10 @@
     persistLyricsTickerFontSize,
     type LyricsTickerFontSize,
   } from '../../lyrics-ticker-font-size-preference';
-  import { loadStoredMeasureMarkers, persistMeasureMarkers } from '../../lyrics-measure-markers-preference';
+  import { loadStoredMeasureMarkers, persistMeasureMarkers, type MeasureMarkers } from '../../lyrics-measure-markers-preference';
 
   let lyricsTickerFontSize: LyricsTickerFontSize = loadStoredLyricsTickerFontSize();
-  let measureMarkers = loadStoredMeasureMarkers();
+  let measureMarkers: MeasureMarkers = loadStoredMeasureMarkers();
   let lyricsTickerPosition: LyricsTickerPosition = loadStoredLyricsTickerPosition();
   const LYRICS_TICKER_FONT_SIZES: LyricsTickerFontSize[] = ['small', 'medium', 'large', 'huge'];
   const LYRICS_TICKER_POSITIONS: LyricsTickerPosition[] = ['top', 'bottom'];
@@ -73,10 +73,12 @@
     setEngineLyricsTickerPosition(position);
   }
 
-  function toggleMeasureMarkers() {
-    measureMarkers = !measureMarkers;
+  // Two settings (feedback-settings-playback-and-view-tabs-5d21 F005): the
+  // bar line and the bar number, each on or off on its own.
+  function toggleMeasureMarker(part: keyof MeasureMarkers) {
+    measureMarkers = { ...measureMarkers, [part]: !measureMarkers[part] };
     persistMeasureMarkers(measureMarkers);
-    setEngineMeasureMarkersVisible(measureMarkers);
+    setEngineMeasureMarkers(measureMarkers);
   }
 </script>
 
@@ -134,12 +136,17 @@
   {/if}
 
   <span class="section-label">Measure markers</span>
-  <div class="control-row">
+  <div class="control-row" role="group" aria-label="Measure markers">
     <Button
-      variant={measureMarkers ? 'riot' : 'ghost'}
-      label={measureMarkers ? 'Measure markers: On' : 'Measure markers: Off'}
-      onclick={toggleMeasureMarkers}
+      variant={measureMarkers.barLine ? 'riot' : 'ghost'}
+      label={measureMarkers.barLine ? 'Bar lines: On' : 'Bar lines: Off'}
+      onclick={() => toggleMeasureMarker('barLine')}
+    />
+    <Button
+      variant={measureMarkers.barNumber ? 'riot' : 'ghost'}
+      label={measureMarkers.barNumber ? 'Bar numbers: On' : 'Bar numbers: Off'}
+      onclick={() => toggleMeasureMarker('barNumber')}
     />
   </div>
-  <p class="hint">Shows measure-boundary lines and numbers in the lyrics ticker.</p>
+  <p class="hint">Marks where each bar starts in the lyrics: a line, the bar's number, or both.</p>
 </div>

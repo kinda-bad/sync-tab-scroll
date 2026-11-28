@@ -126,6 +126,10 @@
   opacity: 1;
   font-weight: 700;
 }
+/* Bar line off, bar number on (ui.md "Measure markers"). */
+.hview-lyrics-marker.hview-lyrics-marker--no-line {
+  background: transparent;
+}
 
 /* The Lyrics part in the horizontal view: the band alone, larger and
    vertically centered, with its own playhead. */
