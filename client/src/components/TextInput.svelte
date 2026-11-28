@@ -3,6 +3,7 @@
   export let value: string = '';
   export let placeholder: string = '';
   export let uppercase = false;
+  export let type: 'text' | 'search' = 'text';
   // Non-authoritative inline validation feedback (T004/T005) — a caller-
   // computed message (or null) shown under the field; purely UX, the actual
   // enforcement always stays server-side (infrastructure.md Input Validation).
@@ -13,7 +14,7 @@
 <label class="field">
   <span class="field-label">{label}</span>
   <input
-    type="text"
+    {type}
     bind:value
     {placeholder}
     class="field-input"

@@ -59,8 +59,8 @@ test('recording mode: two independent participants stay within the 50ms bar acro
   test.setTimeout(60_000);
 
   await createSessionAsHost(page, 'Host');
-  await page.getByRole('listitem').filter({ hasText: 'Recording Aligned' }).getByRole('button', { name: 'Select' }).click();
-  await page.getByRole('button', { name: 'Select' }).first().click(); // the only instrument part — auto-closes the modal
+  await page.getByRole('button', { name: 'Recording Aligned' }).click();
+  await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // the only instrument part — auto-closes the modal
 
   // Host-only: switch the session's audio source to the real recording
   // (T012/T017) before anyone joins/readies up.
@@ -73,7 +73,7 @@ test('recording mode: two independent participants stay within the 50ms bar acro
   const hostSession = await readStoredSession(page);
 
   const { context: memberContext, page: memberPage } = await joinSessionAsMember(browser, 'Member', hostSession.code);
-  await memberPage.getByRole('button', { name: 'Select' }).first().click(); // same (only) instrument part
+  await memberPage.getByRole('button', { name: 'Guitar', exact: true }).click(); // same (only) instrument part
 
   await sendAsParticipant(hostSession, { type: 'readiness-update', readiness: 'ready' });
   const memberSession = await readStoredSession(memberPage);

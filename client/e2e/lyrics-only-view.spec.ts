@@ -17,8 +17,8 @@ import { createSessionAsHost } from './helpers';
  */
 test('lyrics part: real playback renders the synced lyrics text', async ({ page }) => {
   await createSessionAsHost(page, 'Host');
-  await page.getByRole('listitem').filter({ hasText: 'Synthetic Test Song' }).getByRole('button', { name: 'Select' }).click(); // pick the song
-  await page.getByRole('button', { name: 'Select' }).last().click(); // Lyrics is the last row in Lobby.svelte's part list
+  await page.getByRole('button', { name: 'Synthetic Test Song' }).click(); // pick the song
+  await page.getByRole('button', { name: 'Lyrics', exact: true }).click(); // the Lyrics part row
 
   // No sendAsParticipant workaround — waiting on the real readiness
   // auto-trigger (soundFontLoaded) same as an actual user would.

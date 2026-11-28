@@ -1,11 +1,14 @@
 <script lang="ts">
   import { clientStore } from '../store';
   import Modal from './Modal.svelte';
-  import ListRow from './ListRow.svelte';
+  import PickerRow from './PickerRow.svelte';
   import Button from './Button.svelte';
   import TextInput from './TextInput.svelte';
   import { partDisplayNames } from '../part-display-name';
   import { activationKeyError } from '../input-validation';
+  import { filterSongs, normalizeForSearch } from '../song-search';
+  import { loadCollapsedCatalogues, persistCollapsedCatalogues } from '../collapsed-catalogues-preference';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
   export let open: boolean;
   export let dismissible: boolean;
@@ -65,6 +68,34 @@
     songs: catalog.filter((s) => s.catalogueId === c.id),
   }));
 
+  // Song search (feedback song-catalog-picker-unwieldy-7c3e F003): local
+  // only, cleared on a pick or close like browsingCatalog. Groups with no
+  // matching song are hidden while searching.
+  let searchQuery = '';
+  $: searching = normalizeForSearch(searchQuery) !== '';
+  $: visibleSongs = filterSongs(catalog, searchQuery);
+  $: visibleGroups = groups
+    .map((g) => ({ ...g, songs: filterSongs(g.songs, searchQuery) }))
+    .filter((g) => !searching || g.songs.length > 0);
+  $: matchCountText = !searching
+    ? ''
+    : visibleSongs.length === 0
+      ? 'No songs match'
+      : `${visibleSongs.length} ${visibleSongs.length === 1 ? 'song matches' : 'songs match'}`;
+
+  // Collapsed catalogue sections (F002), remembered per browser. Every
+  // section starts expanded until the user collapses it.
+  let collapsed = loadCollapsedCatalogues();
+  function handleSectionToggle(catalogueId: string, open: boolean) {
+    // A search force-opens sections; that isn't the user's choice.
+    if (searching) return;
+    if (open === !collapsed.has(catalogueId)) return;
+    collapsed = new Set(collapsed);
+    if (open) collapsed.delete(catalogueId);
+    else collapsed.add(catalogueId);
+    persistCollapsedCatalogues(collapsed);
+  }
+
   $: playbackActive = session?.playbackState.status !== undefined && session.playbackState.status !== 'stopped';
   $: pendingSong = catalog.find((s) => s.id === pendingSongId);
 
@@ -84,6 +115,7 @@
     if (playbackActive) clientStore.update((s) => ({ ...s, playbackProgress: 0 }));
     wsClient?.send({ type: 'song-select', songId });
     browsingCatalog = false;
+    searchQuery = '';
     pendingSongId = null;
   }
 
@@ -106,6 +138,7 @@
 
   function handleClose() {
     browsingCatalog = false;
+    searchQuery = '';
     pendingSongId = null;
     onClose?.();
   }
@@ -122,55 +155,86 @@
         </div>
       </div>
     {:else if !session.selectedSong || browsingCatalog}
-      {#if !grouped}
-        <span class="section-label">Catalog</span>
-        <ul class="list">
-          {#each catalog as song (song.id)}
-            <ListRow label={song.name} sublabel={song.artist}>
-              {#if isHost}
-                <Button variant="ghost" label="Select" onclick={() => selectSong(song.id)} />
-              {/if}
-            </ListRow>
-          {/each}
-        </ul>
-      {:else}
-        {#each groups as group (group.catalogue.id)}
-          <div class="catalogue-header">
-            <span class="section-label">{group.catalogue.name}</span>
-          </div>
-
-          <ul class="list">
-            {#each group.songs as song (song.id)}
-              <ListRow label={song.name} sublabel={song.artist}>
-                {#if isHost}
-                  <Button variant="ghost" label="Select" onclick={() => selectSong(song.id)} />
-                {/if}
-              </ListRow>
-            {/each}
-          </ul>
-        {/each}
-      {/if}
-
-      {#if isHost}
-        <!--
-          One persistent, standalone activation-key control (host-only). Locked
-          catalogues are never sent to the client, so there is nothing to attach
-          a per-group unlock to — the host types a key and the server resolves
-          which locked catalogue it matches (ui.md, infrastructure.md). On
-          success the wider catalog broadcast makes the newly-unlocked group
-          appear above.
-        -->
-        <div class="unlock-control">
-          {#if showUnlock}
-            <form class="unlock-form" on:submit|preventDefault={submitUnlock}>
-              <TextInput label="Activation key" bind:value={keyInput} placeholder="Enter activation key" error={keyError} onblur={handleKeyBlur} />
-              <Button type="submit" variant="riot" label="Unlock" disabled={!!keyError} />
-            </form>
-          {:else}
-            <Button variant="ghost" label="Enter activation key" onclick={() => { showUnlock = true; keyInput = ''; keyError = null; }} />
-          {/if}
+      <div class="catalog">
+        <!-- Search (F003): open to everyone, since everyone can browse. -->
+        <div class="catalog-search">
+          <TextInput type="search" label="Search songs" placeholder="Title or artist" bind:value={searchQuery} />
+          <p class="match-count" role="status">{matchCountText}</p>
         </div>
-      {/if}
+
+        {#if !grouped}
+          {#if visibleSongs.length > 0}
+            <section class="catalog-section" data-testid="catalog-section">
+              <span class="section-label catalog-heading" data-testid="catalog-heading">Catalog</span>
+              <ul class="list">
+                {#each visibleSongs as song (song.id)}
+                  <PickerRow
+                    label={song.name}
+                    sublabel={song.artist}
+                    current={song.id === session.selectedSong}
+                    currentSelectable
+                    onselect={isHost ? () => selectSong(song.id) : undefined}
+                  />
+                {/each}
+              </ul>
+            </section>
+          {/if}
+        {:else}
+          <!--
+            Collapsible sections (F002): native <details>/<summary>
+            (constitution V). Re-keyed when a search starts or ends: a search
+            force-opens every section with matches without saving that, and
+            the fresh elements then start from the saved state again.
+          -->
+          {#key searching}
+            {#each visibleGroups as group (group.catalogue.id)}
+              <details
+                class="catalog-section"
+                data-testid="catalog-section"
+                open={searching || !collapsed.has(group.catalogue.id)}
+                on:toggle={(e) => handleSectionToggle(group.catalogue.id, e.currentTarget.open)}
+              >
+                <summary class="section-label catalog-heading" data-testid="catalog-heading">
+                  <ChevronRight size={14} aria-hidden="true" class="chevron" />
+                  {group.catalogue.name}
+                </summary>
+                <ul class="list">
+                  {#each group.songs as song (song.id)}
+                    <PickerRow
+                      label={song.name}
+                      sublabel={song.artist}
+                      current={song.id === session.selectedSong}
+                      currentSelectable
+                      onselect={isHost ? () => selectSong(song.id) : undefined}
+                    />
+                  {/each}
+                </ul>
+              </details>
+            {/each}
+          {/key}
+        {/if}
+
+        {#if isHost}
+          <!--
+            One persistent, standalone activation-key control (host-only). Locked
+            catalogues are never sent to the client, so there is nothing to attach
+            a per-group unlock to — the host types a key and the server resolves
+            which locked catalogue it matches (ui.md, infrastructure.md). On
+            success the wider catalog broadcast makes the newly-unlocked group
+            appear above.
+          -->
+          <div class="unlock-control">
+            {#if showUnlock}
+              <form class="unlock-form" on:submit|preventDefault={submitUnlock}>
+                <TextInput label="Activation key" bind:value={keyInput} placeholder="Enter activation key" error={keyError} onblur={handleKeyBlur} />
+                <Button type="submit" variant="riot" label="Unlock" disabled={!!keyError} />
+              </form>
+            {:else}
+              <Button variant="ghost" label="Enter activation key" onclick={() => { showUnlock = true; keyInput = ''; keyError = null; }} />
+            {/if}
+          </div>
+        {/if}
+      </div>
     {:else}
       <div class="song-row">
         <div>
@@ -185,23 +249,19 @@
       <span class="section-label">Your part</span>
       <ul class="list">
         {#each session.availableParts as part, i (part.trackIndex)}
-          <ListRow label={partNames[i]?.instrument ?? part.instrumentName} sublabel={partNames[i]?.detail ?? undefined}>
-            <Button
-              variant={selfParticipant?.selectedPart === part.trackIndex ? 'riot' : 'ghost'}
-              label="Select"
-              disabled={selfParticipant?.selectedPart === part.trackIndex}
-              onclick={() => selectPart(part.trackIndex)}
-            />
-          </ListRow>
-        {/each}
-        <ListRow label="Lyrics">
-          <Button
-            variant={selfParticipant?.selectedPart === 'lyrics' ? 'riot' : 'ghost'}
-            label="Select"
-            disabled={!selectedSong?.lyricsLrc || selfParticipant?.selectedPart === 'lyrics'}
-            onclick={() => selectPart('lyrics')}
+          <PickerRow
+            label={partNames[i]?.instrument ?? part.instrumentName}
+            sublabel={partNames[i]?.detail ?? undefined}
+            current={selfParticipant?.selectedPart === part.trackIndex}
+            onselect={() => selectPart(part.trackIndex)}
           />
-        </ListRow>
+        {/each}
+        <PickerRow
+          label="Lyrics"
+          current={selfParticipant?.selectedPart === 'lyrics'}
+          disabled={!selectedSong?.lyricsLrc}
+          onselect={() => selectPart('lyrics')}
+        />
       </ul>
     {/if}
   {/if}
@@ -242,15 +302,65 @@
     margin: 0;
   }
 
-  .catalogue-header {
+  /* F001: one flex column with one gap, so every heading gets the same
+     space above (the gap) and below (its own margin), whatever precedes it. */
+  .catalog {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-3);
+    flex-direction: column;
+    gap: var(--space-4);
   }
 
-  .unlock-control {
-    margin-top: var(--space-4);
+  .catalog .catalog-heading {
+    margin: 0 0 var(--space-2);
+  }
+
+  .catalog-search {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .match-count {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--ink-dim);
+  }
+
+  summary.catalog-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  summary.catalog-heading::-webkit-details-marker {
+    display: none;
+  }
+
+  summary.catalog-heading:hover {
+    color: var(--ink);
+  }
+
+  summary.catalog-heading:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  summary.catalog-heading :global(.chevron) {
+    flex-shrink: 0;
+    transition: transform 0.12s ease;
+  }
+
+  details[open] > summary.catalog-heading :global(.chevron) {
+    transform: rotate(90deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    summary.catalog-heading :global(.chevron) {
+      transition: none;
+    }
   }
 
   .confirm-switch p {

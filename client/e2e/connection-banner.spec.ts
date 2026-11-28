@@ -57,7 +57,7 @@ test('shows a persistent banner while the connection is down, clears once restor
   // Session state survived the drop (T004's session-join resend reattached
   // this socket to the same participant) — no reload, still the same Lobby.
   await expect(page.getByText(/Join code:/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Select' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Synthetic Test Song' })).toBeVisible();
 });
 
 test('shows the banner on a fresh page load against a down server (Landing.svelte auto-reconnect-on-load, the original feedback scenario)', async ({
