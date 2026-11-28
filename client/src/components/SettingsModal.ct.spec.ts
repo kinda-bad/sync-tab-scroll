@@ -1066,3 +1066,30 @@ test('Audio tab: the metronome toggle stays enabled in recording mode, with an i
   await expect(component.getByRole('button', { name: /Metronome:/ })).toBeEnabled();
   await expect(component.getByText(/can't mix an audible click/)).toBeVisible();
 });
+
+// Each Playback bar input shows its session value, and goes back to 1 when
+// that value is cleared (user, 2026-11-28: after clearing a start marker
+// "the value in the box still shows the old value. it should reset it to 1").
+for (const { name, set } of [
+  { name: 'Start marker bar', set: { startMarkerBar: 5 } },
+  { name: 'Lobby cursor bar', set: { lobbyCursorTick: 4 * BAR } },
+  { name: 'Early stop bar', set: { earlyStopTick: 5 * BAR } },
+] as const) {
+  test(`the ${name} input follows the session value and resets to 1 when it's cleared`, async ({ mount, page }) => {
+    const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
+    await component.getByRole('button', { name: 'Playback' }).click();
+    const input = component.getByRole('spinbutton', { name });
+    await expect(input).toHaveValue('1');
+
+    const push = (session: Session) =>
+      page.evaluate((session) => {
+        const store = (window as unknown as { __clientStore: { update: (fn: (s: object) => object) => void } }).__clientStore;
+        store.update((s) => ({ ...s, session }));
+      }, session);
+    await push(baseSession(set));
+    await expect(input).toHaveValue('5');
+
+    await push(baseSession());
+    await expect(input).toHaveValue('1');
+  });
+}
