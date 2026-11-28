@@ -1,7 +1,7 @@
 ---
 name: ui
 status: stable
-last_updated: 2026-11-27
+last_updated: 2026-11-28
 diagram_type: graph TD
 render_section: UI
 diagram_status: current
@@ -1256,6 +1256,14 @@ every rule below assumes):
   per row, never horizontal overflow. Fixed at renderer creation — a
   deliberate non-adjustable default; revisit only if it proves wrong
   in live use.
+- **alphaTab's own lyrics row stays readable**
+  (phone-playback-layout-fixes item 3): the syllables a vocal track's
+  GP file puts on its beats never draw on top of each other, at phone
+  or desktop width. Each syllable reserves its width in the beat
+  spacing (an alphaTab 1.9.0 patch, `patches/`), the lyric font
+  doesn't take the phone zoom above (it stays alphaTab's 12 px on
+  screen), and stacked lyric lines are 8 apart
+  (`display.lyricLinesPaddingBetween`, alphaTab's default is 5).
 - **Modals**: the shell clamps to viewport width (backdrop padding +
   `width: 100%`), caps height at `85dvh` (`dvh`, not `vh`, so mobile
   URL-bar chrome doesn't eat the panel) and at the space above the Bar

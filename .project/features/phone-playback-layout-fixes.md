@@ -21,3 +21,28 @@ Mono, so they come from the app, not from a theme:
    own lyrics row (under the staff, not the app's lyrics strip) draw on top
    of each other and can't be read. Check alphaTab's lyric spacing settings
    before working around it (constitution Principle V).
+
+   **Done (2026-11-28, branch `fix/alphatab-lyric-rows-overlap`).** The
+   screenshot (Creep's vocal track at bar 10) showed neighboring syllables
+   in *one* row running into each other, not two stacked rows: no catalog
+   song has two lyric lines on one beat. Causes, all in alphaTab 1.9.0:
+   - Its lyrics effect never widens a beat for a long syllable: the
+     effect's `EffectInfo` lacks `contributesToBeatSpacing: true` (fermatas
+     and ornaments set it), so beat spacing follows note lengths only.
+     It's internal, with no setting, and alphaTab's `develop` branch still
+     lacks it. `stretchForce` and `barsPerRow` can't help: a phone row
+     already holds one bar.
+   - The phone zoom (1.3) enlarged the lyric font to 15.6 px.
+   - Stacked lines (a later pass's words) are spaced by the ink height of
+     the line above, so a line of x-height-only syllables leaves too
+     little room (upstream issue #3035 is related).
+   Fix: a `pnpm patch` of alphaTab sets that flag; `tab-renderer.ts` keeps
+   the lyric font at alphaTab's 12 px on screen
+   (`resources.elementFonts`) and sets `display.lyricLinesPaddingBetween`
+   to 8. Before the fix, the lead vocal tracks of 10 catalog songs with GP
+   lyrics had 0 to 114 overlapping syllable pairs each at 390 px; after
+   it, none at 390 or 1280 px. Test: `alphatab-lyrics-layout.ct.spec.ts`
+   with the synthetic `dense-lyrics.gp`.
+   PR #58 doesn't make this worse: its Dirty Little Secret fix only edits
+   the track's line 2, and alphaTab ignores track-level lines when beats
+   carry their own lyrics, so alphaTab still draws one row there.
