@@ -154,6 +154,24 @@ export interface Catalogue {
   public: boolean;
 }
 
+/**
+ * One extra GP lyric line of a song's lyrics track (datamodel.md
+ * PassLyricRawLine, feature per-pass-lyrics). Guitar Pro's convention: on a
+ * repeat, lyric line k (0-based) is sung on pass k. Dispatched like
+ * `lyricsRawLine` (GP semantics), from its own start bar; on pass k of a bar
+ * where it has syllables, they replace the song line's (`unrollSyllables`).
+ */
+export interface PassLyricRawLine {
+  /** 0-based GP lyric line index, which is also the 0-based pass it is sung on. */
+  line: number;
+  /** The raw, un-dispatched line text, GP hyphen/`+` conventions intact. */
+  rawLine: string;
+  /** 0-based bar index its dispatch starts at (GPIF `<Offset>`). */
+  startBar: number;
+  /** Syllable count per display line (the line's own newlines), like `lyricLineBreaks`. */
+  lineBreaks: number[];
+}
+
 export interface CatalogSong {
   /** Stable song slug, matches the catalog directory name. */
   id: string;
@@ -176,6 +194,8 @@ export interface CatalogSong {
   lyricsRawLine?: string;
   /** The raw line's start-bar offset (GPIF `<Offset>`); omitted when 0. */
   lyricsRawLineStartBar?: number;
+  /** The lyrics track's other non-empty GP lyric lines, sung on later passes of a repeat (feature per-pass-lyrics, datamodel.md). Omitted when the track has none. */
+  lyricsPassLines?: PassLyricRawLine[];
   /**
    * Client-fetchable URL path to the song's operator-supplied `recording.mp3`
    * (same on-disk→URL rewrite as `gpFilePath`). Null when the song directory has

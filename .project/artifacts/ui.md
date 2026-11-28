@@ -911,7 +911,10 @@ identically regardless of which one they're on:
   the notation. A repeated section's syllables (and measure markers,
   with their notated numbers) appear again for each pass, and everything
   after a repeat sign activates when it is actually played
-  (infrastructure.md In-Tab Lyrics Overlay).
+  (infrastructure.md In-Tab Lyrics Overlay). When the tab writes
+  different words for a later pass (a per-pass lyric line, feature
+  per-pass-lyrics), that pass shows its own words; the same goes for the
+  horizontal view's lyrics band and the lyric sheet (from the `.lrc`).
 
   **Current bar (2026-11-27)**: the marker of the bar playback is in is
   shown brighter than the others — full-strength `--ink` (bold, full
@@ -984,7 +987,9 @@ identically regardless of which one they're on:
     the current syllable at once. **One line at a time** (`line`): the
     strip shows only the current lyric line, using the song's own line
     breaks (`CatalogSong.lyricLineBreaks`, regrouped after repeats are
-    unrolled, so a repeated line is shown again on each pass). The line
+    unrolled, so a repeated line is shown again on each pass; a per-pass
+    lyric line's words form their own lines, split at that line's own
+    breaks). The line
     is laid out rather than scrolled — centered, or left-aligned with the
     Left anchor — and the highlight moves through it. The next line
     replaces it when its first syllable starts, or earlier, on entering

@@ -1,5 +1,5 @@
 import * as at from '@coderline/alphatab';
-import { walkSyllables, dispatchLyrics, type Syllable, type DispatchBeat } from '@sync-tab-scroll/shared';
+import { walkSyllables, dispatchLyrics, startsNewLyricRun, type Syllable, type DispatchBeat, type PlacedSyllable } from '@sync-tab-scroll/shared';
 
 export type { Syllable };
 
@@ -41,8 +41,12 @@ export function walkLyricBeats(score: at.model.Score, lyricsTrackIndex: number, 
  * (`beat.absolutePlaybackStart`); mirrors the pipeline's
  * `extractSyllablesFromRawLine` so `.lrc` and overlay can't drift apart
  * (constitution Principle II).
+ *
+ * Dispatch starts at the first beat of `startBar` (0-based, the line's GPIF
+ * `<Offset>`: `lyricsRawLineStartBar`, or a per-pass line's `startBar`,
+ * feature per-pass-lyrics), like the pipeline's.
  */
-export function walkLyricBeatsFromRawLine(score: at.model.Score, lyricsTrackIndex: number, rawLine: string): Syllable[] {
+export function walkLyricBeatsFromRawLine(score: at.model.Score, lyricsTrackIndex: number, rawLine: string, startBar = 0): Syllable[] {
   const lyrics = new at.model.Lyrics();
   lyrics.text = rawLine;
   (lyrics as any).finish(false);
@@ -51,6 +55,7 @@ export function walkLyricBeatsFromRawLine(score: at.model.Score, lyricsTrackInde
   const beats: DispatchBeat[] = [];
   for (const staff of score.tracks[lyricsTrackIndex].staves) {
     for (const bar of staff.bars) {
+      if (bar.index < startBar) continue;
       for (const beat of bar.voices[0].beats) {
         beats.push({
           tickPosition: beat.absolutePlaybackStart,
@@ -65,37 +70,49 @@ export function walkLyricBeatsFromRawLine(score: at.model.Score, lyricsTrackInde
   return dispatchLyrics(chunks, beats);
 }
 
-/** Regroups the flat syllable stream into lines using lyricLineBreaks (syllable-count-per-line, datamodel.md) — matches .lrc's line boundaries. */
 /**
  * Regroups syllables already placed on the playback timeline
  * (`unrollSyllables`, whose `sourceIndex` points into the flat written
  * stream `groupIntoLines(...).flat()`) back into the song's lines, for the
  * ticker's whole-line mode (lyrics-ticker-scroll-modes). A line starts at
  * each written line break, and again whenever playback jumps back (a
- * repeat), so a repeated line is its own line on each pass.
+ * repeat), so a repeated line is its own line on each pass. A per-pass
+ * line's syllables (`line` set, feature per-pass-lyrics) are grouped by that
+ * line's own breaks (`passLineBreaks`, keyed by `line`) and never share a
+ * line with the song line's (`startsNewLyricRun`, as the `.lrc` does).
  */
-export function groupPlacedIntoLines<T extends { sourceIndex: number }>(placed: T[], lyricLineBreaks: number[]): T[][] {
-  const lineStarts: number[] = [];
-  let cursor = 0;
-  for (const count of lyricLineBreaks) {
-    lineStarts.push(cursor);
-    cursor += count;
-  }
-  const lineOf = (sourceIndex: number) => {
-    let line = 0;
-    for (let i = 0; i < lineStarts.length; i++) if (lineStarts[i] <= sourceIndex) line = i;
-    return line;
+export function groupPlacedIntoLines<T extends Pick<PlacedSyllable, 'sourceIndex' | 'line'>>(
+  placed: T[],
+  lyricLineBreaks: number[],
+  passLineBreaks: Map<number, number[]> = new Map(),
+): T[][] {
+  const lineOfIn = (breaks: number[]) => {
+    const lineStarts: number[] = [];
+    let cursor = 0;
+    for (const count of breaks) {
+      lineStarts.push(cursor);
+      cursor += count;
+    }
+    return (sourceIndex: number) => {
+      let line = 0;
+      for (let i = 0; i < lineStarts.length; i++) if (lineStarts[i] <= sourceIndex) line = i;
+      return line;
+    };
   };
+  const mainLineOf = lineOfIn(lyricLineBreaks);
+  const passLineOf = new Map([...passLineBreaks].map(([line, breaks]) => [line, lineOfIn(breaks)]));
+  const lineOf = (s: T) => (s.line === undefined ? mainLineOf : (passLineOf.get(s.line) ?? (() => 0)))(s.sourceIndex);
   const lines: T[][] = [];
   let prev: T | undefined;
   for (const syllable of placed) {
-    if (!prev || lineOf(syllable.sourceIndex) !== lineOf(prev.sourceIndex) || syllable.sourceIndex <= prev.sourceIndex) lines.push([]);
+    if (!prev || lineOf(syllable) !== lineOf(prev) || startsNewLyricRun(prev, syllable)) lines.push([]);
     lines[lines.length - 1].push(syllable);
     prev = syllable;
   }
   return lines;
 }
 
+/** Regroups the flat syllable stream into lines using lyricLineBreaks (syllable-count-per-line, datamodel.md) — matches .lrc's line boundaries. */
 export function groupIntoLines(syllables: Syllable[], lyricLineBreaks: number[]): Syllable[][] {
   const lines: Syllable[][] = [];
   let cursor = 0;

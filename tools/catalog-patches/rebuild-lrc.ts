@@ -19,6 +19,9 @@ import { buildLrc } from '../../packages/pipeline/src/lrc-writer.ts';
 const [dir, breaksArg, outPath] = process.argv.slice(2);
 const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
 const gp = path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.gp') && !f.startsWith('._'))!);
+// Per-pass lyric lines (feature per-pass-lyrics) add LRC entries of their own, so
+// the line texts below can't be recovered by counting; re-run extract-lyrics instead.
+if (meta.lyricsPassLines) throw new Error('song has lyricsPassLines: rebuild its lyrics.lrc with extract-lyrics, not this script');
 const score = loadScore(gp);
 const source = findLyricsSource(score);
 if (!source || source.trackIndex !== meta.lyricsTrackIndex || source.lineIndex !== meta.lyricsLineIndex) throw new Error('lyrics source differs from meta.json');

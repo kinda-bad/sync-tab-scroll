@@ -106,6 +106,28 @@ describe('loadCatalog', () => {
     expect(songs[0].lyricsRawLineStartBar).toBe(2);
   });
 
+  it('passes lyricsPassLines through from meta.json to CatalogSong, and omits the key when meta.json has none', () => {
+    const lyricsPassLines = [{ line: 1, rawLine: 'la la', startBar: 3, lineBreaks: [2] }];
+    writeSong('with-pass', {
+      meta: {
+        name: 'Song',
+        artist: 'Band',
+        parts: [{ instrumentName: 'Voice', trackIndex: 0 }],
+        lyricsTrackIndex: 0,
+        lyricsLineIndex: 0,
+        lyricLineBreaks: [4],
+        lyricsRawLine: 'do re mi fa',
+        lyricsPassLines,
+      },
+    });
+    writeSong('without-pass');
+
+    const { songs } = loadCatalog(catalogRoot);
+
+    expect(songs.find((s) => s.id === 'with-pass')!.lyricsPassLines).toEqual(lyricsPassLines);
+    expect('lyricsPassLines' in songs.find((s) => s.id === 'without-pass')!).toBe(false);
+  });
+
   it('leaves lyricsRawLine undefined when meta.json omits it', () => {
     writeSong('creep');
 

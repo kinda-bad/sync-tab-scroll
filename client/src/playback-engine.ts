@@ -1,7 +1,7 @@
 import type { AlphaTabApi } from '@coderline/alphatab';
 import type * as at from '@coderline/alphatab';
 import { PlayerMode } from '@coderline/alphatab';
-import { playbackOrderOf, unrollSyllables, type CatalogSong, type Session } from '@sync-tab-scroll/shared';
+import { playbackOrderOf, unrollSyllables, type CatalogSong, type PassLyricLine, type PlacedSyllable, type PlaybackOrder, type Session } from '@sync-tab-scroll/shared';
 import { createTabRenderer, isTheme, setTheme, switchTrack, type Theme } from './tab-renderer';
 import { loadStoredAudibleMetronome } from './metronome-preference';
 import { loadStoredTrackMute } from './track-mute-preference';
@@ -345,7 +345,6 @@ export function ensurePlaybackEngine(
     const lyricsTrackIndex = song.lyricsTrackIndex;
     const lyricsLineIndex = song.lyricsLineIndex;
     const lyricLineBreaks = song.lyricLineBreaks;
-    const rawLine = song.lyricsRawLine;
     // Built on midiLoad, not scoreLoaded: syllables and measure markers go
     // on the playback timeline (repeats expanded, infrastructure.md In-Tab
     // Lyrics Overlay), and alphaTab's playback order (`api.tickCache`) only
@@ -355,14 +354,7 @@ export function ensurePlaybackEngine(
       const score = api.score;
       const tickCache = api.tickCache;
       if (state!.overlay || !score || !tickCache) return;
-      // GP-semantics dispatch from the published raw line when present
-      // (feedback F001); per-beat walkSyllables stays the legacy fallback.
-      const syllables = rawLine
-        ? walkLyricBeatsFromRawLine(score, lyricsTrackIndex, rawLine)
-        : walkLyricBeats(score, lyricsTrackIndex, lyricsLineIndex);
-      const written = groupIntoLines(syllables, lyricLineBreaks).flat();
-      const order = playbackOrderOf(score, tickCache);
-      const placed = unrollSyllables(written, order.masterBarStarts, order.plays);
+      const { placed, order } = placeSongLyrics(song, score, tickCache, lyricsTrackIndex, lyricsLineIndex, lyricLineBreaks);
       const measures = playbackMeasureBoundaries(order.plays);
       // The horizontal view's lyrics band (above the tab) replaces the
       // single-line ticker, from the same placed syllable stream; the
@@ -378,7 +370,7 @@ export function ensurePlaybackEngine(
             containers.overlayContainer,
             { unit: 'tick', measures, followFontSizePreference: true },
           )
-        : createLyricsOverlay(api, groupPlacedIntoLines(placed, lyricLineBreaks), containers.overlayContainer, { measures });
+        : createLyricsOverlay(api, groupPlacedIntoLines(placed, lyricLineBreaks, passLineBreaksOf(song)), containers.overlayContainer, { measures });
       state!.overlay.setVisible(state!.showOverlay);
     });
   } else if (isLyricsPart && horizontal) {
@@ -393,17 +385,11 @@ export function ensurePlaybackEngine(
       const lyricsTrackIndex = song.lyricsTrackIndex;
       const lyricsLineIndex = song.lyricsLineIndex;
       const lyricLineBreaks = song.lyricLineBreaks;
-      const rawLine = song.lyricsRawLine;
       api.midiLoad.on(() => {
         const score = api.score;
         const tickCache = api.tickCache;
         if (state!.overlay || !score || !tickCache) return;
-        const syllables = rawLine
-          ? walkLyricBeatsFromRawLine(score, lyricsTrackIndex, rawLine)
-          : walkLyricBeats(score, lyricsTrackIndex, lyricsLineIndex);
-        const written = groupIntoLines(syllables, lyricLineBreaks).flat();
-        const order = playbackOrderOf(score, tickCache);
-        const placed = unrollSyllables(written, order.masterBarStarts, order.plays);
+        const { placed, order } = placeSongLyrics(song, score, tickCache, lyricsTrackIndex, lyricsLineIndex, lyricLineBreaks);
         state!.overlay = createHorizontalLyricsBand(
           api,
           placed.map((s) => ({ text: s.text, at: s.tickPosition })),
@@ -876,6 +862,44 @@ export function ensurePlaybackEngine(
  * itself hasn't fired yet (self-healing rather than order-dependent).
  */
 /** Destroys the live engine (stopping any playback) and resets the store's engineReady flag so the loading indicator reappears for the next engine. */
+/**
+ * The song's lyrics placed on the playback timeline, for the in-tab ticker and
+ * both horizontal lyrics bands: GP-semantics dispatch from the published raw
+ * line when present (feedback F001; per-beat walkSyllables stays the legacy
+ * fallback), regrouped into the song's lines, then unrolled over alphaTab's
+ * playback order (`api.tickCache`). The song's per-pass lyric lines
+ * (`lyricsPassLines`, feature per-pass-lyrics) are dispatched the same way,
+ * each from its own start bar, so a repeated bar's later pass shows its own
+ * words — the same `unrollSyllables` call the pipeline's `.lrc` makes.
+ */
+function placeSongLyrics(
+  song: CatalogSong,
+  score: at.model.Score,
+  tickCache: Parameters<typeof playbackOrderOf>[1],
+  lyricsTrackIndex: number,
+  lyricsLineIndex: number,
+  lyricLineBreaks: number[],
+): { placed: PlacedSyllable[]; order: PlaybackOrder } {
+  const rawLine = song.lyricsRawLine;
+  const syllables = rawLine
+    ? walkLyricBeatsFromRawLine(score, lyricsTrackIndex, rawLine, song.lyricsRawLineStartBar ?? 0)
+    : walkLyricBeats(score, lyricsTrackIndex, lyricsLineIndex);
+  const written = groupIntoLines(syllables, lyricLineBreaks).flat();
+  const passLines: PassLyricLine[] = rawLine
+    ? (song.lyricsPassLines ?? []).map((pass) => ({
+        line: pass.line,
+        syllables: walkLyricBeatsFromRawLine(score, lyricsTrackIndex, pass.rawLine, pass.startBar),
+      }))
+    : [];
+  const order = playbackOrderOf(score, tickCache);
+  return { placed: unrollSyllables(written, order.masterBarStarts, order.plays, passLines), order };
+}
+
+/** Each per-pass lyric line's own display-line breaks, keyed by its GP line index (`groupPlacedIntoLines`). */
+function passLineBreaksOf(song: CatalogSong): Map<number, number[]> {
+  return new Map((song.lyricsPassLines ?? []).map((pass) => [pass.line, pass.lineBreaks]));
+}
+
 function destroyEngine(): void {
   if (!state) return;
   // api.destroy() only tears down alphaTab's own DOM/synth — the lyrics
