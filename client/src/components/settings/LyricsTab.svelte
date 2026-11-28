@@ -1,0 +1,145 @@
+<script lang="ts">
+  // Settings › Lyrics (ui.md Settings): how the in-tab lyrics ticker looks
+  // and moves. Every control is personal, this device only: it persists
+  // locally and applies to the live engine, never a WS send.
+  import './settings-panel.css';
+  import Button from '../Button.svelte';
+  import {
+    setEngineLyricsTickerFontSize,
+    setEngineLyricsTickerPosition,
+    setEngineMeasureMarkersVisible,
+    setEngineLyricsTickerAnchor,
+    setEngineLyricsTickerScroll,
+  } from '../../playback-engine';
+  import {
+    loadStoredLyricsTickerAnchor,
+    loadStoredLyricsTickerScroll,
+    persistLyricsTickerAnchor,
+    persistLyricsTickerScroll,
+    type LyricsTickerAnchor,
+    type LyricsTickerScroll,
+  } from '../../lyrics-ticker-motion-preference';
+  import {
+    loadStoredLyricsTickerPosition,
+    persistLyricsTickerPosition,
+    type LyricsTickerPosition,
+  } from '../../lyrics-ticker-position-preference';
+  import {
+    loadStoredLyricsTickerFontSize,
+    persistLyricsTickerFontSize,
+    type LyricsTickerFontSize,
+  } from '../../lyrics-ticker-font-size-preference';
+  import { loadStoredMeasureMarkers, persistMeasureMarkers } from '../../lyrics-measure-markers-preference';
+
+  let lyricsTickerFontSize: LyricsTickerFontSize = loadStoredLyricsTickerFontSize();
+  let measureMarkers = loadStoredMeasureMarkers();
+  let lyricsTickerPosition: LyricsTickerPosition = loadStoredLyricsTickerPosition();
+  const LYRICS_TICKER_FONT_SIZES: LyricsTickerFontSize[] = ['small', 'medium', 'large', 'huge'];
+  const LYRICS_TICKER_POSITIONS: LyricsTickerPosition[] = ['top', 'bottom'];
+
+  // How the ticker moves (lyrics-ticker-scroll-modes).
+  let lyricsTickerAnchor: LyricsTickerAnchor = loadStoredLyricsTickerAnchor();
+  let lyricsTickerScroll: LyricsTickerScroll = loadStoredLyricsTickerScroll();
+  const LYRICS_TICKER_ANCHORS: { value: LyricsTickerAnchor; label: string }[] = [
+    { value: 'center', label: 'Center' },
+    { value: 'left', label: 'Left' },
+  ];
+  const LYRICS_TICKER_SCROLLS: { value: LyricsTickerScroll; label: string }[] = [
+    { value: 'glide', label: 'Smooth' },
+    { value: 'constant', label: 'Every syllable' },
+    { value: 'edge', label: 'At the edges' },
+    { value: 'line', label: 'One line at a time' },
+  ];
+  function setLyricsTickerAnchor(anchor: LyricsTickerAnchor) {
+    lyricsTickerAnchor = anchor;
+    persistLyricsTickerAnchor(anchor);
+    setEngineLyricsTickerAnchor(anchor);
+  }
+  function setLyricsTickerScroll(scroll: LyricsTickerScroll) {
+    lyricsTickerScroll = scroll;
+    persistLyricsTickerScroll(scroll);
+    setEngineLyricsTickerScroll(scroll);
+  }
+
+  function setLyricsTickerFontSize(size: LyricsTickerFontSize) {
+    lyricsTickerFontSize = size;
+    persistLyricsTickerFontSize(size);
+    setEngineLyricsTickerFontSize(size);
+  }
+
+  function setLyricsTickerPosition(position: LyricsTickerPosition) {
+    lyricsTickerPosition = position;
+    persistLyricsTickerPosition(position);
+    setEngineLyricsTickerPosition(position);
+  }
+
+  function toggleMeasureMarkers() {
+    measureMarkers = !measureMarkers;
+    persistMeasureMarkers(measureMarkers);
+    setEngineMeasureMarkersVisible(measureMarkers);
+  }
+</script>
+
+<div class="settings-panel">
+  <p class="hint">How the lyrics ticker over your tab looks and moves. Only your screen changes; the Lyrics part's full lyric sheet keeps its own layout.</p>
+
+  <span class="section-label">Font size</span>
+  <div class="control-row" role="group" aria-label="Lyrics ticker font size">
+    {#each LYRICS_TICKER_FONT_SIZES as size (size)}
+      <Button
+        variant={lyricsTickerFontSize === size ? 'riot' : 'ghost'}
+        label={size[0].toUpperCase() + size.slice(1)}
+        onclick={() => setLyricsTickerFontSize(size)}
+      />
+    {/each}
+  </div>
+
+  <span class="section-label">Position</span>
+  <div class="control-row" role="group" aria-label="Lyrics ticker position">
+    {#each LYRICS_TICKER_POSITIONS as position (position)}
+      <Button
+        variant={lyricsTickerPosition === position ? 'riot' : 'ghost'}
+        label={position[0].toUpperCase() + position.slice(1)}
+        onclick={() => setLyricsTickerPosition(position)}
+      />
+    {/each}
+  </div>
+
+  <span class="section-label">Scrolling</span>
+  <div class="control-row" role="group" aria-label="Lyrics ticker scrolling">
+    {#each LYRICS_TICKER_SCROLLS as option (option.value)}
+      <Button variant={lyricsTickerScroll === option.value ? 'riot' : 'ghost'} label={option.label} onclick={() => setLyricsTickerScroll(option.value)} />
+    {/each}
+  </div>
+  <p class="hint">
+    {#if lyricsTickerScroll === 'glide'}
+      The words glide past a fixed line, each reaching it as it's sung, as in the horizontal view.
+    {:else if lyricsTickerScroll === 'constant'}
+      The strip moves with every syllable.
+    {:else if lyricsTickerScroll === 'edge'}
+      The strip holds still and turns a page when the words reach its edge.
+    {:else}
+      Shows one lyric line at a time, and switches when the next line starts.
+    {/if}
+  </p>
+
+  {#if lyricsTickerScroll !== 'glide'}
+    <span class="section-label">Anchor</span>
+    <div class="control-row" role="group" aria-label="Lyrics ticker anchor">
+      {#each LYRICS_TICKER_ANCHORS as option (option.value)}
+        <Button variant={lyricsTickerAnchor === option.value ? 'riot' : 'ghost'} label={option.label} onclick={() => setLyricsTickerAnchor(option.value)} />
+      {/each}
+    </div>
+    <p class="hint">Where the current word sits. Left shows more of what's coming.</p>
+  {/if}
+
+  <span class="section-label">Measure markers</span>
+  <div class="control-row">
+    <Button
+      variant={measureMarkers ? 'riot' : 'ghost'}
+      label={measureMarkers ? 'Measure markers: On' : 'Measure markers: Off'}
+      onclick={toggleMeasureMarkers}
+    />
+  </div>
+  <p class="hint">Shows measure-boundary lines and numbers in the lyrics ticker.</p>
+</div>

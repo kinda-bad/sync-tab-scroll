@@ -1,0 +1,76 @@
+/* Shared look of every Settings tab's content (ui.md Settings). Each tab
+   component wraps its content in `.settings-panel` and imports this file,
+   so the tabs stay self-contained blocks that any shell (today the
+   Settings modal) can place without restyling them. Scoped under
+   `.settings-panel` because a plain CSS import is global. */
+
+.settings-panel .section-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin: var(--space-4) 0 var(--space-2);
+}
+.settings-panel > .section-label:first-child {
+  margin-top: 0;
+}
+
+/* Host-only marker on a section label (settings-menu-reorganization):
+   who can change a control is shown on the control, for everyone. */
+.settings-panel .host-badge {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  vertical-align: middle;
+}
+
+.settings-panel .hint {
+  color: var(--ink-dim);
+  font-size: 0.875rem;
+}
+
+.settings-panel .control-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.settings-panel .list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* A small visible field label in front of an input ("Measure"). */
+.settings-panel .field-label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.settings-panel .bar-input,
+.settings-panel .select {
+  font-family: var(--font-mono);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  padding: var(--space-2);
+}
+.settings-panel .bar-input {
+  width: 6rem;
+}
+.settings-panel .bar-input:disabled,
+.settings-panel .select:disabled {
+  opacity: 0.5;
+}
