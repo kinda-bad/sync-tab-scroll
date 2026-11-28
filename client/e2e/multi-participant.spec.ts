@@ -34,7 +34,7 @@ test('song/part selection sync between host and member', async ({ page, browser 
   // member picks their own part too, to dismiss it and reach the cog.
   await page.getByRole('button', { name: 'Select' }).first().click(); // host: the (only) instrument part
   await memberPage.getByRole('button', { name: 'Select' }).first().click(); // member: same part, auto-closes their own modal
-  await memberPage.getByRole('button', { name: 'Settings' }).click();
+  await memberPage.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(memberPage.locator('.badge').first()).toHaveText('LOADING', { timeout: 10_000 });
 
   await memberContext.close();
@@ -52,13 +52,13 @@ test('Spotlight mode: lobby cursor readout syncs to the member, and both fields 
   // Lobby cursor / Spotlight controls live behind the settings-cog modal's
   // Playback tab (SettingsModal.svelte), not inline in the Lobby body. The
   // cursor is set and shown in bars (converted against the loaded song).
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Playback', exact: true }).click();
   await page.getByRole('spinbutton', { name: 'Lobby cursor bar' }).fill('2');
   await page.getByRole('button', { name: 'Set lobby cursor' }).click();
 
   await expect(page.getByText('Host is pointing at bar 2.')).toBeVisible();
-  await memberPage.getByRole('button', { name: 'Settings' }).click();
+  await memberPage.getByRole('button', { name: 'Menu', exact: true }).click();
   await memberPage.getByRole('button', { name: 'Playback', exact: true }).click();
   await expect(memberPage.getByText('Host is pointing at bar 2.')).toBeVisible({ timeout: 10_000 });
 
@@ -69,9 +69,9 @@ test('Spotlight mode: lobby cursor readout syncs to the member, and both fields 
   const memberSession = await readStoredSession(memberPage);
   await sendAsParticipant(memberSession, { type: 'readiness-update', readiness: 'ready' });
 
-  // Close the settings modal before Start (Phase 3 verifies Start itself
-  // closes it; closing explicitly here keeps this test independent of that).
-  await page.getByRole('button', { name: 'Close' }).click();
+  // Close the Menu before Start (the desktop Menu stays open through Start;
+  // closing explicitly keeps this test independent of that).
+  await page.getByRole('button', { name: 'Close menu' }).click();
 
   await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Start' }).click();
@@ -79,7 +79,7 @@ test('Spotlight mode: lobby cursor readout syncs to the member, and both fields 
   await page.getByRole('button', { name: /Pause|Stop/ }).last().click(); // stop back to Lobby
   await page.waitForTimeout(500);
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Playback', exact: true }).click();
   await expect(page.getByText('No lobby cursor set.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Spotlight mode: off' })).toBeVisible();

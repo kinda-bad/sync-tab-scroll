@@ -63,7 +63,7 @@ test('host removing a participant removes them from the other participant list, 
 
   // The participant list now lives behind the settings-cog modal's
   // Participants tab (SettingsModal.svelte), not inline in the Lobby body.
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.getByText('Member', { exact: true })).toBeVisible({ timeout: 10_000 });
 
   // Drive the real UI control (tasks-defects-followup-c196.md T002) rather
