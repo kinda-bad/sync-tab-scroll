@@ -97,22 +97,23 @@ describe('song-select', () => {
     expect(session.participants[0].readiness).toBe('ready');
   });
 
-  // T010: Session.hostBarsPerRow defaults to null and resets to null on song
-  // change (following the existing spotlightMode/lobbyCursorTick reset
-  // pattern above).
-  it('T010: hostBarsPerRow defaults to null and resets to null on a genuine song change', () => {
+  // T010, revised by feedback-settings-playback-and-view-tabs-5d21 F004:
+  // Session.hostBarsPerRow defaults to null. It is now the host's own layout
+  // shared while "Everyone follows me" is on, not a per-song pin, so a song
+  // change keeps it.
+  it('T010: hostBarsPerRow defaults to null and survives a genuine song change', () => {
     const ctx = makeCtx([fakeSong('creep'), fakeSong('bonus')]);
     const session = ctx.sessionStore.create('host-1');
     expect(session.hostBarsPerRow).toBeNull();
     session.selectedSong = 'bonus';
-    session.hostBarsPerRow = 4;
+    session.hostBarsPerRow = { barsPerRow: 4 };
     const hostSocket = fakeSocket();
     ctx.connections.attach(hostSocket, { sessionCode: session.code, participantId: 'host-1' });
     ctx.connections.broadcast = () => {};
 
     handleSongSelect(ctx, hostSocket, { type: 'song-select', songId: 'creep' });
 
-    expect(session.hostBarsPerRow).toBeNull();
+    expect(session.hostBarsPerRow).toEqual({ barsPerRow: 4 });
   });
 
   // T015: Session.earlyStopTick mirrors the same default-null/reset-on-

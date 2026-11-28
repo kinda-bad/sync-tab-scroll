@@ -54,7 +54,7 @@ test('Spotlight mode: lobby cursor readout syncs to the member, and both fields 
   // cursor is set and shown in bars (converted against the loaded song).
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Playback', exact: true }).click();
-  await page.getByRole('spinbutton', { name: 'Lobby cursor bar' }).fill('2');
+  await page.getByRole('spinbutton', { name: 'Lobby cursor measure' }).fill('2');
   await page.getByRole('button', { name: 'Set lobby cursor' }).click();
 
   await expect(page.getByText('Host is pointing at bar 2.')).toBeVisible();

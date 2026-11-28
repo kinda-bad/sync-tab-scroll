@@ -5,7 +5,8 @@
   import { loadStoredLyricsVisible, persistLyricsVisible } from '../lyrics-visible-preference';
   import { setEngineLyricsVisible } from '../playback-engine';
 
-  // Show lyrics (Settings › Lyrics, menu-consolidation): was the Bar's
+  // Show lyrics (Settings › Lyrics, menu-consolidation; rendered first in
+  // settings/LyricsTab.svelte): was the Bar's
   // lyrics toggle. Personal, this device only, like the rest of the
   // section. Disabled, never absent, when this part has no in-tab ticker,
   // with the reason as the hint below it (was the toggle's name/title).
@@ -30,26 +31,9 @@
 <p class="hint">{availability.reason ?? 'Shows the lyrics ticker over your tab. Only your screen changes.'}</p>
 
 <style>
-  /* Same look as SettingsModal's section labels and hints. */
-  .section-label {
-    display: block;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--ink-dim);
-    margin: 0 0 var(--space-2);
-  }
-  .control-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    align-items: center;
-  }
+  /* Sits inside LyricsTab's .settings-panel, which styles the label, row
+     and hint (settings/settings-panel.css). */
   .hint {
-    color: var(--ink-dim);
-    font-size: 0.875rem;
     margin-bottom: var(--space-4);
   }
 </style>

@@ -3,8 +3,8 @@
   import { get } from 'svelte/store';
   import { clientStore } from './store';
   import { ensurePlaybackEngine, renderNowVisible, dropEngineIfSongChanged, beatWidgetState } from './playback-engine';
-  import { metronomeStore } from './metronome-preference';
-  import { loadStoredBarsPerRow } from './bars-per-row-preference';
+  import { visualMetronomeStore } from './metronome-preference';
+  import { barsPerRowStore, effectiveBarsPerRow } from './bars-per-row-preference';
   import { horizontalViewStore, persistHorizontalView } from './horizontal-view-preference';
   import BeatWidget from './components/BeatWidget.svelte';
   import Landing from './views/Landing.svelte';
@@ -20,7 +20,7 @@
   import AuthoringModal from './components/AuthoringModal.svelte';
   import { accountStore, authoringModalOpen, loadAccount } from './account';
   import { leaveSession } from './leave-session';
-  import { setEngineEarlyStop } from './playback-engine';
+  import { setEngineEarlyStop, setEngineBarsPerRow } from './playback-engine';
   import { lobbyStatus } from './lobby-status';
   import { createSessionToaster } from './session-toasts';
   import { toastStore } from './toast-store';
@@ -91,6 +91,13 @@
   // a window where Start would play the old song's still-loaded score.
   $: if (session?.selectedSong) dropEngineIfSongChanged(session.selectedSong);
 
+  // Bars per row (ui.md Settings › View, feedback-settings-playback-and-view-
+  // tabs-5d21 F004): the host's own choice while everyone follows the host,
+  // otherwise this participant's own. Baked in when the engine is built
+  // (below) and applied live to an existing one whenever it changes.
+  $: layoutBarsPerRow = effectiveBarsPerRow(session?.hostBarsPerRow ?? null, $barsPerRowStore);
+  $: setEngineBarsPerRow(layoutBarsPerRow);
+
   // Fires the moment a participant's part is known (song selected +
   // selectedPart set) — in the Lobby, not on Playback mount — so
   // per-participant loading/readiness (ui.md) resolves before the host
@@ -100,11 +107,6 @@
     if (song) {
       const part = session!.availableParts.find((p) => p.trackIndex === participant!.selectedPart);
       const trackIndex = isLyricsPart ? (song.lyricsTrackIndex ?? 0) : (part?.trackIndex ?? 0);
-      // Host-mandated bars-per-row layout (host-mandated-bars-per-row-layout):
-      // the host's pin shadows this participant's own personal preference,
-      // same override-shadows-preference pattern as the metronome/recording
-      // carve-out.
-      const effectiveBarsPerRow = session!.hostBarsPerRow ?? loadStoredBarsPerRow();
       // The horizontal view (personal preference, feature horizontal-scroll-
       // view) ignores bars-per-row: a single line has no rows. Flipping it
       // rebuilds the engine in the other layout.
@@ -115,7 +117,7 @@
         trackIndex,
         isLyricsPart,
         session!.playbackSource,
-        effectiveBarsPerRow,
+        layoutBarsPerRow,
         $horizontalViewStore,
       );
     }
@@ -353,10 +355,10 @@
     {#snippet controls()}
       <!-- Count-In & Metronome Beat Widget (ui.md): count-in mode is
            session-gated (countInEnabled, everyone), playback mode is
-           personal (metronomeStore); renders nothing otherwise. -->
+           personal (the visual metronome setting); renders nothing otherwise. -->
       <BeatWidget
         countInEnabled={session.countInEnabled}
-        metronomeOn={$metronomeStore}
+        metronomeOn={$visualMetronomeStore}
         phase={$beatWidgetState.phase}
         beatInBar={$beatWidgetState.beatInBar}
         beatCount={$beatWidgetState.beatCount}

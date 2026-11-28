@@ -162,7 +162,7 @@ test.describe('phone full page', () => {
     const heading = menu(page).getByRole('heading', { name: 'View' });
     await expect(heading).toBeFocused();
     await expect(sections(page)).toHaveCount(0);
-    await expect(menu(page).getByRole('button', { name: /^Theme:/ })).toBeVisible();
+    await expect(menu(page).getByRole('combobox', { name: 'Theme' })).toBeVisible();
 
     await menu(page).getByRole('button', { name: 'Back to menu' }).click();
     await expect(sections(page)).toBeVisible();

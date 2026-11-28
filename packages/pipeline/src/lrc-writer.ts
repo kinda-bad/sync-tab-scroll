@@ -1,4 +1,4 @@
-import { unrollSyllables, type PlacedSyllable, type PlaybackOrder } from '@sync-tab-scroll/shared';
+import { startsNewLyricRun, unrollSyllables, type PassLyricLine, type PlacedSyllable, type PlaybackOrder } from '@sync-tab-scroll/shared';
 import type { Syllable } from './gp-parser.js';
 
 function formatTimestamp(ms: number): string {
@@ -6,6 +6,12 @@ function formatTimestamp(ms: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds - minutes * 60;
   return `${String(minutes).padStart(2, '0')}:${seconds.toFixed(2).padStart(5, '0')}`;
+}
+
+/** A per-pass lyric line for `buildLrc`: its written syllables (`PassLyricLine`) plus its own display lines, grouped like the song line's. */
+export interface LrcPassLine extends PassLyricLine {
+  lines: string[];
+  lineBreaks: number[];
 }
 
 /**
@@ -22,6 +28,11 @@ function formatTimestamp(ms: number): string {
  * repeated section is written once per pass. A line entry is one run of
  * consecutive placed syllables from the same line; a run also ends where
  * playback jumps back (a repeat entirely inside one line sings it twice).
+ *
+ * `passLines` (feature per-pass-lyrics): the lyrics track's other lyric
+ * lines. Where one replaces a pass of a repeated bar, its syllables are
+ * grouped by its own `lineBreaks` and written with its own `lines` text, as
+ * separate entries from the song line's (`startsNewLyricRun`).
  */
 export function buildLrc(
   lines: string[],
@@ -29,28 +40,35 @@ export function buildLrc(
   syllables: Syllable[],
   playbackOrder: PlaybackOrder,
   tickToMs: (tick: number) => number,
+  passLines: LrcPassLine[] = [],
 ): string {
-  const lineOfSyllable: number[] = [];
-  lyricLineBreaks.forEach((count, line) => {
-    for (let i = 0; i < count; i++) lineOfSyllable.push(line);
-  });
+  const lineOfSyllableIn = (breaks: number[]): number[] => {
+    const lineOf: number[] = [];
+    breaks.forEach((count, line) => {
+      for (let i = 0; i < count; i++) lineOf.push(line);
+    });
+    return lineOf;
+  };
+  const mainLineOf = lineOfSyllableIn(lyricLineBreaks);
+  const passByLine = new Map(passLines.map((pass) => [pass.line, { lines: pass.lines, lineOf: lineOfSyllableIn(pass.lineBreaks) }]));
+  const textsOf = (s: PlacedSyllable) => (s.line === undefined ? lines : passByLine.get(s.line)!.lines);
+  const lineOf = (s: PlacedSyllable) => (s.line === undefined ? mainLineOf : passByLine.get(s.line)!.lineOf)[s.sourceIndex];
 
-  const placed = unrollSyllables(syllables, playbackOrder.masterBarStarts, playbackOrder.plays);
+  const placed = unrollSyllables(syllables, playbackOrder.masterBarStarts, playbackOrder.plays, passLines);
   const out: string[] = [];
   let run: PlacedSyllable[] = [];
   const flush = () => {
     if (run.length === 0) return;
-    const line = lineOfSyllable[run[0].sourceIndex];
-    out.push(`[${formatTimestamp(tickToMs(run[0].tickPosition))}]${lines[line]}`);
+    out.push(`[${formatTimestamp(tickToMs(run[0].tickPosition))}]${textsOf(run[0])[lineOf(run[0])]}`);
     out.push(`[${formatTimestamp(tickToMs(run[run.length - 1].tickPosition))}]`);
     run = [];
   };
 
   for (const syllable of placed) {
-    const line = lineOfSyllable[syllable.sourceIndex];
+    const line = lineOf(syllable);
     if (line === undefined) continue; // past the last line break: not part of any line
     const previous = run[run.length - 1];
-    if (previous && (lineOfSyllable[previous.sourceIndex] !== line || syllable.sourceIndex <= previous.sourceIndex)) flush();
+    if (previous && (lineOf(previous) !== line || startsNewLyricRun(previous, syllable))) flush();
     run.push(syllable);
   }
   flush();

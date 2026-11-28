@@ -1,7 +1,7 @@
 ---
 name: infrastructure
 status: stable
-last_updated: 2026-11-27
+last_updated: 2026-11-28
 diagram_type: graph TD
 render_section: Infrastructure
 diagram_status: current
@@ -425,12 +425,19 @@ above) — a host-authorization-checked message sets the field, the normal
 `session-state` broadcast carries it to everyone, no dedicated result
 message:
 
-- **`host-mandated-bars-per-row-layout`**: `bars-per-row-set { barsPerRow:
-  number | null }` sets `Session.hostBarsPerRow` (datamodel.md), host-only
-  (same authorization check as `playback-control`). `null` clears the pin.
-  Every participant's client re-applies `settings.display.barsPerRow` (Tab
-  Rendering, above) on change — a renderer rebuild, the same trigger shape
-  a song change already uses.
+- **"Everyone follows me" bars per row** (feedback-settings-playback-and-
+  view-tabs-5d21 F004, replacing `host-mandated-bars-per-row-layout`'s pin):
+  `bars-per-row-set { hostBarsPerRow: HostBarsPerRow | null }` sets
+  `Session.hostBarsPerRow` (datamodel.md), host-only (same authorization
+  check as `playback-control`). `{ barsPerRow }` turns it on with the host's
+  own choice (`null` = Auto; otherwise a whole number of 1 or more, else an
+  `error`); the host's client sends it again on every change to that choice
+  while it's on. `null` turns it off. `transferHost` turns it off too, and a
+  song change leaves it alone. Every participant's client applies the
+  effective value (the host's while on, its own otherwise) to the live tab
+  through alphaTab's `settings.display.barsPerRow` + `updateSettings()` +
+  `render()` (Tab Rendering, below; `setEngineBarsPerRow`), with no
+  renderer rebuild.
 - **`host-set-early-stop-point-for`**: `early-stop-set { tickPosition:
   number | null }` sets `Session.earlyStopTick` (datamodel.md), host-only. The
   server enforces the stop the same way it already enforces a host Stop —
@@ -605,11 +612,11 @@ settings.display.layoutMode = at.LayoutMode.Page;
 // layout re-wraps bars to the container, so this can't introduce
 // horizontal overflow.
 settings.display.scale = tabScaleForViewportWidth(window.innerWidth);
-// settings.display.barsPerRow (host-mandated-bars-per-row-layout): pinned
-// to Session.hostBarsPerRow (datamodel.md) when the host has set one;
-// otherwise left at the participant's own bars-per-row-preference.ts
-// value (client-local, default auto/unset) — auto-wrap when neither is
-// set. Re-applied (renderer rebuild) whenever either value changes.
+// settings.display.barsPerRow: the host's own value while "Everyone
+// follows me" is on (Session.hostBarsPerRow, datamodel.md), otherwise the
+// participant's own bars-per-row-preference.ts value (client-local,
+// default Auto) — -1 (auto-wrap) for Auto. Applied live on change
+// (setEngineBarsPerRow: updateSettings() + render(), no rebuild).
 settings.display.staveProfile = isPercussion ? at.StaveProfile.Score : at.StaveProfile.TabMixed;
 // TabRhythmMode.Automatic silently falls through to Hidden for TabMixed — must be explicit.
 if (!isPercussion) settings.notation.rhythmMode = at.TabRhythmMode.ShowWithBars;
@@ -925,7 +932,11 @@ played bar, repeats, alternate endings and directions already expanded),
 read from `api.tickCache`; the overlay is built on `api.midiLoad`, since
 the tick cache only exists once the MIDI is generated. GP dispatches one
 syllable set per written bar, so a repeated bar shows the same syllables
-on every pass, and a first-ending bar is skipped on the pass that takes
+on every pass unless the song has a per-pass lyric line for it
+(`CatalogSong.lyricsPassLines`, feature per-pass-lyrics, 2026-11-28: on
+pass k of a bar where GP lyric line k has syllables, those are shown
+instead; each pass line is dispatched from its own start bar with the
+same `walkLyricBeatsFromRawLine`), and a first-ending bar is skipped on the pass that takes
 the second ending. The measure markers come from the same play order
 (`playbackMeasureBoundaries`), so a repeated measure's marker shows again
 with its notated number. The pipeline's `.lrc` uses the same function

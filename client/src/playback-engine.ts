@@ -1,9 +1,9 @@
 import type { AlphaTabApi } from '@coderline/alphatab';
 import type * as at from '@coderline/alphatab';
 import { PlayerMode } from '@coderline/alphatab';
-import { playbackOrderOf, unrollSyllables, type CatalogSong, type Session } from '@sync-tab-scroll/shared';
+import { playbackOrderOf, unrollSyllables, type CatalogSong, type PassLyricLine, type PlacedSyllable, type PlaybackOrder, type Session } from '@sync-tab-scroll/shared';
 import { createTabRenderer, isTheme, setTheme, switchTrack, type Theme } from './tab-renderer';
-import { loadStoredMetronome } from './metronome-preference';
+import { loadStoredAudibleMetronome } from './metronome-preference';
 import { loadStoredTrackMute } from './track-mute-preference';
 import { createHeadlessPlayer } from './headless-player';
 import { walkLyricBeats, walkLyricBeatsFromRawLine, groupIntoLines, groupPlacedIntoLines } from './lyrics-beat-walk';
@@ -12,6 +12,7 @@ import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
 import type { LyricsTickerFontSize } from './lyrics-ticker-font-size-preference';
 import type { LyricsTickerPosition } from './lyrics-ticker-position-preference';
 import type { LyricsTickerAnchor, LyricsTickerScroll } from './lyrics-ticker-motion-preference';
+import type { MeasureMarkers } from './lyrics-measure-markers-preference';
 import { parseLrc, type LrcLine } from './lrc-parser';
 import { findLyricGaps, playbackMeasureBoundaries, type LyricGap } from './lyrics-gap-timing';
 import { lrcToTabTime } from './lrc-time-base';
@@ -201,7 +202,7 @@ export function ensurePlaybackEngine(
   // Metronome is a client-local personal preference (ui.md Preferences
   // tab), not session state — applied once at creation and thereafter via
   // setEngineMetronome() when the user toggles it.
-  api.metronomeVolume = loadStoredMetronome() ? 1 : 0;
+  api.metronomeVolume = loadStoredAudibleMetronome() ? 1 : 0;
 
   // Keeps the beat cursor still while the count-in bar plays (see the
   // guard's own doc comment). Installed for the headless engine too — it has
@@ -346,7 +347,6 @@ export function ensurePlaybackEngine(
     const lyricsTrackIndex = song.lyricsTrackIndex;
     const lyricsLineIndex = song.lyricsLineIndex;
     const lyricLineBreaks = song.lyricLineBreaks;
-    const rawLine = song.lyricsRawLine;
     // Built on midiLoad, not scoreLoaded: syllables and measure markers go
     // on the playback timeline (repeats expanded, infrastructure.md In-Tab
     // Lyrics Overlay), and alphaTab's playback order (`api.tickCache`) only
@@ -356,14 +356,7 @@ export function ensurePlaybackEngine(
       const score = api.score;
       const tickCache = api.tickCache;
       if (state!.overlay || !score || !tickCache) return;
-      // GP-semantics dispatch from the published raw line when present
-      // (feedback F001); per-beat walkSyllables stays the legacy fallback.
-      const syllables = rawLine
-        ? walkLyricBeatsFromRawLine(score, lyricsTrackIndex, rawLine)
-        : walkLyricBeats(score, lyricsTrackIndex, lyricsLineIndex);
-      const written = groupIntoLines(syllables, lyricLineBreaks).flat();
-      const order = playbackOrderOf(score, tickCache);
-      const placed = unrollSyllables(written, order.masterBarStarts, order.plays);
+      const { placed, order } = placeSongLyrics(song, score, tickCache, lyricsTrackIndex, lyricsLineIndex, lyricLineBreaks);
       const measures = playbackMeasureBoundaries(order.plays);
       // The horizontal view's lyrics band (above the tab) replaces the
       // single-line ticker, from the same placed syllable stream; the
@@ -379,7 +372,7 @@ export function ensurePlaybackEngine(
             containers.overlayContainer,
             { unit: 'tick', measures, followFontSizePreference: true },
           )
-        : createLyricsOverlay(api, groupPlacedIntoLines(placed, lyricLineBreaks), containers.overlayContainer, { measures });
+        : createLyricsOverlay(api, groupPlacedIntoLines(placed, lyricLineBreaks, passLineBreaksOf(song)), containers.overlayContainer, { measures });
       state!.overlay.setVisible(state!.showOverlay);
     });
   } else if (isLyricsPart && horizontal) {
@@ -394,17 +387,11 @@ export function ensurePlaybackEngine(
       const lyricsTrackIndex = song.lyricsTrackIndex;
       const lyricsLineIndex = song.lyricsLineIndex;
       const lyricLineBreaks = song.lyricLineBreaks;
-      const rawLine = song.lyricsRawLine;
       api.midiLoad.on(() => {
         const score = api.score;
         const tickCache = api.tickCache;
         if (state!.overlay || !score || !tickCache) return;
-        const syllables = rawLine
-          ? walkLyricBeatsFromRawLine(score, lyricsTrackIndex, rawLine)
-          : walkLyricBeats(score, lyricsTrackIndex, lyricsLineIndex);
-        const written = groupIntoLines(syllables, lyricLineBreaks).flat();
-        const order = playbackOrderOf(score, tickCache);
-        const placed = unrollSyllables(written, order.masterBarStarts, order.plays);
+        const { placed, order } = placeSongLyrics(song, score, tickCache, lyricsTrackIndex, lyricsLineIndex, lyricLineBreaks);
         state!.overlay = createHorizontalLyricsBand(
           api,
           placed.map((s) => ({ text: s.text, at: s.tickPosition })),
@@ -877,6 +864,44 @@ export function ensurePlaybackEngine(
  * itself hasn't fired yet (self-healing rather than order-dependent).
  */
 /** Destroys the live engine (stopping any playback) and resets the store's engineReady flag so the loading indicator reappears for the next engine. */
+/**
+ * The song's lyrics placed on the playback timeline, for the in-tab ticker and
+ * both horizontal lyrics bands: GP-semantics dispatch from the published raw
+ * line when present (feedback F001; per-beat walkSyllables stays the legacy
+ * fallback), regrouped into the song's lines, then unrolled over alphaTab's
+ * playback order (`api.tickCache`). The song's per-pass lyric lines
+ * (`lyricsPassLines`, feature per-pass-lyrics) are dispatched the same way,
+ * each from its own start bar, so a repeated bar's later pass shows its own
+ * words — the same `unrollSyllables` call the pipeline's `.lrc` makes.
+ */
+function placeSongLyrics(
+  song: CatalogSong,
+  score: at.model.Score,
+  tickCache: Parameters<typeof playbackOrderOf>[1],
+  lyricsTrackIndex: number,
+  lyricsLineIndex: number,
+  lyricLineBreaks: number[],
+): { placed: PlacedSyllable[]; order: PlaybackOrder } {
+  const rawLine = song.lyricsRawLine;
+  const syllables = rawLine
+    ? walkLyricBeatsFromRawLine(score, lyricsTrackIndex, rawLine, song.lyricsRawLineStartBar ?? 0)
+    : walkLyricBeats(score, lyricsTrackIndex, lyricsLineIndex);
+  const written = groupIntoLines(syllables, lyricLineBreaks).flat();
+  const passLines: PassLyricLine[] = rawLine
+    ? (song.lyricsPassLines ?? []).map((pass) => ({
+        line: pass.line,
+        syllables: walkLyricBeatsFromRawLine(score, lyricsTrackIndex, pass.rawLine, pass.startBar),
+      }))
+    : [];
+  const order = playbackOrderOf(score, tickCache);
+  return { placed: unrollSyllables(written, order.masterBarStarts, order.plays, passLines), order };
+}
+
+/** Each per-pass lyric line's own display-line breaks, keyed by its GP line index (`groupPlacedIntoLines`). */
+function passLineBreaksOf(song: CatalogSong): Map<number, number[]> {
+  return new Map((song.lyricsPassLines ?? []).map((pass) => [pass.line, pass.lineBreaks]));
+}
+
 function destroyEngine(): void {
   if (!state) return;
   // api.destroy() only tears down alphaTab's own DOM/synth — the lyrics
@@ -1006,7 +1031,7 @@ export function setEngineTheme(theme: Theme): void {
   if (!state.isLyricsPart) setTheme(state.api, state.theme);
 }
 
-/** Applies the personal metronome preference to the live engine (visible or headless alike); no-op when no engine is active — same contract as setEngineTheme. */
+/** Applies the personal audible-metronome preference to the live engine (visible or headless alike); no-op when no engine is active — same contract as setEngineTheme. */
 export function setEngineMetronome(enabled: boolean): void {
   if (!state) return;
   state.api.metronomeVolume = enabled ? 1 : 0;
@@ -1044,9 +1069,27 @@ export function setEngineLyricsTickerScroll(scroll: LyricsTickerScroll): void {
   state?.overlay?.setScroll(scroll);
 }
 
-/** Applies the personal "Measure markers" preference to the live overlay (if one exists); no-op otherwise — same contract as setEngineMetronome. */
-export function setEngineMeasureMarkersVisible(visible: boolean): void {
-  state?.overlay?.setMeasureMarkersVisible(visible);
+/**
+ * Applies a bars-per-row change to the live tab (ui.md Settings › View,
+ * feedback-settings-playback-and-view-tabs-5d21 F004: everyone follows the
+ * host's layout live, and a personal change shows at once): alphaTab's own
+ * `display.barsPerRow` (-1 is Auto) plus `updateSettings()`/`render()`, the
+ * same idiom as the horizontal view's scale fit (Principle V), with no engine
+ * rebuild. No-op without a visible paged renderer: the Lyrics part has no
+ * staff and the horizontal view has no rows.
+ */
+export function setEngineBarsPerRow(barsPerRow: number | null): void {
+  if (!state || state.isLyricsPart || state.horizontal) return;
+  const value = barsPerRow ?? -1;
+  if (state.api.settings.display.barsPerRow === value) return;
+  state.api.settings.display.barsPerRow = value;
+  state.api.updateSettings();
+  if (state.scoreLoaded) state.api.render();
+}
+
+/** Applies the personal "Measure markers" preference (bar line, bar number) to the live overlay (if one exists); no-op otherwise — same contract as setEngineMetronome. */
+export function setEngineMeasureMarkers(markers: MeasureMarkers): void {
+  state?.overlay?.setMeasureMarkers(markers);
 }
 
 export function setEngineTrackMute(trackIndex: number, muted: boolean): void {

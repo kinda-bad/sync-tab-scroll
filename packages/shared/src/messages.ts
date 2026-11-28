@@ -1,4 +1,4 @@
-import type { CatalogSong, Catalogue, ReadinessStatus, SelectedPart, Session } from './index.js';
+import type { CatalogSong, Catalogue, HostBarsPerRow, ReadinessStatus, SelectedPart, Session } from './index.js';
 
 export type ClientMessage =
   | { type: 'session-create'; displayName: string }
@@ -15,7 +15,9 @@ export type ClientMessage =
   | { type: 'playback-control'; action: 'start' | 'pause' | 'resume' | 'stop' | 'seek'; tickPosition?: number }
   | { type: 'lobby-cursor-set'; tickPosition: number | null }
   | { type: 'spotlight-mode-set'; enabled: boolean }
-  | { type: 'bars-per-row-set'; barsPerRow: number | null }
+  // Host's "Everyone follows my bars per row": the host's own choice while on,
+  // null to turn it off (Session.hostBarsPerRow).
+  | { type: 'bars-per-row-set'; hostBarsPerRow: HostBarsPerRow | null }
   | { type: 'early-stop-set'; tickPosition: number | null }
   // Host-only start marker (per-song-default-start-point): a 1-based bar, or
   // null to clear it so Stop returns to bar 1.

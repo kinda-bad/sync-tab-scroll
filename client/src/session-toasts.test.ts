@@ -187,7 +187,11 @@ describe('session toasts (ui.md States, Lobby toasts)', () => {
       t.update(next);
       next = { ...next, spotlightMode: true };
       t.update(next);
-      next = { ...next, hostBarsPerRow: 4 };
+      next = { ...next, hostBarsPerRow: { barsPerRow: 4 } };
+      t.update(next);
+      next = { ...next, hostBarsPerRow: { barsPerRow: 5 } };
+      t.update(next);
+      next = { ...next, hostBarsPerRow: { barsPerRow: null } };
       t.update(next);
       next = { ...next, hostBarsPerRow: null };
       t.update(next);
@@ -199,11 +203,21 @@ describe('session toasts (ui.md States, Lobby toasts)', () => {
         'Host set the start marker to bar 2',
         'Host moved the lobby cursor to bar 2',
         'Host turned Spotlight on',
-        'Host set everyone to 4 bars per row',
+        "Everyone now follows the host's bars per row (4)",
+        'Host set everyone to 5 bars per row',
+        "Host set everyone's bars per row to Auto",
         'Host gave everyone their own bars per row back',
         'Host turned the count-in on',
         'Host switched to the recording',
       ]);
+    });
+
+    it('says nothing when a host change turns Everyone follows me off', () => {
+      const t = setup('carol');
+      const s = session({ hostBarsPerRow: { barsPerRow: 4 } });
+      t.update(s);
+      t.update({ ...s, hostId: 'bob', hostBarsPerRow: null, participants: s.participants.map((p) => ({ ...p, role: p.id === 'bob' ? 'host' : 'member' })) });
+      expect(t.pushed).toEqual([]);
     });
 
     it('shows nothing to the host who made the change', () => {

@@ -154,6 +154,24 @@ export interface Catalogue {
   public: boolean;
 }
 
+/**
+ * One extra GP lyric line of a song's lyrics track (datamodel.md
+ * PassLyricRawLine, feature per-pass-lyrics). Guitar Pro's convention: on a
+ * repeat, lyric line k (0-based) is sung on pass k. Dispatched like
+ * `lyricsRawLine` (GP semantics), from its own start bar; on pass k of a bar
+ * where it has syllables, they replace the song line's (`unrollSyllables`).
+ */
+export interface PassLyricRawLine {
+  /** 0-based GP lyric line index, which is also the 0-based pass it is sung on. */
+  line: number;
+  /** The raw, un-dispatched line text, GP hyphen/`+` conventions intact. */
+  rawLine: string;
+  /** 0-based bar index its dispatch starts at (GPIF `<Offset>`). */
+  startBar: number;
+  /** Syllable count per display line (the line's own newlines), like `lyricLineBreaks`. */
+  lineBreaks: number[];
+}
+
 export interface CatalogSong {
   /** Stable song slug, matches the catalog directory name. */
   id: string;
@@ -176,6 +194,8 @@ export interface CatalogSong {
   lyricsRawLine?: string;
   /** The raw line's start-bar offset (GPIF `<Offset>`); omitted when 0. */
   lyricsRawLineStartBar?: number;
+  /** The lyrics track's other non-empty GP lyric lines, sung on later passes of a repeat (feature per-pass-lyrics, datamodel.md). Omitted when the track has none. */
+  lyricsPassLines?: PassLyricRawLine[];
   /**
    * Client-fetchable URL path to the song's operator-supplied `recording.mp3`
    * (same on-disk→URL rewrite as `gpFilePath`). Null when the song directory has
@@ -226,6 +246,16 @@ export interface PlaybackState {
   serverTimestamp: number;
 }
 
+/**
+ * The host's own bars-per-row choice, shared with everyone while the host's
+ * "Everyone follows my bars per row" toggle is on (`Session.hostBarsPerRow`,
+ * the `bars-per-row-set` message). `barsPerRow: null` is Auto (alphaTab's own
+ * wrapping), the same meaning as the personal preference's null.
+ */
+export interface HostBarsPerRow {
+  barsPerRow: number | null;
+}
+
 export interface Session {
   /** Short join code, shown to participants. */
   code: string;
@@ -253,8 +283,16 @@ export interface Session {
   pendingHostRequest: string | null;
   /** `Catalogue.id` values this session's host has successfully unlocked (`catalogue-unlock`, infrastructure.md). Only ever private catalogue ids; public catalogues need no entry. Starts empty; per-session, never persisted. */
   unlockedCatalogueIds: string[];
-  /** Host-mandated bars-per-row layout pin; `null` means no pin (each participant's own personal preference applies instead). Host-only, same pattern as `countInEnabled`/`spotlightMode`. Resets to `null` when the selected song changes. */
-  hostBarsPerRow: number | null;
+  /**
+   * The host's "Everyone follows my bars per row" toggle
+   * (feedback-settings-playback-and-view-tabs-5d21 F004): while on, the host's
+   * own bars-per-row choice, which every participant's layout follows live;
+   * `null` while off (each participant's own personal preference applies).
+   * Host-only, same pattern as `countInEnabled`/`spotlightMode`. Kept across a
+   * song change (it's the host's layout, not a per-song pin); turned off when
+   * host privileges move to someone else.
+   */
+  hostBarsPerRow: HostBarsPerRow | null;
   /** Host-set tick position past which playback auto-stops for everyone; `null` means no early-stop point is set. Host-only, same pattern as `countInEnabled`/`spotlightMode`. Resets to `null` when the selected song changes. */
   earlyStopTick: number | null;
   /**

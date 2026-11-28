@@ -2030,6 +2030,83 @@ Expected sha256 after the patch:
 
 Originals: Low `.gp` `f8a2c139…5e65`, Lazy Eye `.gp` `f77a3aeb…92ff`.
 
+## kinda-bad-ii/the-all-american-rejects-dirty-little-secret: pass 2 of bars 90–92 (prepared 2026-11-28, not applied)
+
+**Why.** The 2026-11-27 patch (above) dropped the six words sung on the
+repeat's second pass of bars 90–92, because the app could show only one set
+of words per written bar. Per-pass lyric lines (feature per-pass-lyrics) now
+let a later pass have its own words, using Guitar Pro's convention: on a
+repeat, lyric line k (0-based) is sung on pass k.
+
+**Change** (on top of the 2026-11-27 patch; nothing else in the song changes):
+1. **.gp:** track 0's second `<Lyrics><Line>` (GP's "line 2", index 1) gets
+   the six words, recovered verbatim from the pre-patch raw line (`829f94f`)
+   with its hyphenation, preceded by one `+` hold. Its `<Offset>` goes from 0
+   to 89, the 0-based index of bar 90. Made with
+   `tools/catalog-patches/gp-set-lyric-line.py`, which refuses unless the line
+   is empty. The text is `line2-pass2.txt` in the prepared folder.
+2. **Placement:** the 2026-11-27 alignment found the pass-2 words on the same
+   beats as the matching words in bars 86–87, so they mirror those: bar 90's
+   first beat is a hold (the end of the previous word, sung in ending 1), the
+   three one-syllable words take bar 90's other quarters, and the remaining six
+   syllables take all six notes of bar 91. Bar 92 (the held whole note) is
+   played on both passes, but line 2 has no syllable there, so pass 2 keeps
+   the song line's (only the hold). The endings (bars 93 and 94) are each
+   played once, so they never read line 2.
+   The three-syllable word keeps the pre-patch line's hyphenation; bars 86–87
+   split the same word differently. That is a guess, and either split places
+   the same syllable count on the same notes.
+3. **meta.json and lyrics.lrc:** regenerated with `extract-lyrics` on a copy
+   that kept the existing `meta.json`. `meta.json` gains `lyricsPassLines`
+   (and the pipeline's usual `trackNames` and key order). In `lyrics.lrc` the
+   pass-2 entry now carries the pass-2 words, starting at 02:35.42 (bar 90's
+   second beat) instead of 02:35.00. Three nearby entries take the raw line's
+   text with its `+` holds and hyphens instead of the text kept by
+   `rebuild-lrc.ts` yesterday; the lyric sheet cleans both to the same words.
+   Every timestamp is unchanged except that one start.
+
+**Check** (pipeline's own parser, placed with `unrollSyllables`):
+- 294 placed syllables, against 295 before. Exactly 10 removed (pass 1's words
+  shown on pass 2 of bars 90–91) and 9 added (the six words on line 2, at
+  90:960, 90:1920, 90:2880 and every note of bar 91). Nothing else moved.
+- Pass 1 of bars 90–92 and the ending bars 93 and 94 are identical, ticks and
+  text.
+
+**Hashes** (prepared in
+`catalog-originals/kinda-bad-ii/the-all-american-rejects-dirty-little-secret/per-pass-2026-11-28/`):
+
+| | before (catalog `63e1237`) | after |
+|---|---|---|
+| .gp | `bf33bb5cd686556f34a8a64408cf64b0613d153136f5bb49539262467d28607d` | `9d1c25c1164bebdb36a420e014ea52a9b9a7999b99baaf75c6343f109b479694` (gpif `0145aa9d36b8bc858f4c521296f50c4a12cc035bc091ff6863d65438cc4059e7`) |
+| meta.json | `9e81c65b4a0936a83daa58fdba9a4ffe504bdc78f6d5d35e6542a85c28915b6a` | `e6616c053ef02ee2dc29caafd72b2b718e93638118c541014c6ec99dde5f33c4` |
+| lyrics.lrc | `b6f9f935685908050fcce89162ce2e12c398d66aecc1aab869a4ad28c4a8a796` | `97358cf03fad0a80a03f1004eb9433b715574c197168939160af245f53f979ac` |
+
+**Apply** (after this app change is deployed): copy the prepared `.gp`,
+`meta.json` and `lyrics.lrc` over the song's files in `catalog/`, after
+checking the "before" hashes. **Listen to:** bars 90–92, second pass.
+
+**Revision b — the second ending's first two lines start on time (prepared
+2026-11-28, supersedes the folder above).** By ear, the two lines after the
+jump to the "2." ending (bar 94) highlighted late. Cause: track 0 had a
+dotted-half rest over 94:1–3, so the first line could only start on the 94:4
+pickup (+1.2 s), and holds from the 2026-11-27 AFK patch pushed the second
+line to 96:1.5 (+2.1 s). The vocal stem shows both lines sung across bars
+94–95, laid out like chorus 1's bars 33–34. Changes, on top of the files
+above: track 0 bar 94's rest becomes four eighths and a quarter (MIDI 62 63
+62 63 62, copied from bar 33 without its per-beat lyrics); the four holds
+inside those two lines move to the end of the second line (12 holds over
+bars 96–97); `meta.json` and `lyrics.lrc` regenerated (only
+`lyricsRawLine` and those two lines' times change). Starts are now −0.1 s
+and 0.0 s from the singing. Placed syllables: 294 before and after, only
+syllables 264–276 move (into bars 94–95); count 285 equals the sum of
+`lyricLineBreaks`; only track 0 bar 94 changes in the beat diff. Not #58:
+the current catalog files place these syllables on the same ticks. Folder:
+`catalog-originals/kinda-bad-ii/the-all-american-rejects-dirty-little-secret/per-pass-2026-11-28b/`.
+sha256: `.gp` d2ce7a4692caef3969b4c90569983971957906bf36d841ffdd8835d672fdf145,
+`meta.json` 8d4de51a909d83aadbc4635707ab203ddad803b29446efd0bceeed44c50b0ffd,
+`lyrics.lrc` a686ceabb905f94f58e9a0b13fece0fe25a650f9dec937ef052ba1f70ef84c09.
+Apply these instead of the folder above. **Listen to:** bars 94–97.
+
 **Patch 4 — vocal pickup notes before bars 48 and 52 (applied 2026-11-28).**
 
 *Why:* after Patch 2, the pickup words at the start of bars 48 and 52 shared

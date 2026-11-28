@@ -56,7 +56,7 @@ for (const width of [360, 390]) {
 
     test('host in Playback with the beat widget showing: one row, nothing clipped', async ({ mount, page }) => {
       await mount(AppHarness);
-      await page.evaluate(() => localStorage.setItem('sync-tab-scroll:metronome', 'on'));
+      await page.evaluate(() => localStorage.setItem('sync-tab-scroll:metronome-visual', 'on'));
       await setStore(page, 'playback', session('playback'));
       // Force the beat widget's playback mode on, as the engine would mid-song.
       await page.evaluate(() =>
@@ -68,7 +68,7 @@ for (const width of [360, 390]) {
           beatDurationMs: 500,
         }),
       );
-      // The metronome store was read at module load; flip it as Settings would.
+      // The visual metronome store was read at module load; flip it as Settings would.
       await page.evaluate(() => (window as unknown as { __metronomeStore: { set: (v: boolean) => void } }).__metronomeStore.set(true));
       await expect(page.locator('.bar .beat-widget')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();

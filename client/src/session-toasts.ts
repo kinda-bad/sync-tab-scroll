@@ -84,10 +84,22 @@ function settingMessages(prev: Session, next: Session, bars: BarTickMap | null):
   if (prev.spotlightMode !== next.spotlightMode) {
     out.push({ key: 'setting:spotlight', message: `Host turned Spotlight ${next.spotlightMode ? 'on' : 'off'}` });
   }
-  if (prev.hostBarsPerRow !== next.hostBarsPerRow) {
+  // "Everyone follows me" (settings tidy-up F004): null is off; on, it
+  // carries the host's own choice, where a null barsPerRow is Auto.
+  const before = prev.hostBarsPerRow;
+  const after = next.hostBarsPerRow;
+  if (before?.barsPerRow !== after?.barsPerRow || (before === null) !== (after === null)) {
+    const rows = (n: number | null) => (n === null ? 'Auto' : String(n));
     out.push({
       key: 'setting:bars-per-row',
-      message: next.hostBarsPerRow === null ? 'Host gave everyone their own bars per row back' : `Host set everyone to ${next.hostBarsPerRow} bars per row`,
+      message:
+        after === null
+          ? 'Host gave everyone their own bars per row back'
+          : before === null
+            ? `Everyone now follows the host's bars per row (${rows(after.barsPerRow)})`
+            : after.barsPerRow === null
+              ? "Host set everyone's bars per row to Auto"
+              : `Host set everyone to ${after.barsPerRow} bars per row`,
     });
   }
   if (prev.countInEnabled !== next.countInEnabled) {
@@ -160,7 +172,9 @@ export function createSessionToaster(push: ToastPush, now: () => number = () => 
       }
     }
 
-    if (!isHost) {
+    // A host change turns "Everyone follows me" off on its own: not news
+    // from the host.
+    if (!isHost && before.hostId === next.hostId) {
       for (const { key, message } of settingMessages(before, next, ctx.bars)) toast(key, message);
     }
   }

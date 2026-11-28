@@ -72,13 +72,13 @@ test('host-only sections carry a "Host" badge, shown to non-hosts too', async ({
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1', barTicks: EIGHT_BARS } });
 
   await component.getByRole('button', { name: 'Playback', exact: true }).click();
-  for (const name of ['Start marker', 'Early stop point', 'Lobby cursor']) {
+  for (const name of ['Start marker', 'Count-in', 'Early stop point', 'Lobby cursor', 'Spotlight mode']) {
     await expect(component.locator('.section-label', { hasText: name }).locator('.host-badge')).toHaveText('Host');
   }
-  await expect(component.getByText('Only the host can change this.')).toHaveCount(3);
+  // One note for the whole tab, not one per section (F002).
+  await expect(component.getByText('Only the host can change these.')).toHaveCount(1);
 
   await component.getByRole('button', { name: 'Audio', exact: true }).click();
-  await expect(component.locator('.section-label', { hasText: 'Count-in' }).locator('.host-badge')).toHaveText('Host');
   // Personal settings carry no badge.
   await expect(component.locator('.section-label', { hasText: 'Metronome' }).locator('.host-badge')).toHaveCount(0);
 });
@@ -87,16 +87,17 @@ test('the View tab holds two orthogonal theme controls, for any participant', as
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
 
   await component.getByRole('button', { name: 'View' }).click();
-  await expect(component.getByText(/Theme: (Riot|Cyberpunk|Mono)/)).toBeVisible();
+  await expect(component.getByRole('combobox', { name: 'Theme' })).toBeVisible();
   await expect(component.getByText(/Light mode|Dark mode/)).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
-// Two orthogonal theme controls (brand.md Themes, ui.md Preferences): a
-// theme-family picker (riot/cyberpunk/mono, a cycle) and the existing
-// light/dark toggle, computing one of 6 flat `data-theme` values. Each control must act
-// independently of the other, and the combined value must persist across a
-// simulated reload (re-reading localStorage, same as theme.ts's own
+// Two orthogonal theme controls (brand.md Themes, ui.md Settings View): a
+// theme dropdown listing every theme (feedback-settings-playback-and-view-
+// tabs-5d21 F003) and the light/dark toggle, computing one of 6 flat
+// `data-theme` values. Each control must act independently of the other,
+// and the combined value must persist across a simulated reload
+// (re-reading localStorage, same as theme.ts's own
 // loadStoredTheme/persistTheme round-trip).
 // ---------------------------------------------------------------------------
 
@@ -110,13 +111,12 @@ const THEME_COMBINATIONS: Array<{ family: 'Riot' | 'Cyberpunk' | 'Mono'; mode: '
 ];
 
 for (const { family, mode, expected } of THEME_COMBINATIONS) {
-  test(`selecting theme-family=${family} + mode=${mode} produces data-theme='${expected}' and persists it`, async ({ mount, page }) => {
-    // Start from a known baseline (riot/dark) so every combination is
-    // reached by an explicit number of clicks, not assumed default state.
-    // Also set `data-theme` directly, mirroring main.ts's own bootstrap
-    // (`applyTheme(loadStoredTheme() ?? 'dark')` runs before any view
-    // mounts in the real app) — the modal itself never calls `applyTheme`
-    // on mount, only in response to a click.
+  test(`selecting theme=${family} + mode=${mode} produces data-theme='${expected}' and persists it`, async ({ mount, page }) => {
+    // Start from a known baseline (riot/dark). Also set `data-theme`
+    // directly, mirroring main.ts's own bootstrap (`applyTheme(
+    // loadStoredTheme() ?? 'dark')` runs before any view mounts in the real
+    // app) — the modal itself never calls `applyTheme` on mount, only in
+    // response to a change.
     await page.evaluate(() => {
       localStorage.setItem('sync-tab-scroll:theme', 'dark');
       document.documentElement.dataset.theme = 'dark';
@@ -124,16 +124,9 @@ for (const { family, mode, expected } of THEME_COMBINATIONS) {
     const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
     await component.getByRole('button', { name: 'View' }).click();
 
-    // The family button cycles Riot → Cyberpunk → Mono → Riot.
-    if (family !== 'Riot') {
-      await component.getByText('Theme: Riot').click();
-    }
-    if (family === 'Mono') {
-      await component.getByText('Theme: Cyberpunk').click();
-    }
+    await component.getByRole('combobox', { name: 'Theme' }).selectOption({ label: family });
     if (mode === 'Light') {
-      // Buttons are labeled with the mode a click switches *to* — starting
-      // from the 'dark' baseline, that button reads "Light mode".
+      // The mode button is labeled with the mode a click switches *to*.
       await component.getByText('Light mode').click();
     }
 
@@ -142,58 +135,57 @@ for (const { family, mode, expected } of THEME_COMBINATIONS) {
     const stored = await page.evaluate(() => localStorage.getItem('sync-tab-scroll:theme'));
     expect(stored).toBe(expected);
 
-    // Simulated reload: unmount, reset `data-theme` off, then a fresh
-    // mount + bootstrap re-reads localStorage the same way main.ts's own
-    // bootstrap does (loadStoredTheme() ?? 'dark') — Playwright CT mounts
-    // don't survive a real page.reload(), so this is the closest
-    // equivalent; must unmount the first component first, since a second
-    // mount() call appends rather than replaces.
+    // Simulated reload: Playwright CT mounts don't survive a real
+    // page.reload(), so unmount and mount fresh, and check the dropdown
+    // reads the stored theme back.
     await component.unmount();
-    await page.evaluate(() => {
-      document.documentElement.dataset.theme = '';
-    });
-    const reloadedTheme = await page.evaluate(() => localStorage.getItem('sync-tab-scroll:theme'));
-    await page.evaluate((t) => {
-      document.documentElement.dataset.theme = t ?? 'dark';
-    }, reloadedTheme);
     const component2 = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
     await component2.getByRole('button', { name: 'View' }).click();
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(expected);
+    await expect(component2.getByRole('combobox', { name: 'Theme' })).toHaveValue(family.toLowerCase());
   });
 }
 
-test('the theme-family picker and light/dark toggle act independently: switching mode does not reset family', async ({ mount, page }) => {
+test('the theme dropdown lists every theme', async ({ mount }) => {
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
+  await component.getByRole('button', { name: 'View' }).click();
+
+  const options = await component.getByRole('combobox', { name: 'Theme' }).locator('option').allTextContents();
+  expect(options).toEqual(['Riot', 'Cyberpunk', 'Mono']);
+  // No cycling "Theme: X" button any more.
+  await expect(component.getByRole('button', { name: /^Theme:/ })).toHaveCount(0);
+});
+
+test('the theme dropdown and light/dark toggle act independently: switching mode does not reset the theme', async ({ mount, page }) => {
   await page.evaluate(() => localStorage.setItem('sync-tab-scroll:theme', 'cyberpunk-dark'));
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
   await component.getByRole('button', { name: 'View' }).click();
 
-  await expect(component.getByText('Theme: Cyberpunk')).toBeVisible();
+  const select = component.getByRole('combobox', { name: 'Theme' });
+  await expect(select).toHaveValue('cyberpunk');
   await component.getByText('Light mode').click();
 
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('cyberpunk-light');
-  await expect(component.getByText('Theme: Cyberpunk')).toBeVisible();
+  await expect(select).toHaveValue('cyberpunk');
 });
 
-test('the theme-family picker cycles Riot → Cyberpunk → Mono → Riot, keeping the mode', async ({ mount, page }) => {
+test('picking a theme from the dropdown keeps the light/dark mode', async ({ mount, page }) => {
   await page.evaluate(() => localStorage.setItem('sync-tab-scroll:theme', 'light'));
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
   await component.getByRole('button', { name: 'View' }).click();
 
-  await component.getByText('Theme: Riot').click();
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('cyberpunk-light');
-  await component.getByText('Theme: Cyberpunk').click();
+  const select = component.getByRole('combobox', { name: 'Theme' });
+  await select.selectOption('mono');
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('mono-light');
-  await expect(component.getByText('Theme: Mono')).toBeVisible();
-  await component.getByText('Theme: Mono').click();
+  await select.selectOption('riot');
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
 });
 
-test('a stored Mono theme shows as "Theme: Mono" and keeps its family when the mode changes', async ({ mount, page }) => {
+test('a stored Mono theme shows as Mono in the dropdown and keeps it when the mode changes', async ({ mount, page }) => {
   await page.evaluate(() => localStorage.setItem('sync-tab-scroll:theme', 'mono-dark'));
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
   await component.getByRole('button', { name: 'View' }).click();
 
-  await expect(component.getByText('Theme: Mono')).toBeVisible();
+  await expect(component.getByRole('combobox', { name: 'Theme' })).toHaveValue('mono');
   await component.getByText('Light mode').click();
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('mono-light');
 });
@@ -211,34 +203,60 @@ test('Playback tab: a member sees the lobby cursor as a bar, and no control they
   await expect(component.getByRole('button', { name: 'Set lobby cursor' })).toHaveCount(0);
   await expect(component.getByRole('button', { name: /Spotlight mode/ })).toHaveCount(0);
   await expect(component.getByRole('spinbutton')).toHaveCount(0);
-
-  await component.getByRole('button', { name: 'Audio' }).click();
-  await expect(component.getByText('Count-in is off for everyone. Only the host can change this.')).toBeVisible();
+  await expect(component.getByText('Count-in is off for everyone.')).toBeVisible();
   await expect(component.getByRole('button', { name: /Count-in:/ })).toHaveCount(0);
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
   expect(sent).toEqual([]);
 });
 
-test('Playback tab: the host sees lobby-cursor and Spotlight controls; Count-in and Metronome sit together under Audio', async ({ mount }) => {
+// feedback-settings-playback-and-view-tabs-5d21 F002/F008: the Playback tab
+// runs in the order of a run-through (where it starts, the count-in before
+// it, where it stops, then pointing at a bar), with Count-in moved here from
+// Audio and Spotlight mode its own section.
+test('Playback tab: sections run Start marker, Count-in, Early stop point, Lobby cursor, Spotlight mode', async ({ mount }) => {
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
+
+  await component.getByRole('button', { name: 'Playback' }).click();
+  const labels = await component.locator('.section-label').evaluateAll((els) => els.map((e) => e.firstChild?.textContent?.trim() ?? ''));
+  expect(labels).toEqual(['Start marker', 'Count-in', 'Early stop point', 'Lobby cursor', 'Spotlight mode']);
+});
+
+test('Playback tab: the host sees lobby-cursor, Spotlight and Count-in controls; Audio keeps the metronome but not Count-in', async ({ mount }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
 
   await component.getByRole('button', { name: 'Playback' }).click();
   await expect(component.getByText('Set lobby cursor')).toBeVisible();
   await expect(component.getByText('Clear', { exact: true })).toBeVisible();
   await expect(component.getByText(/Spotlight mode:/)).toBeVisible();
-  await expect(component.getByText(/Count-in:/)).toHaveCount(0);
+  await expect(component.getByRole('button', { name: /Count-in:/ })).toBeVisible();
 
   await component.getByRole('button', { name: 'Audio' }).click();
-  await expect(component.getByText(/Count-in:/)).toBeVisible();
-  await expect(component.getByText(/Metronome:/)).toBeVisible();
+  await expect(component.getByText(/Count-in/)).toHaveCount(0);
+  await expect(component.getByRole('group', { name: 'Metronome' })).toBeVisible();
+});
+
+// feedback-settings-playback-and-view-tabs-5d21 F001: each bar input says
+// it takes a measure, with a visible label tied to the input.
+test('Playback tab: every bar input has a visible "Measure" label tied to it', async ({ mount }) => {
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
+  await component.getByRole('button', { name: 'Playback' }).click();
+
+  const labels = component.locator('label', { hasText: /^Measure$/ });
+  await expect(labels).toHaveCount(3);
+  for (const label of await labels.all()) {
+    await expect(label).toBeVisible();
+    const id = await label.getAttribute('for');
+    expect(id).toBeTruthy();
+    await expect(component.locator(`input#${id}[type="number"]`)).toBeVisible();
+  }
 });
 
 test('Playback tab: the host sets the lobby cursor by bar, sent as that bar\'s start tick', async ({ mount, page }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
   await component.getByRole('button', { name: 'Playback' }).click();
 
-  await component.getByRole('spinbutton', { name: 'Lobby cursor bar' }).fill('5');
+  await component.getByRole('spinbutton', { name: 'Lobby cursor measure' }).fill('5');
   await component.getByRole('button', { name: 'Set lobby cursor' }).click();
   await page.waitForTimeout(300);
 
@@ -250,7 +268,7 @@ test('Playback tab: with no song loaded on this device, the bar inputs are disab
   const component = await mount(SettingsModalHarness, { props: { session: baseSession({ lobbyCursorTick: 960 }), selfParticipantId: 'host-1' } });
   await component.getByRole('button', { name: 'Playback' }).click();
 
-  await expect(component.getByRole('spinbutton', { name: 'Lobby cursor bar' })).toBeDisabled();
+  await expect(component.getByRole('spinbutton', { name: 'Lobby cursor measure' })).toBeDisabled();
   await expect(component.getByRole('button', { name: 'Set lobby cursor' })).toBeDisabled();
   await expect(component.getByRole('button', { name: 'Set early-stop point' })).toBeDisabled();
   await expect(component.getByText(/Pick your part first/).first()).toBeVisible();
@@ -276,23 +294,33 @@ test('button label reflects countInEnabled', async ({ mount }) => {
     props: { session: baseSession({ countInEnabled: true }), selfParticipantId: 'host-1' },
   });
 
-  await component.getByRole('button', { name: 'Audio' }).click();
+  await component.getByRole('button', { name: 'Playback' }).click();
   await expect(component.getByText('Count-in: On')).toBeVisible();
 });
 
 // --- Audio tab: personal metronome -----------------------------------------
 
-test('Audio tab: any participant sees the personal metronome toggle; clicking it persists locally and sends nothing', async ({ mount, page }) => {
+// feedback-settings-playback-and-view-tabs-5d21 F007: separate visual (the
+// beat widget) and audible (the click) metronome settings.
+test('Audio tab: any participant sees separate visual and audible metronome toggles; each persists locally and sends nothing', async ({ mount, page }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
 
   await component.getByRole('button', { name: 'Audio' }).click();
-  await expect(component.getByText('Metronome: Off')).toBeVisible();
+  const group = component.getByRole('group', { name: 'Metronome' });
+  await expect(group.getByRole('button', { name: 'Visual: Off' })).toBeVisible();
+  await expect(group.getByRole('button', { name: 'Audible: Off' })).toBeVisible();
 
-  await component.getByText('Metronome: Off').click();
-  await expect(component.getByText('Metronome: On')).toBeVisible();
+  await group.getByRole('button', { name: 'Visual: Off' }).click();
+  await expect(group.getByRole('button', { name: 'Visual: On' })).toBeVisible();
+  await expect(group.getByRole('button', { name: 'Audible: Off' })).toBeVisible();
+  expect(await page.evaluate(() => [localStorage.getItem('sync-tab-scroll:metronome-visual'), localStorage.getItem('sync-tab-scroll:metronome-audible')])).toEqual([
+    'on',
+    'off',
+  ]);
 
-  const stored = await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome'));
-  expect(stored).toBe('on');
+  await group.getByRole('button', { name: 'Audible: Off' }).click();
+  await expect(group.getByRole('button', { name: 'Audible: On' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome-audible'))).toBe('on');
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
   expect(sent).toEqual([]);
@@ -337,20 +365,40 @@ test('Lyrics tab: the lyrics ticker position control renders Top/Bottom and sele
   expect(stored).toBe('top');
 });
 
-test('Lyrics tab: the "Measure markers" toggle defaults off, persists, and sends nothing', async ({ mount, page }) => {
+// feedback-settings-playback-and-view-tabs-5d21 F005: Measure markers is two
+// settings, the bar line and the bar number.
+test('Lyrics tab: Measure markers has separate bar line and bar number toggles, both off by default, persisted, sending nothing', async ({ mount, page }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
 
   await component.getByRole('button', { name: 'Lyrics' }).click();
-  await expect(component.getByText('Measure markers: Off')).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Bar lines: Off' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Bar numbers: Off' })).toBeVisible();
 
-  await component.getByText('Measure markers: Off').click();
-  await expect(component.getByText('Measure markers: On')).toBeVisible();
+  await component.getByRole('button', { name: 'Bar lines: Off' }).click();
+  await expect(component.getByRole('button', { name: 'Bar lines: On' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Bar numbers: Off' })).toBeVisible();
 
-  const stored = await page.evaluate(() => localStorage.getItem('sync-tab-scroll:lyrics-measure-markers'));
-  expect(stored).toBe('on');
+  const stored = await page.evaluate(() => [
+    localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-line'),
+    localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-number'),
+  ]);
+  expect(stored).toEqual(['on', 'off']);
+
+  await component.getByRole('button', { name: 'Bar numbers: Off' }).click();
+  await expect(component.getByRole('button', { name: 'Bar numbers: On' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-number'))).toBe('on');
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
   expect(sent).toEqual([]);
+});
+
+test('Lyrics tab: an old "Measure markers: On" shows as both bar lines and bar numbers on', async ({ mount, page }) => {
+  await page.evaluate(() => localStorage.setItem('sync-tab-scroll:lyrics-measure-markers', 'on'));
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
+
+  await component.getByRole('button', { name: 'Lyrics' }).click();
+  await expect(component.getByRole('button', { name: 'Bar lines: On' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Bar numbers: On' })).toBeVisible();
 });
 
 // lyrics-ticker-scroll-modes: how the ticker moves, with the other lyrics
@@ -556,7 +604,7 @@ test('clicking Count-in sends count-in-set with the flipped value', async ({ mou
     props: { session: baseSession({ countInEnabled: true }), selfParticipantId: 'host-1' },
   });
 
-  await component.getByRole('button', { name: 'Audio' }).click();
+  await component.getByRole('button', { name: 'Playback' }).click();
   await component.getByText('Count-in: On').click();
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
@@ -711,9 +759,9 @@ test("the host's Playback tab bar inputs each have an accessible name", async ({
   await component.getByRole('button', { name: 'Playback' }).click();
 
   await expect(component.getByRole('spinbutton')).toHaveCount(3);
-  await expect(component.getByRole('spinbutton', { name: 'Start marker bar' })).toBeVisible();
-  await expect(component.getByRole('spinbutton', { name: 'Lobby cursor bar' })).toBeVisible();
-  await expect(component.getByRole('spinbutton', { name: 'Early stop bar' })).toBeVisible();
+  await expect(component.getByRole('spinbutton', { name: 'Start marker measure' })).toBeVisible();
+  await expect(component.getByRole('spinbutton', { name: 'Lobby cursor measure' })).toBeVisible();
+  await expect(component.getByRole('spinbutton', { name: 'Early stop measure' })).toBeVisible();
 });
 
 /**
@@ -727,7 +775,7 @@ test('rapidly clicking "Set lobby cursor" debounces to a single lobby-cursor-set
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
   await component.getByRole('button', { name: 'Playback' }).click();
 
-  const input = component.getByRole('spinbutton', { name: 'Lobby cursor bar' });
+  const input = component.getByRole('spinbutton', { name: 'Lobby cursor measure' });
   const setButton = component.getByRole('button', { name: 'Set lobby cursor' });
 
   await input.fill('2');
@@ -749,7 +797,7 @@ test('rapidly clicking "Set lobby cursor" debounces to a single lobby-cursor-set
  * feedback (feedback-settings-modal-followup-d914,
  * tasks-settings-modal-followup-bbd2 T001-T003).
  */
-test('shows a Spotlight-mode hint under the Lobby cursor group', async ({ mount }) => {
+test('shows a Spotlight-mode hint in the Spotlight mode section', async ({ mount }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1' } });
   await component.getByRole('button', { name: 'Playback' }).click();
 
@@ -934,7 +982,10 @@ test.describe('Tracks tab redesign (T004)', () => {
   });
 
   test('"Mute all" never touches count-in/metronome (no WS sends, metronome preference untouched)', async ({ mount, page }) => {
-    await page.evaluate(() => localStorage.setItem('sync-tab-scroll:metronome', 'on'));
+    await page.evaluate(() => {
+      localStorage.setItem('sync-tab-scroll:metronome-visual', 'on');
+      localStorage.setItem('sync-tab-scroll:metronome-audible', 'on');
+    });
     const component = await mount(SettingsModalHarness, { props: { session: trackSession(), selfParticipantId: 'member-1' } });
     await component.getByRole('button', { name: 'Audio' }).click();
 
@@ -948,7 +999,8 @@ test.describe('Tracks tab redesign (T004)', () => {
     // session state; no count-in-set was sent either.
     const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
     expect(sent).toEqual([]);
-    expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome'))).toBe('on');
+    expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome-visual'))).toBe('on');
+    expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:metronome-audible'))).toBe('on');
   });
 });
 
@@ -1030,16 +1082,22 @@ function withParts(overrides: Partial<Session> = {}): Session {
   });
 }
 
-test('Audio tab: recording mode disables mute-all, per-part mute, and solo, with an explanatory reason', async ({ mount }) => {
+// feedback-settings-playback-and-view-tabs-5d21 F006: in recording mode the
+// parts list and Mute all are replaced by the reason, not shown disabled
+// above it.
+test('Audio tab: recording mode replaces the parts list and Mute all with an explanatory reason', async ({ mount }) => {
   const component = await mount(SettingsModalHarness, {
     props: { session: withParts({ playbackSource: 'recording' }), selfParticipantId: 'member-1', catalog: [recordingSong()] },
   });
   await component.getByRole('button', { name: 'Audio' }).click();
 
-  await expect(component.getByRole('button', { name: 'Mute all' })).toBeDisabled();
-  await expect(component.getByRole('button', { name: 'Mute Guitar' })).toBeDisabled();
-  await expect(component.getByRole('button', { name: 'Solo' }).first()).toBeDisabled();
+  await expect(component.locator('.section-label', { hasText: 'Tracks' })).toBeVisible();
   await expect(component.getByText(RECORDING_REASON)).toBeVisible();
+  await expect(component.getByRole('button', { name: /^(Mute|Unmute) all$/ })).toHaveCount(0);
+  await expect(component.getByRole('button', { name: /^(Mute|Unmute) Guitar$/ })).toHaveCount(0);
+  await expect(component.getByRole('button', { name: 'Solo' })).toHaveCount(0);
+  await expect(component.getByText('Guitar')).toHaveCount(0);
+  await expect(component.getByText("Only you don't hear muted parts — everyone else still does.")).toHaveCount(0);
 });
 
 test('Audio tab: synth mode leaves mute/solo enabled', async ({ mount }) => {
@@ -1050,29 +1108,42 @@ test('Audio tab: synth mode leaves mute/solo enabled', async ({ mount }) => {
 
   await expect(component.getByRole('button', { name: 'Mute all' })).toBeEnabled();
   await expect(component.getByRole('button', { name: 'Mute Guitar' })).toBeEnabled();
+  await expect(component.getByText(RECORDING_REASON)).toHaveCount(0);
 });
 
-// Reversed by feedback-recording-mode-metronome-lock-reconsidered-c415 F001
-// (see recording-metronome-unlock.ct.spec.ts, T021/T022): the toggle stays
-// enabled in recording mode — it still drives the beat widget visually, even
-// though alphaTab can't mix an audible click over a playing recording.
-test('Audio tab: the metronome toggle stays enabled in recording mode, with an inline note about the audio limitation', async ({ mount }) => {
+// The visual metronome stays available in recording mode
+// (feedback-recording-mode-metronome-lock-reconsidered-c415 F001, see
+// recording-metronome-unlock.ct.spec.ts); the audible one can't play over
+// the recording, so its control is replaced by a short note (F007). The
+// note doesn't name the library.
+test('Audio tab: in recording mode the audible metronome is replaced by a note; the visual one stays', async ({ mount }) => {
   const component = await mount(SettingsModalHarness, {
     props: { session: withParts({ playbackSource: 'recording' }), selfParticipantId: 'member-1', catalog: [recordingSong()] },
   });
   await component.getByRole('button', { name: 'Audio' }).click();
 
-  await expect(component.getByRole('button', { name: /Metronome:/ })).toBeEnabled();
-  await expect(component.getByText(/can't mix an audible click/)).toBeVisible();
+  await expect(component.getByRole('button', { name: /^Visual:/ })).toBeEnabled();
+  await expect(component.getByRole('button', { name: /^Audible:/ })).toHaveCount(0);
+  await expect(component.getByText("The audible metronome isn't available while playing the recording.")).toBeVisible();
+  await expect(component.getByText(/alphaTab/)).toHaveCount(0);
+});
+
+test('an old "Metronome: On" shows as both visual and audible on', async ({ mount, page }) => {
+  await page.evaluate(() => localStorage.setItem('sync-tab-scroll:metronome', 'on'));
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
+  await component.getByRole('button', { name: 'Audio' }).click();
+
+  await expect(component.getByRole('button', { name: 'Visual: On' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Audible: On' })).toBeVisible();
 });
 
 // Each Playback bar input shows its session value, and goes back to 1 when
 // that value is cleared (user, 2026-11-28: after clearing a start marker
 // "the value in the box still shows the old value. it should reset it to 1").
 for (const { name, set } of [
-  { name: 'Start marker bar', set: { startMarkerBar: 5 } },
-  { name: 'Lobby cursor bar', set: { lobbyCursorTick: 4 * BAR } },
-  { name: 'Early stop bar', set: { earlyStopTick: 5 * BAR } },
+  { name: 'Start marker measure', set: { startMarkerBar: 5 } },
+  { name: 'Lobby cursor measure', set: { lobbyCursorTick: 4 * BAR } },
+  { name: 'Early stop measure', set: { earlyStopTick: 5 * BAR } },
 ] as const) {
   test(`the ${name} input follows the session value and resets to 1 when it's cleared`, async ({ mount, page }) => {
     const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });

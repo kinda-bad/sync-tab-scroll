@@ -8,7 +8,6 @@
   import { onMount, tick } from 'svelte';
   import SettingsModal from './SettingsModal.svelte';
   import HelpAboutSections from './HelpAboutSections.svelte';
-  import LyricsVisibilitySetting from './LyricsVisibilitySetting.svelte';
   import AccountMenu from './AccountMenu.svelte';
   import { phoneLayout } from '../layout-breakpoint';
   import { accountStore, signIn, signOut, authoringModalOpen } from '../account';
@@ -236,9 +235,6 @@
             <h2 class="section-title">{shownLabel}</h2>
           {/if}
           {#if SETTINGS_SECTIONS.has(shown)}
-            {#if shown === 'lyrics'}
-              <LyricsVisibilitySetting />
-            {/if}
             <SettingsModal activeTab={shown as 'people' | 'playback' | 'view' | 'lyrics' | 'audio'} />
           {:else}
             <HelpAboutSections section={shown as 'help' | 'about'} />
