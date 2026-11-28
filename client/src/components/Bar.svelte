@@ -30,7 +30,9 @@
 <div class="hazard-wrap">
   <HazardBar fill={progress} />
 </div>
-<div class="bar-wrap" bind:this={barWrap}>
+<!-- data-tooltip-boundary: icon tooltips open above the whole Bar, never
+     over its own identity text (Tooltip.svelte). -->
+<div class="bar-wrap" bind:this={barWrap} data-tooltip-boundary>
   <div class="bar torn-edge signature-glitch signature-tape glitch-cut-edge rule-edge">
     <div class="bar-section bar-identity">
       {@render identity()}
@@ -71,10 +73,12 @@
 
   .bar {
     display: flex;
-    /* Phone widths: sections wrap upward (the wrap is anchored to the
-       bottom-pinned .bar-wrap) instead of the trailing status chips being
-       clipped off the right edge invisibly. */
-    flex-wrap: wrap;
+    /* One row at every width down to 360px (menu-consolidation,
+       phone-playback-layout-fixes item 1): the Bar holds only Song & part,
+       Menu, the host's transport and Ready, and the identity text gives
+       way (truncates, or wraps inside itself) instead of the controls
+       wrapping or being clipped. */
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-2) var(--space-4);
     min-height: var(--bar-height);
@@ -96,21 +100,39 @@
   }
 
   .bar-identity {
-    /* The 12rem basis keeps the join code / song identity readable: when
-       the controls don't fit beside it (phone widths), they wrap to their
-       own row instead of the identity ellipsizing down to nothing. */
-    flex: 1 1 12rem;
+    /* Takes what the controls leave. Its own items wrap: the song title
+       drops under the join code and Lobby status rather than squeezing
+       them (App.svelte's identity snippet). */
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    row-gap: 0;
     overflow: hidden;
   }
 
-  .bar-controls {
+  .bar-controls,
+  .bar-status {
     flex-shrink: 0;
-    flex-wrap: wrap;
   }
 
   .bar-status {
-    flex-shrink: 0;
-    flex-wrap: wrap;
     justify-content: flex-end;
+  }
+
+  /* Phone widths: tighter padding and gaps, and icon buttons trimmed to
+     their icon plus a small pad, so a host's five controls and the beat
+     widget fit beside the join code at 360px. */
+  @media (max-width: 639.98px) {
+    .bar {
+      gap: var(--space-2);
+      padding-inline: var(--space-3);
+    }
+    .bar-controls,
+    .bar-status {
+      gap: var(--space-1);
+    }
+    .bar-controls :global(.btn),
+    .bar-status :global(.btn) {
+      padding: 0.4375rem;
+    }
   }
 </style>

@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import App from '../App.svelte';
   import { clientStore } from '../store';
-  import { __getEngineStateForTesting } from '../playback-engine';
+  import { __getEngineStateForTesting, beatWidgetState } from '../playback-engine';
+  import { metronomeStore } from '../metronome-preference';
   import type { WsClient } from '../ws-client';
 
   onMount(() => {
@@ -16,6 +17,9 @@
     // Read-only handle on the engine App.svelte builds, so a CT can check
     // what the real App wiring constructed (e.g. a backing-track player).
     (window as unknown as { __getApi: () => unknown }).__getApi = () => __getEngineStateForTesting()?.api;
+    // Lets a layout CT show the beat widget without a running count-in.
+    (window as unknown as { __beatWidgetState: typeof beatWidgetState }).__beatWidgetState = beatWidgetState;
+    (window as unknown as { __metronomeStore: typeof metronomeStore }).__metronomeStore = metronomeStore;
   });
 </script>
 

@@ -763,18 +763,17 @@ test('shows a Spotlight-mode hint under the Lobby cursor group', async ({ mount 
 test.describe('phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  for (const width of [390, 360]) test(`no tab of the modal needs horizontal scrolling at ${width}px, and the tab strip stays one line`, async ({ mount, page }) => {
+  // The Menu is a full page with a section list at phone width
+  // (menu-consolidation): each section opens as its own page.
+  for (const width of [390, 360]) test(`no section of the Menu needs horizontal scrolling at ${width}px`, async ({ mount, page }) => {
     await page.setViewportSize({ width, height: 844 });
-    const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
-
-    const tabTops = await component.locator('.tab-strip .btn').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-    expect(new Set(tabTops).size).toBe(1);
-    for (const el of await component.locator('.tab-strip .btn').all()) {
-      expect(await el.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
-    }
+    await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1', barTicks: EIGHT_BARS } });
 
     for (const tab of TABS) {
-      await component.getByRole('button', { name: tab, exact: true }).click();
+      const back = page.getByRole('button', { name: 'Back to menu' });
+      if (await back.count()) await back.click();
+      await page.getByRole('button', { name: tab, exact: true }).click();
+      await expect(page.getByRole('heading', { name: tab, exact: true })).toBeVisible();
       const scrollers = await page.evaluate(() => {
         const out: string[] = [];
         for (const el of Array.from(document.querySelectorAll('*'))) {

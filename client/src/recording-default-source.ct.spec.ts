@@ -86,7 +86,7 @@ test('a session defaulted to recording builds a backing-track engine and ignores
   expect(countIn).toBe(0);
 
   // The host can still choose the synth for this song.
-  await page.getByRole('button', { name: /settings/i }).first().click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   const settings = page.getByRole('dialog');
   await settings.getByRole('button', { name: 'Audio', exact: true }).click();
   await expect(settings.getByText('Everyone hears the real recording.')).toBeVisible();

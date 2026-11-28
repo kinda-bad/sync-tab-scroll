@@ -33,6 +33,7 @@ import * as atLib from '@coderline/alphatab';
 import { beatAtTick, beatDurationMs } from './beat-clock';
 import { createDefaultStartSeeder, defaultStartTick } from './default-start';
 import { barTickMap, barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
+import { loadStoredLyricsVisible } from './lyrics-visible-preference';
 
 /** Beat state feeding the Bar's beat widget (ui.md Count-In & Metronome Beat Widget) — real beat boundaries, never a fixed-interval timer. */
 export interface BeatWidgetState {
@@ -281,14 +282,15 @@ export function ensurePlaybackEngine(
     isLyricsPart,
     trackIndex,
     theme,
-    showOverlay: true,
+    showOverlay: loadStoredLyricsVisible(),
     scoreLoaded: false,
     renderedWhileVisible: isLyricsPart,
   };
-  // A fresh engine always starts with the overlay shown (matches
-  // `showOverlay: true` above) — resets any stale `false` left over from a
-  // previous song/session (T004).
-  clientStore.update((s) => (s.lyricsOverlayVisible ? s : { ...s, lyricsOverlayVisible: true }));
+  // A fresh engine starts with the stored Show lyrics setting (Settings ›
+  // Lyrics, lyrics-visible-preference.ts; default shown), mirrored into the
+  // store so a stale value from a previous song/session never lingers (T004).
+  const initialOverlay = state.showOverlay;
+  clientStore.update((s) => (s.lyricsOverlayVisible === initialOverlay ? s : { ...s, lyricsOverlayVisible: initialOverlay }));
 
   // T019/T020 (infrastructure.md Tab Rendering): pre-warm the AudioContext
   // as soon as the api exists, well before the "Start" button's own
@@ -929,9 +931,10 @@ function markEngineReadyIfComplete(): void {
   }
 }
 
-export function toggleOverlay(): void {
+/** Show or hide the in-tab lyrics ticker (Settings › Lyrics, Show lyrics). */
+export function setEngineLyricsVisible(visible: boolean): void {
   if (!state) return;
-  state.showOverlay = !state.showOverlay;
+  state.showOverlay = visible;
   state.overlay?.setVisible(state.showOverlay);
   // Mirrors into clientStore (tasks-bottom-bar-icons-47a6.md T004) so
   // App.svelte can reactively collapse the strip's reserved
