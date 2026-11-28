@@ -29,7 +29,7 @@ test('landing chooser and create form fit a phone screen', async ({ page }) => {
   await expectNoHorizontalOverflow(page, 'landing chooser');
 
   await page.getByRole('button', { name: 'Create a session' }).click();
-  await expect(page.getByPlaceholder('Musician')).toBeVisible();
+  await expect(page.getByLabel('Your name')).toBeVisible();
   await expectNoHorizontalOverflow(page, 'landing create form');
 });
 
@@ -69,7 +69,7 @@ test('narrow (360px): lobby, member settings modal, error toast fit', async ({ p
   const member = await context.newPage();
   await member.goto('http://localhost:6001/');
   await member.getByRole('button', { name: 'Join a session' }).click();
-  await member.getByPlaceholder('Musician').fill('Member with a long name');
+  await member.getByLabel('Your name').fill('Member with a long name');
   await member.getByLabel('Session code').fill(code);
   await member.getByRole('button', { name: 'Join' }).click();
 
@@ -94,7 +94,7 @@ test('narrow (360px): lobby, member settings modal, error toast fit', async ({ p
   const toastPage = await toastCtx.newPage();
   await toastPage.goto('http://localhost:6001/');
   await toastPage.getByRole('button', { name: 'Join a session' }).click();
-  await toastPage.getByPlaceholder('Musician').fill('Nobody');
+  await toastPage.getByLabel('Your name').fill('Nobody');
   await toastPage.getByLabel('Session code').fill('XXXX');
   await toastPage.getByRole('button', { name: 'Join' }).click();
   await expect(toastPage.locator('.toast').first()).toBeVisible({ timeout: 5_000 });

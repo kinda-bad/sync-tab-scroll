@@ -36,6 +36,13 @@ form is a native `<form>` with its own `onsubmit`, so pressing Enter
 submits that form directly — no shared name field and no keydown-guessing
 between two co-located actions, since only one form is ever shown at a
 time. Both forms have a small "Back" control returning to the chooser.
+The name is optional (`default-display-name`): the input is labeled
+"Your name (optional)" with "Bill" as its placeholder, and Create
+session / Join don't wait for it (Join still needs the session code).
+Someone who leaves it blank is named by the server: the first unnamed
+person in a session is "Bill", the next "Bill II", then "Bill III" and so
+on in Roman numerals, skipping any of those names already taken in the
+session (including one somebody typed) and reusing the lowest free one.
 Persists session code + display name (e.g. to localStorage) so a refresh
 can silently rejoin, bypassing the chooser entirely when a stored session
 exists.

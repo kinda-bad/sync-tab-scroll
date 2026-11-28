@@ -6,6 +6,7 @@ import { visibleCatalog } from '../catalog-loader.js';
 import { seedHostMembershipUnlocks } from '../membership-unlock.js';
 import { sendOwnerVisibleCatalog } from '../owner-visibility.js';
 import { validateDisplayName } from '../input-validation.js';
+import { isBlankDisplayName, nextDefaultDisplayName } from '../default-display-name.js';
 
 export function handleSessionCreate(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'session-create' }>): void {
   const displayNameResult = validateDisplayName(message.displayName);
@@ -13,6 +14,8 @@ export function handleSessionCreate(ctx: HandlerContext, socket: WebSocket, mess
     ctx.connections.send(socket, { type: 'error', message: 'Display name is invalid' });
     return;
   }
+  // No name typed: the creator is the session's first "Bill" (default-display-name).
+  const displayName = isBlankDisplayName(displayNameResult.value) ? nextDefaultDisplayName([]) : displayNameResult.value;
 
   const hostId = crypto.randomUUID();
   const session = ctx.sessionStore.create(hostId);
@@ -25,7 +28,7 @@ export function handleSessionCreate(ctx: HandlerContext, socket: WebSocket, mess
 
   session.participants.push({
     id: hostId,
-    displayName: displayNameResult.value,
+    displayName,
     role: 'host',
     connectionStatus: 'connected',
     selectedPart: null,
