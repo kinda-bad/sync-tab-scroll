@@ -117,3 +117,46 @@ test('a phone in portrait gets a rotate prompt over the tab, which leaves the Ba
   await expect(page.locator('.engine-containers.horizontal')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:horizontal-view'))).toBe('off');
 });
+
+for (const size of [
+  { width: 844, height: 390 },
+  { width: 1280, height: 800 },
+]) {
+  test(`at ${size.width}x${size.height} the whole tab band, and the staff in it, sits between the hazard strip and the Bar`, async ({ mount, page }) => {
+    await page.setViewportSize(size);
+    await mount(AppHarness);
+    await enterPlayback(page);
+    await turnOnHorizontalView(page);
+    await page.waitForSelector('.engine-containers.horizontal .at-surface svg', { timeout: 20_000 });
+    await page.locator('.engine-containers.horizontal').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(1500);
+    const geometry = await page.evaluate(() => {
+      const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      return { bandBottom: rect('.tab-band').bottom, surfaceBottom: rect('.at-surface').bottom, barTop: rect('.bar-wrap').top, viewTop: rect('.engine-containers.horizontal').top };
+    });
+    expect(geometry.viewTop).toBeLessThanOrEqual(26);
+    expect(geometry.bandBottom).toBeLessThanOrEqual(geometry.barTop + 1);
+    expect(geometry.surfaceBottom).toBeLessThanOrEqual(geometry.barTop + 1);
+  });
+}
+
+// The paged view's lyrics strip at the bottom sits above the Bar, however
+// tall the Bar is (user, 2026-11-28: at phone width, where the Bar wraps
+// onto several rows, it hid part of a "One line at a time" strip).
+for (const scroll of ['line', 'glide', 'constant']) {
+  test(`at phone width the bottom lyrics strip (${scroll}) sits fully above the Bar`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate((value) => localStorage.setItem('sync-tab-scroll:lyrics-ticker-scroll', value), scroll);
+    await mount(AppHarness);
+    await enterPlayback(page);
+    await page.waitForSelector('.lyrics-overlay', { timeout: 20_000 });
+    await page.waitForTimeout(300);
+    const g = await page.evaluate(() => {
+      const strip = document.querySelector('.lyrics-overlay')!.getBoundingClientRect();
+      const bar = document.querySelector('.bar-wrap')!.getBoundingClientRect();
+      return { stripBottom: strip.bottom, barTop: bar.top, barHeight: bar.height };
+    });
+    expect(g.barHeight).toBeGreaterThan(56);
+    expect(g.stripBottom).toBeLessThanOrEqual(g.barTop);
+  });
+}

@@ -41,3 +41,10 @@ Notes for planning:
 Why: constant centering keeps the strip moving all the time, and a centered
 anchor shows only half a strip of what's coming next. Readers differ in which
 is easier to follow while playing.
+
+Added 2026-11-28 (user: the horizontal view's lyrics "look great … make the
+lyrics ticker on the original view use the same thing"): a fourth style,
+**Smooth** (`glide`), now the default. The horizontal view's lyrics band
+fills the ticker strip and glides past a fixed playhead line a quarter of
+the way in. Anchor is hidden in this style. A device that had already saved
+another style keeps it. ui.md Lyrics ticker › Scroll modes has the details.

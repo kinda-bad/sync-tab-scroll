@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import HazardBar from './HazardBar.svelte';
 
   // The one persistent bar (brand.md) — bottom-pinned, present in Lobby and
@@ -10,12 +10,27 @@
   export let identity: Snippet;
   export let controls: Snippet;
   export let status: Snippet;
+
+  // The bar's real height, as `--bar-height-live` on the root. `--bar-height`
+  // is only its min-height: padding and wrapping make the bar taller (about
+  // 68px against 56px). Layouts that must end exactly at the bar's top (the
+  // horizontal view) read the live value.
+  let barWrap: HTMLDivElement;
+  onMount(() => {
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty('--bar-height-live', `${Math.ceil(barWrap.getBoundingClientRect().height)}px`));
+    observer.observe(barWrap);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--bar-height-live');
+    };
+  });
 </script>
 
 <div class="hazard-wrap">
   <HazardBar fill={progress} />
 </div>
-<div class="bar-wrap">
+<div class="bar-wrap" bind:this={barWrap}>
   <div class="bar torn-edge signature-glitch signature-tape glitch-cut-edge rule-edge">
     <div class="bar-section bar-identity">
       {@render identity()}

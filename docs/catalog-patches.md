@@ -2084,3 +2084,84 @@ repeat, lyric line k (0-based) is sung on pass k.
 **Apply** (after this app change is deployed): copy the prepared `.gp`,
 `meta.json` and `lyrics.lrc` over the song's files in `catalog/`, after
 checking the "before" hashes. **Listen to:** bars 90–92, second pass.
+
+**Revision b — the second ending's first two lines start on time (prepared
+2026-11-28, supersedes the folder above).** By ear, the two lines after the
+jump to the "2." ending (bar 94) highlighted late. Cause: track 0 had a
+dotted-half rest over 94:1–3, so the first line could only start on the 94:4
+pickup (+1.2 s), and holds from the 2026-11-27 AFK patch pushed the second
+line to 96:1.5 (+2.1 s). The vocal stem shows both lines sung across bars
+94–95, laid out like chorus 1's bars 33–34. Changes, on top of the files
+above: track 0 bar 94's rest becomes four eighths and a quarter (MIDI 62 63
+62 63 62, copied from bar 33 without its per-beat lyrics); the four holds
+inside those two lines move to the end of the second line (12 holds over
+bars 96–97); `meta.json` and `lyrics.lrc` regenerated (only
+`lyricsRawLine` and those two lines' times change). Starts are now −0.1 s
+and 0.0 s from the singing. Placed syllables: 294 before and after, only
+syllables 264–276 move (into bars 94–95); count 285 equals the sum of
+`lyricLineBreaks`; only track 0 bar 94 changes in the beat diff. Not #58:
+the current catalog files place these syllables on the same ticks. Folder:
+`catalog-originals/kinda-bad-ii/the-all-american-rejects-dirty-little-secret/per-pass-2026-11-28b/`.
+sha256: `.gp` d2ce7a4692caef3969b4c90569983971957906bf36d841ffdd8835d672fdf145,
+`meta.json` 8d4de51a909d83aadbc4635707ab203ddad803b29446efd0bceeed44c50b0ffd,
+`lyrics.lrc` a686ceabb905f94f58e9a0b13fece0fe25a650f9dec937ef052ba1f70ef84c09.
+Apply these instead of the folder above. **Listen to:** bars 94–97.
+
+**Patch 4 — vocal pickup notes before bars 48 and 52 (applied 2026-11-28).**
+
+*Why:* after Patch 2, the pickup words at the start of bars 48 and 52 shared
+the next note (48:2.75, tick 182160; 52:2.33, tick 197120) and lit up about
+0.54 s after they were sung, over a written rest. This is the `.gp` rhythm
+edit Patch 2 listed as not done. **Notes are added, so synth playback now
+plays two extra vocal notes.**
+
+*The edit* (inside the `.gp` zip, `Content/score.gpif`, on top of Patch 3):
+1. Bar 48 (Voice 47): Beat 222, the dotted-eighth rest at 48:2.0, gets
+   `<Notes>0</Notes>` (Note 0, midi 55, untied). Its rhythm is unchanged.
+2. Bar 52 (Voice 51): Beat 242 (quarter rest at 52:1.0) changes `Rhythm ref`
+   5 → 3 (plain Eighth). A new Beat 1089, a copy of it with `<Notes>23</Notes>`
+   (midi 59, untied), goes right after 242 in Voice 51's `<Beats>`. Shared
+   Rhythm and Note elements are not edited.
+3. Raw line (Track 0 CDATA): the `+` inside the 12th and 20th `+`-joined
+   tokens of the Patch 3 line (each unique) becomes a space. Line sha256
+   `8692e425c2c4b311cd57db610ea96353c2631dd7866159b89f4c313a3abb4555`
+   (949 characters, 26 standalone `+`).
+4. `lyricLineBreaks` entries 20 and 21 (1-based) go 6 → 7 and 8 → 9:
+   `[6,7,6,5,8,6,6,6,8,9,5,6,6,7,6,7,4,6,5,7,9,8,13,5,7,5,6,4,5,5,8,9,5,5]`
+   (sum 220). Set them before running `extract-lyrics` so they are kept.
+   `meta.json` also gains the pipeline's `trackNames`.
+
+*Verification:* bar start ticks identical; 228 words both ways, only the two
+pickups move (182160 → 181440 = 48:2.0, 197120 → 196320 = 52:1.5); last tick
+338400. Vocal-stem alignment (sung minus shown): −542 → −47 ms (score 0.94),
+−540 → +10 ms (score 0.45). Shared dispatch tests 16/16, pipeline 58/58.
+Patched `.gp` sha256 b6a1f94277dd4820c50566f1e7dbd66ea85f495cefdcf8648a7a33177f20d80a.
+
+## kinda-bad/my-chemical-romance-teenagers: last line's two words on two notes (patch 4, 2026-11-28, on top of patch 3)
+
+The song's last line had two words sharing one highlight on the quarter note
+at 73:1.0, because the tab has no note for the second word (patch 3 joined
+them there). Track 0's quarter at 73:1.0 is now two eighths on the same
+pitch (E), using a new beat only bar 73 uses, and the raw-line token that
+joined the two words is split so the second word lands on 73:1.5 (153.42 s,
+placed from the vocal stem: the vowel change and pitch fall start near
+73:1.6). Bar 73 still sums to four beats.
+
+- Placed syllables: only the joined entry at tick 276480 changed, into two
+  entries (276480 and 276960). Count 355, equal to the sum of
+  `lyricLineBreaks` (last entry 9 → 10).
+- `lyrics.lrc`: only the end marker moves, 02:34.29 → 02:34.55.
+- `meta.json` also gains the pipeline's `trackNames` field.
+- "Sluggish" check: per-section highlights lead the singing by about
+  30–260 ms; drums match the stem within 20 ms, so sync points are
+  unchanged. The likely cause is line-ending held words written later than
+  sung; left as a proposal in the private listening notes. Patch 3's
+  "+130–160 ms (lyrics late)" for bars 25–40 had the sign backwards.
+- Catalog commit 7e24857. Backup:
+  `catalog-originals/kinda-bad/my-chemical-romance-teenagers/pre-2026-11-28/`.
+  Applied to production 2026-11-28.
+
+sha256 after:
+    435cfd95df42df2940852cde599b1fa4e47bde39e2777784025b911165ed423d  My Chemical Romance-Teenagers-06-02-2026.gp
+    c01437b851724be812011e38155e4a3932d122049216aa9e98b1ad77ab46dea9  meta.json
+    bed6749f1a595b3812a072b9b481d336a0b2778177a0f84006bc8cd751876880  lyrics.lrc

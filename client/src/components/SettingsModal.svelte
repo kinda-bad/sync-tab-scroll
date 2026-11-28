@@ -95,6 +95,7 @@
     { value: 'left', label: 'Left' },
   ];
   const LYRICS_TICKER_SCROLLS: { value: LyricsTickerScroll; label: string }[] = [
+    { value: 'glide', label: 'Smooth' },
     { value: 'constant', label: 'Every syllable' },
     { value: 'edge', label: 'At the edges' },
     { value: 'line', label: 'One line at a time' },
@@ -222,6 +223,28 @@
   }
   function clearStartMarker() {
     wsClient?.send({ type: 'start-marker-set', bar: null });
+  }
+
+  // Each bar input shows its session value, and 1 when that's cleared (user,
+  // 2026-11-28). Only on a change of the session value, so typing isn't
+  // overwritten by an unrelated session update.
+  let shownStartMarker: number | null | undefined;
+  let shownLobbyCursorBar: number | null | undefined;
+  let shownEarlyStopBar: number | null | undefined;
+  $: {
+    const value = session?.startMarkerBar ?? null;
+    if (value !== shownStartMarker) {
+      shownStartMarker = value;
+      startMarkerInput = value ?? 1;
+    }
+  }
+  $: if (lobbyCursorBar !== shownLobbyCursorBar) {
+    shownLobbyCursorBar = lobbyCursorBar;
+    lobbyCursorInput = lobbyCursorBar ?? 1;
+  }
+  $: if (earlyStopBar !== shownEarlyStopBar) {
+    shownEarlyStopBar = earlyStopBar;
+    earlyStopInput = earlyStopBar ?? 1;
   }
 
   // Personal, this-device-only (ui.md Settings): persists like the
@@ -530,7 +553,9 @@
       {/each}
     </div>
     <p class="hint">
-      {#if lyricsTickerScroll === 'constant'}
+      {#if lyricsTickerScroll === 'glide'}
+        The words glide past a fixed line, each reaching it as it's sung, as in the horizontal view.
+      {:else if lyricsTickerScroll === 'constant'}
         The strip moves with every syllable.
       {:else if lyricsTickerScroll === 'edge'}
         The strip holds still and turns a page when the words reach its edge.
@@ -539,13 +564,15 @@
       {/if}
     </p>
 
-    <span class="section-label">Anchor</span>
-    <div class="control-row" role="group" aria-label="Lyrics ticker anchor">
-      {#each LYRICS_TICKER_ANCHORS as option (option.value)}
-        <Button variant={lyricsTickerAnchor === option.value ? 'riot' : 'ghost'} label={option.label} onclick={() => setLyricsTickerAnchor(option.value)} />
-      {/each}
-    </div>
-    <p class="hint">Where the current word sits. Left shows more of what's coming.</p>
+    {#if lyricsTickerScroll !== 'glide'}
+      <span class="section-label">Anchor</span>
+      <div class="control-row" role="group" aria-label="Lyrics ticker anchor">
+        {#each LYRICS_TICKER_ANCHORS as option (option.value)}
+          <Button variant={lyricsTickerAnchor === option.value ? 'riot' : 'ghost'} label={option.label} onclick={() => setLyricsTickerAnchor(option.value)} />
+        {/each}
+      </div>
+      <p class="hint">Where the current word sits. Left shows more of what's coming.</p>
+    {/if}
 
     <span class="section-label">Measure markers</span>
     <div class="control-row">

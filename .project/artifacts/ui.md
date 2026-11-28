@@ -277,10 +277,11 @@ I" → **Keyboards I**, "M. Bellamy (Guitar II)" → **Guitar II** · M.
 Bellamy — user direction 2026-11-26), while a comma qualifier becomes
 the detail ("Guitar, lead" → **Guitar** · lead; "Ray Toro (Lead Guitar,
 Gibson Les Paul)" → **Lead Guitar** · Ray Toro · Gibson Les Paul).
-Instrument+detail pairs are **unique per song**: GP's own qualifiers are
-preferred as the disambiguator, and colliding pairs with no usable
-qualifier get sequential numbering in track order (**Guitar** · 1,
-**Guitar** · 2). A name with no recognizable instrument falls back to
+Instrument names are **unique per song**: whenever more than one part
+shows the same instrument name, whatever its detail, each gets a number
+on the instrument line in track order (**Backing Vocals 1** · Alex
+Turner, **Backing Vocals 2** · Matt Helders; **Guitar 1** · lead,
+**Guitar 2** · rhythm — user, 2026-11-28). A name with no recognizable instrument falls back to
 the raw name whole, detail-less — the extraction dictionary is small
 (guitar/bass/drums/vocals/keys/keyboards/synth/piano/strings/brass/
 organ/percussion/tambourine,
@@ -394,7 +395,9 @@ Personal sections carry no badge; their hints keep the personal scope
 plain ("Only you hear your metronome.").
 
 **Bars, not ticks.** The Lobby cursor and Early stop point take and show
-bars, like the Start marker. The server never parses the score, so the
+bars, like the Start marker. Each bar input shows its current session value, and
+goes back to 1 when that value is cleared (user, 2026-11-28); it changes
+only when the session value does, so typing isn't overwritten. The server never parses the score, so the
 client converts: `client/src/bar-tick.ts` holds the loaded song's bars in
 playback order (alphaTab's own `api.tickCache.masterBars`, repeats
 expanded — Principle V; written bar starts until the MIDI exists),
@@ -626,9 +629,10 @@ The tabs in detail:
     song. That padding also follows the strip's real height (plus the
     bar and gap beneath it), so it holds at the larger font sizes.
   - **Scrolling** and **Anchor** (`lyrics-ticker-scroll-modes`): personal
-    controls for how the ticker moves — Scrolling: "Every syllable"
-    (default), "At the edges" or "One line at a time"; Anchor: "Center"
-    (default) or "Left" — each in a labeled `role="group"`, persisted
+    controls for how the ticker moves — Scrolling: "Smooth" (default
+    since 2026-11-28), "Every syllable", "At the edges" or "One line at a
+    time"; Anchor: "Center" (default) or "Left", shown only when Scrolling
+    isn't Smooth — each in a labeled `role="group"`, persisted
     client-side (`client/src/lyrics-ticker-motion-preference.ts`) and
     applied to the live ticker at once. Hints describe the chosen
     scrolling and say Left shows more of what's coming. Behavior:
@@ -908,8 +912,11 @@ identically regardless of which one they're on:
 
   **Scroll modes (`lyrics-ticker-scroll-modes`, 2026-11-27)**: two
   personal preferences (Settings › Lyrics, above) change how the strip
-  moves; the defaults (Center, Every syllable) are the behavior described
-  above. Everything here applies to the in-tab ticker only — not the
+  moves. Center with Every syllable is the behavior described above; the
+  default since 2026-11-28 is Smooth (below), which has no anchor (user,
+  2026-11-28: the horizontal view's lyrics "look great", so the paged
+  view's ticker should use the same thing). A device that had already
+  saved another style keeps it. Everything here applies to the in-tab ticker only — not the
   Lyrics part's full lyric sheet, nor the horizontal scroll view, which
   scrolls lyrics past its own fixed playhead.
   - **Anchor** — where the highlighted syllable is placed: **Center**
@@ -920,7 +927,20 @@ identically regardless of which one they're on:
     instead: the pre-singing placeholder, the active syllable, and an
     empty bar's marker (its left edge with the Left anchor) or the
     boundary before the next word.
-  - **Scrolling** — **Every syllable** (`constant`): the strip moves to
+  - **Scrolling** — **Smooth** (`glide`): the horizontal view's lyrics
+    band (Horizontal view, below) fills the ticker strip: every syllable
+    sits on one line by its position in the song and the line slides
+    right to left, extrapolated per animation frame, so each syllable's
+    left edge reaches a fixed playhead line (the view's `--live` line, a
+    quarter of the way in) as it is sung. Same highlight and bar-line
+    rules, same measure markers (lines at each bar). The strip keeps its
+    position, background, font-size steps and height (its step-by-step
+    track stays in it, hidden and idle, to hold the height the text
+    needs, so the reserved space at either position is unchanged).
+    Anchor doesn't apply: the playhead's quarter-way position leaves three
+    quarters of the strip for what's coming. No pre-singing placeholder;
+    the first words simply approach the line. **Every syllable**
+    (`constant`): the strip moves to
     put each new syllable on the anchor, as above. **At the edges**
     (`edge`): the strip holds still while the highlight walks along it,
     and pages only when the highlighted syllable comes within 10% of the
@@ -1004,11 +1024,18 @@ moves under it smoothly and never jumps (except back to a repeat's start,
 below). infrastructure.md Tab Rendering has the alphaTab settings.
 
 - **Bands**: the view fills the screen between the hazard strip and the
-  Bar. The lyrics band sits above the tab and takes about a third of the
+  Bar, sized by the Bar's real height (it's taller than its 3.5rem
+  minimum), with the same space kept free below the view so the page can
+  always scroll it fully into place. Everything else pinned above the Bar
+  (the bottom lyrics strip, toasts, the page's and the Lyrics sheet's
+  bottom padding) uses the same real height, so a Bar that wraps onto
+  several rows at phone width never covers them (user, 2026-11-28). The lyrics band sits above the tab and takes about a third of the
   height, the tab the other two thirds (a starting point to tune). With no
   lyrics (toggled off, or a song with no lyric track) the tab takes the
-  whole height. The staff shrinks to fit its band, so it never scrolls up
-  and down. At Start the view is scrolled fully into view.
+  whole height. The staff is scaled to fit its band's height, both ways:
+  it shrinks (down to 60% of its starting scale) so it never scrolls up
+  and down, and grows (up to 3x, user 2026-11-28: "the tab though is
+  tiny") so it uses the band rather than sitting small in its middle. At Start the view is scrolled fully into view.
 - **Lyrics band**: replaces the single-line ticker in this view. The same
   syllables, in playback order, sit on one line by their position in the
   song, spaced apart only as much as their text needs, and slide right to
@@ -1017,7 +1044,8 @@ below). infrastructure.md Tab Rendering has the alphaTab settings.
   markers, when on, are lines at each bar). It follows the lyrics font
   size preference; the ticker's position, Scrolling and Anchor settings
   (`lyrics-ticker-scroll-modes`) apply to the in-tab ticker only, not to
-  this band, which always glides past the fixed playhead.
+  this band, which always glides past the fixed playhead. (The paged
+  view's ticker uses this same band in its default Smooth style.)
 - **Lyrics part**: the same layout with no tab band: the band alone,
   larger and vertically centered, with its own playhead, in place of the
   stacked sheet. Built from the song's GP lyric track when it has one,
@@ -1235,8 +1263,12 @@ every rule below assumes):
   in live use.
 - **Modals**: the shell clamps to viewport width (backdrop padding +
   `width: 100%`), caps height at `85dvh` (`dvh`, not `vh`, so mobile
-  URL-bar chrome doesn't eat the panel), and scrolls vertically inside
-  `.modal-body`. Content must genuinely fit the width — wrapping child
+  URL-bar chrome doesn't eat the panel) and at the space above the Bar
+  (the backdrop's bottom padding is the Bar's real height,
+  `--bar-height-live`; the Bar stays on top and usable, e.g. to copy the
+  join code), and scrolls vertically inside `.modal-body` (which may
+  shrink: `min-height: 0`), so a long list's last row is always
+  reachable (user, 2026-11-28). Content must genuinely fit the width — wrapping child
   rows, not `overflow-x` guards.
 
 ## States

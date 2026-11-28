@@ -23,8 +23,12 @@
 .engine-containers.horizontal.visible {
   display: flex;
   flex-direction: column;
-  /* The viewport between the top hazard strip and the bottom Bar. */
-  height: calc(100dvh - var(--space-6) - var(--bar-height));
+  /* The viewport between the top hazard strip and the bottom Bar, by the
+     Bar's real height (Bar.svelte's --bar-height-live). The same space is
+     kept free below the view, so the page can scroll it fully into place
+     however much sits above it. */
+  height: calc(100dvh - var(--space-6) - var(--bar-height-live, var(--bar-height)));
+  margin-bottom: var(--bar-height-live, var(--bar-height));
   padding-bottom: 0;
   overflow: hidden;
   scroll-margin-top: var(--space-6);
@@ -130,7 +134,7 @@
   justify-content: center;
   overflow: hidden;
   padding: 0;
-  height: calc(100dvh - var(--space-6) - var(--bar-height));
+  height: calc(100dvh - var(--space-6) - var(--bar-height-live, var(--bar-height)));
   margin-top: var(--space-6);
 }
 .full-lyrics-view.horizontal .hview-lyrics {
@@ -159,7 +163,7 @@
 @media (orientation: portrait) and (max-width: 600px) {
   .hview-rotate-prompt {
     position: fixed;
-    inset: var(--space-6) 0 var(--bar-height) 0;
+    inset: var(--space-6) 0 var(--bar-height-live, var(--bar-height)) 0;
     z-index: 1002;
     display: flex;
     flex-direction: column;
@@ -185,4 +189,30 @@
   pointer-events: none;
   background: var(--bg, #0a0a0a);
   opacity: 0.6;
+}
+
+/* The paged view's Smooth lyrics ticker (lyrics-overlay.ts glide mode):
+   the band above fills the ticker strip, which keeps its own position,
+   background and height. Its step-by-step track stays in the strip, hidden,
+   only to give the strip its height. */
+.lyrics-overlay--glide .lyrics-track {
+  visibility: hidden;
+}
+.lyrics-overlay--glide .hview-lyrics {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  font-size: inherit;
+  background: transparent;
+}
+.lyrics-glide-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--hview-playhead);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--live);
+  opacity: 0.8;
+  pointer-events: none;
 }

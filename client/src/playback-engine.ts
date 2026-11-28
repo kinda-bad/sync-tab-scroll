@@ -232,22 +232,25 @@ export function ensurePlaybackEngine(
   if (horizontal && !isLyricsPart) {
     const scrollToCursorSoon = () => requestAnimationFrame(() => requestAnimationFrame(() => api.scrollToCursor()));
     api.postRenderFinished.on(scrollToCursorSoon);
-    // Fit the staff to the tab band's height: on a phone in landscape the
-    // band is short, and a staff taller than it would need scrolling up and
-    // down. Between 60% of the starting scale and the starting scale itself,
-    // re-fitted after each render and whenever the band resizes (a phone
+    // Fit the staff to the tab band's height, both ways: on a phone in
+    // landscape the band is short, and a staff taller than it would need
+    // scrolling up and down; on a larger screen the staff grows to use the
+    // band instead of sitting small in the middle of it. Between 60% and
+    // 300% of the starting scale, re-fitted after each render and whenever
+    // the band resizes (a phone
     // turned from portrait, where the engine is often built under the
     // rotate prompt; alphaTab's horizontal layout doesn't re-render on a
     // resize). A change under 0.02 is ignored, so a fit can't loop.
     const tabScrollEl = containers.tabScrollEl!;
     const baseScale = api.settings.display.scale;
     const minScale = baseScale * 0.6;
+    const maxScale = baseScale * 3;
     const fitStaffToBand = () => {
       const staffHeight = api.canvasElement.height;
       const room = tabScrollEl.clientHeight;
       if (staffHeight <= 0 || room <= 0) return;
       const current = api.settings.display.scale;
-      const scale = Math.min(baseScale, Math.max(minScale, current * (room / staffHeight) * 0.98));
+      const scale = Math.min(maxScale, Math.max(minScale, current * (room / staffHeight) * 0.98));
       if (Math.abs(scale - current) < 0.02) return;
       api.settings.display.scale = scale;
       api.updateSettings();

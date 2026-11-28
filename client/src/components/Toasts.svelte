@@ -13,7 +13,7 @@
     position: fixed;
     /* Clears the persistent Bar (brand.md) — toasts stack above it, not
        underneath or overlapping. */
-    bottom: calc(var(--bar-height) + var(--space-6));
+    bottom: calc(var(--bar-height-live, var(--bar-height)) + var(--space-6));
     right: var(--space-4);
     display: flex;
     flex-direction: column-reverse;
