@@ -21,7 +21,7 @@ View, Lyrics and Audio tabs. Code:
   layout/flow on this tab needs work"). No specifics yet; to settle at plan
   time with the user, likely together with F001 and the pick-a-measure
   feature (`pick-measure-from-tab`). [artifacts: ui]
-- [ ] F003 **View: the theme control should be a dropdown.** With three themes
+- [x] F003 **View: the theme control should be a dropdown.** With three themes
   (Riot, Cyberpunk, Mono), the "Theme: Riot" button that cycles on click is a
   poor fit: you can't see the choices or go straight to one. Make it a select
   (a native `<select>` or a styled listbox) listing every theme. Light/dark

@@ -1,7 +1,7 @@
 ---
 name: ui
 status: stable
-last_updated: 2026-11-27
+last_updated: 2026-11-28
 diagram_type: graph TD
 render_section: UI
 diagram_status: current
@@ -425,7 +425,7 @@ change it:
 | Start marker | Settings › Playback | Host (badge) | session |
 | Early stop point (bar) | Settings › Playback | Host (badge) | session |
 | Lobby cursor (bar) + Spotlight mode | Settings › Playback | Host (badge) | session |
-| Theme (family + light/dark) | Settings › View | Anyone | this device |
+| Theme (dropdown + light/dark) | Settings › View | Anyone | this device |
 | Bars per row — just you | Settings › View | Anyone | this device |
 | Bars per row — for everyone | Settings › View | Host (badge) | session |
 | Horizontal view | Settings › View | Anyone | this device |
@@ -548,10 +548,11 @@ The tabs in detail:
     starts.").
 - **View**: how the tab looks, personal except the host's layout pin:
   - **Theme**: two orthogonal theme controls (`client/src/theme.ts`), per
-    `brand.md`'s Themes section: a **theme** picker (`riot` — the
-    default — `cyberpunk` or `mono`; one button labeled with the current
-    theme, "Theme: Riot", that cycles Riot → Cyberpunk → Mono → Riot) and
-    the existing dark/light toggle, combining into one of six `data-theme`
+    `brand.md`'s Themes section: a **theme** dropdown (a native
+    `<select>` labeled "Theme", listing Riot — the default — Cyberpunk and
+    Mono, so every choice is visible and any one is a single pick away;
+    feedback-settings-playback-and-view-tabs-5d21 F003 replaced the old
+    button that cycled through them) and the separate dark/light toggle, combining into one of six `data-theme`
     values (`dark`, `light`, `cyberpunk-dark`, `cyberpunk-light`,
     `mono-dark`, `mono-light`). Changing either control
     switches the app's CSS palette and the tab notation's colors

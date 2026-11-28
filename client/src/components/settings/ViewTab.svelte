@@ -31,9 +31,11 @@
     persistTheme(theme);
   }
 
-  function toggleThemeFamily() {
-    // A cycle (Riot → Cyberpunk → Mono → Riot): one button, like before.
-    setTheme(THEME_FAMILIES[(THEME_FAMILIES.indexOf(themeFamily) + 1) % THEME_FAMILIES.length], themeMode);
+  // A dropdown listing every theme (feedback-settings-playback-and-view-
+  // tabs-5d21 F003): you see the choices and go straight to one, where the
+  // old cycling button made you click through them.
+  function onThemeFamilyChange(event: Event) {
+    setTheme((event.currentTarget as HTMLSelectElement).value as ThemeFamily, themeMode);
   }
 
   function toggleThemeMode() {
@@ -55,9 +57,13 @@
 </script>
 
 <div class="settings-panel">
-  <span class="section-label">Theme</span>
+  <label class="section-label" for="settings-theme">Theme</label>
   <div class="control-row">
-    <Button variant="ghost" label={`Theme: ${THEME_FAMILY_LABELS[themeFamily]}`} onclick={toggleThemeFamily} />
+    <select id="settings-theme" class="select" value={themeFamily} onchange={onThemeFamilyChange}>
+      {#each THEME_FAMILIES as family (family)}
+        <option value={family}>{THEME_FAMILY_LABELS[family]}</option>
+      {/each}
+    </select>
     <Button variant="ghost" label={themeMode === 'dark' ? 'Light mode' : 'Dark mode'} onclick={toggleThemeMode} />
   </div>
 

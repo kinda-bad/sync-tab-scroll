@@ -87,16 +87,17 @@ test('the View tab holds two orthogonal theme controls, for any participant', as
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
 
   await component.getByRole('button', { name: 'View' }).click();
-  await expect(component.getByText(/Theme: (Riot|Cyberpunk|Mono)/)).toBeVisible();
+  await expect(component.getByRole('combobox', { name: 'Theme' })).toBeVisible();
   await expect(component.getByText(/Light mode|Dark mode/)).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
-// Two orthogonal theme controls (brand.md Themes, ui.md Preferences): a
-// theme-family picker (riot/cyberpunk/mono, a cycle) and the existing
-// light/dark toggle, computing one of 6 flat `data-theme` values. Each control must act
-// independently of the other, and the combined value must persist across a
-// simulated reload (re-reading localStorage, same as theme.ts's own
+// Two orthogonal theme controls (brand.md Themes, ui.md Settings View): a
+// theme dropdown listing every theme (feedback-settings-playback-and-view-
+// tabs-5d21 F003) and the light/dark toggle, computing one of 6 flat
+// `data-theme` values. Each control must act independently of the other,
+// and the combined value must persist across a simulated reload
+// (re-reading localStorage, same as theme.ts's own
 // loadStoredTheme/persistTheme round-trip).
 // ---------------------------------------------------------------------------
 
@@ -110,13 +111,12 @@ const THEME_COMBINATIONS: Array<{ family: 'Riot' | 'Cyberpunk' | 'Mono'; mode: '
 ];
 
 for (const { family, mode, expected } of THEME_COMBINATIONS) {
-  test(`selecting theme-family=${family} + mode=${mode} produces data-theme='${expected}' and persists it`, async ({ mount, page }) => {
-    // Start from a known baseline (riot/dark) so every combination is
-    // reached by an explicit number of clicks, not assumed default state.
-    // Also set `data-theme` directly, mirroring main.ts's own bootstrap
-    // (`applyTheme(loadStoredTheme() ?? 'dark')` runs before any view
-    // mounts in the real app) — the modal itself never calls `applyTheme`
-    // on mount, only in response to a click.
+  test(`selecting theme=${family} + mode=${mode} produces data-theme='${expected}' and persists it`, async ({ mount, page }) => {
+    // Start from a known baseline (riot/dark). Also set `data-theme`
+    // directly, mirroring main.ts's own bootstrap (`applyTheme(
+    // loadStoredTheme() ?? 'dark')` runs before any view mounts in the real
+    // app) — the modal itself never calls `applyTheme` on mount, only in
+    // response to a change.
     await page.evaluate(() => {
       localStorage.setItem('sync-tab-scroll:theme', 'dark');
       document.documentElement.dataset.theme = 'dark';
@@ -124,16 +124,9 @@ for (const { family, mode, expected } of THEME_COMBINATIONS) {
     const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
     await component.getByRole('button', { name: 'View' }).click();
 
-    // The family button cycles Riot → Cyberpunk → Mono → Riot.
-    if (family !== 'Riot') {
-      await component.getByText('Theme: Riot').click();
-    }
-    if (family === 'Mono') {
-      await component.getByText('Theme: Cyberpunk').click();
-    }
+    await component.getByRole('combobox', { name: 'Theme' }).selectOption({ label: family });
     if (mode === 'Light') {
-      // Buttons are labeled with the mode a click switches *to* — starting
-      // from the 'dark' baseline, that button reads "Light mode".
+      // The mode button is labeled with the mode a click switches *to*.
       await component.getByText('Light mode').click();
     }
 
@@ -142,58 +135,57 @@ for (const { family, mode, expected } of THEME_COMBINATIONS) {
     const stored = await page.evaluate(() => localStorage.getItem('sync-tab-scroll:theme'));
     expect(stored).toBe(expected);
 
-    // Simulated reload: unmount, reset `data-theme` off, then a fresh
-    // mount + bootstrap re-reads localStorage the same way main.ts's own
-    // bootstrap does (loadStoredTheme() ?? 'dark') — Playwright CT mounts
-    // don't survive a real page.reload(), so this is the closest
-    // equivalent; must unmount the first component first, since a second
-    // mount() call appends rather than replaces.
+    // Simulated reload: Playwright CT mounts don't survive a real
+    // page.reload(), so unmount and mount fresh, and check the dropdown
+    // reads the stored theme back.
     await component.unmount();
-    await page.evaluate(() => {
-      document.documentElement.dataset.theme = '';
-    });
-    const reloadedTheme = await page.evaluate(() => localStorage.getItem('sync-tab-scroll:theme'));
-    await page.evaluate((t) => {
-      document.documentElement.dataset.theme = t ?? 'dark';
-    }, reloadedTheme);
     const component2 = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
     await component2.getByRole('button', { name: 'View' }).click();
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(expected);
+    await expect(component2.getByRole('combobox', { name: 'Theme' })).toHaveValue(family.toLowerCase());
   });
 }
 
-test('the theme-family picker and light/dark toggle act independently: switching mode does not reset family', async ({ mount, page }) => {
+test('the theme dropdown lists every theme', async ({ mount }) => {
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
+  await component.getByRole('button', { name: 'View' }).click();
+
+  const options = await component.getByRole('combobox', { name: 'Theme' }).locator('option').allTextContents();
+  expect(options).toEqual(['Riot', 'Cyberpunk', 'Mono']);
+  // No cycling "Theme: X" button any more.
+  await expect(component.getByRole('button', { name: /^Theme:/ })).toHaveCount(0);
+});
+
+test('the theme dropdown and light/dark toggle act independently: switching mode does not reset the theme', async ({ mount, page }) => {
   await page.evaluate(() => localStorage.setItem('sync-tab-scroll:theme', 'cyberpunk-dark'));
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
   await component.getByRole('button', { name: 'View' }).click();
 
-  await expect(component.getByText('Theme: Cyberpunk')).toBeVisible();
+  const select = component.getByRole('combobox', { name: 'Theme' });
+  await expect(select).toHaveValue('cyberpunk');
   await component.getByText('Light mode').click();
 
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('cyberpunk-light');
-  await expect(component.getByText('Theme: Cyberpunk')).toBeVisible();
+  await expect(select).toHaveValue('cyberpunk');
 });
 
-test('the theme-family picker cycles Riot → Cyberpunk → Mono → Riot, keeping the mode', async ({ mount, page }) => {
+test('picking a theme from the dropdown keeps the light/dark mode', async ({ mount, page }) => {
   await page.evaluate(() => localStorage.setItem('sync-tab-scroll:theme', 'light'));
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
   await component.getByRole('button', { name: 'View' }).click();
 
-  await component.getByText('Theme: Riot').click();
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('cyberpunk-light');
-  await component.getByText('Theme: Cyberpunk').click();
+  const select = component.getByRole('combobox', { name: 'Theme' });
+  await select.selectOption('mono');
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('mono-light');
-  await expect(component.getByText('Theme: Mono')).toBeVisible();
-  await component.getByText('Theme: Mono').click();
+  await select.selectOption('riot');
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
 });
 
-test('a stored Mono theme shows as "Theme: Mono" and keeps its family when the mode changes', async ({ mount, page }) => {
+test('a stored Mono theme shows as Mono in the dropdown and keeps it when the mode changes', async ({ mount, page }) => {
   await page.evaluate(() => localStorage.setItem('sync-tab-scroll:theme', 'mono-dark'));
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
   await component.getByRole('button', { name: 'View' }).click();
 
-  await expect(component.getByText('Theme: Mono')).toBeVisible();
+  await expect(component.getByRole('combobox', { name: 'Theme' })).toHaveValue('mono');
   await component.getByText('Light mode').click();
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('mono-light');
 });
