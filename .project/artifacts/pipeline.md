@@ -111,6 +111,25 @@ infrastructure.md.
    (Dirty Little Secret is the only one as of 2026-11-27). The line
    *text* is still the raw GP line (`+` holds, `-` syllable joins); the
    client cleans it for display (ui.md "Lyrics part selected").
+   **Per-pass lyric lines (2026-11-28, feature per-pass-lyrics).** A
+   repeated bar can have different words each pass, the Guitar Pro way:
+   the lyrics track's other lyric lines (`<Lyrics><Line>` 2–5 in
+   `score.gpif`, read with their `<Offset>` by `readPassLyricsLines`) are
+   sung on later passes — line k (0-based) on pass k. Each is dispatched
+   with GP semantics from its own start bar (`extractSyllablesFromRawLine`'s
+   `startBar`; the song line's `lyricsRawLineStartBar` is honored the same
+   way) and published as `CatalogSong.lyricsPassLines`. `unrollSyllables`
+   takes them: on pass k of a bar where line k has any syllable, that pass
+   places line k's syllables for that bar; otherwise the song line's, as
+   before. A bar played once never reads a pass line, so ending bars are
+   unaffected. In the `.lrc`, a pass line's syllables are always their own
+   entries (`startsNewLyricRun`: a run ends where the lyric line changes),
+   grouped by the pass line's own `lineBreaks` and written with its own
+   raw text, so a pass-2 entry shows the pass-2 words. Songs whose lyrics
+   track has no other lines publish byte-identical `meta.json` and
+   `.lrc` (checked over all 12 catalog songs, 2026-11-28). Authoring:
+   `tools/catalog-patches/gp-set-lyric-line.py` sets a line's text and
+   `<Offset>` (0-based: bar 90 in GP is 89).
    - If the GP file's lyrics already carry line-break positions, those are
      used directly — lrclib.net is not consulted. **Validated**: this
      placement is not exposed by alphaTab's public API at all — alphaTab
@@ -234,7 +253,7 @@ into an existing `meta.json` rather than replacing it (`mergeMeta` in
 `packages/pipeline/src/catalog.ts`):
 - **Regenerated from the `.gp` every run:** `trackNames`,
   `lyricsTrackIndex`, `lyricsLineIndex`, `lyricsRawLine`,
-  `lyricsRawLineStartBar`. An optional one the new run doesn't produce is
+  `lyricsRawLineStartBar`, `lyricsPassLines`. An optional one the new run doesn't produce is
   removed, not carried over. Lyric fixes go into the `.gp` itself
   (docs/catalog-patches.md), so regenerating them is correct.
 - **`lyricLineBreaks`:** often hand-tuned to where lines start in the

@@ -925,7 +925,11 @@ played bar, repeats, alternate endings and directions already expanded),
 read from `api.tickCache`; the overlay is built on `api.midiLoad`, since
 the tick cache only exists once the MIDI is generated. GP dispatches one
 syllable set per written bar, so a repeated bar shows the same syllables
-on every pass, and a first-ending bar is skipped on the pass that takes
+on every pass unless the song has a per-pass lyric line for it
+(`CatalogSong.lyricsPassLines`, feature per-pass-lyrics, 2026-11-28: on
+pass k of a bar where GP lyric line k has syllables, those are shown
+instead; each pass line is dispatched from its own start bar with the
+same `walkLyricBeatsFromRawLine`), and a first-ending bar is skipped on the pass that takes
 the second ending. The measure markers come from the same play order
 (`playbackMeasureBoundaries`), so a repeated measure's marker shows again
 with its notated number. The pipeline's `.lrc` uses the same function

@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AdmZip from 'adm-zip';
 import { describe, expect, it } from 'vitest';
-import { readRawLyricsLine } from './line-breaks.js';
+import { readPassLyricsLines, readRawLyricsLine } from './line-breaks.js';
 
 function makeGp(gpif: string): string {
   const zip = new AdmZip();
@@ -46,6 +46,33 @@ describe('readRawLyricsLine', () => {
       gpifWith(`<Track><Lyrics dispatched="true"><Line><Text><![CDATA[]]></Text></Line></Lyrics></Track>`),
     );
     expect(readRawLyricsLine(gp, 0)).toBeNull();
+  });
+});
+
+describe('readPassLyricsLines', () => {
+  const line = (text: string, offset?: number) =>
+    `<Line><Text><![CDATA[${text}]]></Text>${offset === undefined ? '' : `<Offset>${offset}</Offset>`}</Line>`;
+
+  it("returns the track's other non-empty lines with their index and start bar", () => {
+    const gp = makeGp(
+      gpifWith(
+        `<Track><Name>Guitar</Name></Track>` +
+          `<Track><Lyrics dispatched="true">${line('main words', 0)}${line('second pass', 89)}${line('', 0)}${line('fourth', 3)}${line('', 0)}</Lyrics></Track>`,
+      ),
+    );
+    expect(readPassLyricsLines(gp, 1, 0)).toEqual([
+      { line: 1, text: 'second pass', startBar: 89 },
+      { line: 3, text: 'fourth', startBar: 3 },
+    ]);
+  });
+
+  it('leaves out the main lyrics line and returns an empty list when nothing else is written', () => {
+    const gp = makeGp(gpifWith(`<Track><Lyrics dispatched="true">${line('main', 0)}${line('', 0)}${line('  ', 0)}</Lyrics></Track>`));
+    expect(readPassLyricsLines(gp, 0, 0)).toEqual([]);
+  });
+
+  it('returns an empty list for a track without lyrics', () => {
+    expect(readPassLyricsLines(makeGp(gpifWith(`<Track><Name>Guitar</Name></Track>`)), 0, 0)).toEqual([]);
   });
 });
 

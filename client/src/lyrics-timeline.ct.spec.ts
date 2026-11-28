@@ -58,6 +58,12 @@ async function waitForReady(page: Page) {
   );
 }
 
+const PASS_SONG = {
+  lyricLineBreaks: [8],
+  lyricsRawLine: 'one two three four five six seven eight',
+  lyricsPassLines: [{ line: 1, rawLine: 'nine ten', startBar: 1, lineBreaks: [2] }],
+};
+
 // Both ticker styles that read the playback order: Smooth (the default,
 // the horizontal view's band in the strip) and the step-by-step strip.
 const MODES = [
@@ -100,7 +106,34 @@ for (const mode of MODES) {
     await page.waitForSelector('.lyrics-overlay', { timeout: 20_000 });
     await expect(page.locator(mode.marker)).toHaveText(['1', '2', '3', '2', '3', '4']);
   });
+
+  // feature per-pass-lyrics: GP lyric line 2 (index 1), starting at bar 2
+  // (0-based 1), is sung on the repeat's second pass of bar 2; bar 3 has no
+  // line-2 syllable, so its second pass keeps the song line's.
+  test(`ticker (${mode.scroll}) shows lyric line 2's syllables on a repeated bar's second pass`, async ({ mount, page }) => {
+    await page.evaluate((scroll) => localStorage.setItem('sync-tab-scroll:lyrics-ticker-scroll', scroll), mode.scroll);
+    await mount(PlaybackEngineHarness, { props: { gpFilePath: '/repeat.gp', trackIndex: 0, songOverrides: PASS_SONG } });
+    await page.waitForSelector('.lyrics-overlay', { timeout: 20_000 });
+    const highlighted = page.locator(`${mode.item}.at-highlight`);
+
+    await trigger(page, { currentTick: BAR + 100 }); // bar 2, first pass: the song line
+    await expect(highlighted).toHaveText(`three${mode.gap}`);
+    await trigger(page, { currentTick: 3 * BAR + 100 }); // bar 2, second pass: line 2
+    await expect(highlighted).toHaveText(`nine${mode.gap}`);
+    await trigger(page, { currentTick: 3 * BAR + 1920 + 100 });
+    await expect(highlighted).toHaveText(`ten${mode.gap}`);
+    await trigger(page, { currentTick: 4 * BAR + 100 }); // bar 3, second pass: no line-2 syllable there
+    await expect(highlighted).toHaveText(`five${mode.gap}`);
+  });
 }
+
+test("horizontal view's lyrics band shows lyric line 2 on the second pass", async ({ mount, page }) => {
+  await mount(PlaybackEngineHarness, { props: { gpFilePath: '/repeat.gp', trackIndex: 0, horizontal: true, songOverrides: PASS_SONG } });
+  await expect(page.locator('.hview-lyrics-item')).toHaveText(
+    ['one', 'two', 'three', 'four', 'five', 'six', 'nine', 'ten', 'five', 'six', 'seven', 'eight'].map((t) => new RegExp(`^\\s*${t}\\s*$`)),
+    { timeout: 20_000 },
+  );
+});
 
 test("lyric sheet converts an lrclib .lrc's recording times to tab time through the song's sync points", async ({ mount, page }) => {
   await mount(PlaybackEngineHarness, {
