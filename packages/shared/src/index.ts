@@ -226,6 +226,16 @@ export interface PlaybackState {
   serverTimestamp: number;
 }
 
+/**
+ * The host's own bars-per-row choice, shared with everyone while the host's
+ * "Everyone follows my bars per row" toggle is on (`Session.hostBarsPerRow`,
+ * the `bars-per-row-set` message). `barsPerRow: null` is Auto (alphaTab's own
+ * wrapping), the same meaning as the personal preference's null.
+ */
+export interface HostBarsPerRow {
+  barsPerRow: number | null;
+}
+
 export interface Session {
   /** Short join code, shown to participants. */
   code: string;
@@ -253,8 +263,16 @@ export interface Session {
   pendingHostRequest: string | null;
   /** `Catalogue.id` values this session's host has successfully unlocked (`catalogue-unlock`, infrastructure.md). Only ever private catalogue ids; public catalogues need no entry. Starts empty; per-session, never persisted. */
   unlockedCatalogueIds: string[];
-  /** Host-mandated bars-per-row layout pin; `null` means no pin (each participant's own personal preference applies instead). Host-only, same pattern as `countInEnabled`/`spotlightMode`. Resets to `null` when the selected song changes. */
-  hostBarsPerRow: number | null;
+  /**
+   * The host's "Everyone follows my bars per row" toggle
+   * (feedback-settings-playback-and-view-tabs-5d21 F004): while on, the host's
+   * own bars-per-row choice, which every participant's layout follows live;
+   * `null` while off (each participant's own personal preference applies).
+   * Host-only, same pattern as `countInEnabled`/`spotlightMode`. Kept across a
+   * song change (it's the host's layout, not a per-song pin); turned off when
+   * host privileges move to someone else.
+   */
+  hostBarsPerRow: HostBarsPerRow | null;
   /** Host-set tick position past which playback auto-stops for everyone; `null` means no early-stop point is set. Host-only, same pattern as `countInEnabled`/`spotlightMode`. Resets to `null` when the selected song changes. */
   earlyStopTick: number | null;
   /**

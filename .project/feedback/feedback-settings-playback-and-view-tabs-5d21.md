@@ -26,7 +26,7 @@ View, Lyrics and Audio tabs. Code:
   poor fit: you can't see the choices or go straight to one. Make it a select
   (a native `<select>` or a styled listbox) listing every theme. Light/dark
   stays its own control. [artifacts: ui, brand]
-- [ ] F004 **View: one set of Bars per row inputs, plus a host "everyone follows
+- [x] F004 **View: one set of Bars per row inputs, plus a host "everyone follows
   me" toggle.** Today Bars per row is one group with two rows, "Just you" and
   the host's "For everyone" (ui.md, G31 in the away-mode guesses). Instead:
   - a single Bars per row control, which sets your own layout;

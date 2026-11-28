@@ -430,8 +430,8 @@ change it:
 | Lobby cursor (bar) | Settings › Playback | Host (badge) | session |
 | Spotlight mode | Settings › Playback | Host (badge) | session |
 | Theme (dropdown + light/dark) | Settings › View | Anyone | this device |
-| Bars per row — just you | Settings › View | Anyone | this device |
-| Bars per row — for everyone | Settings › View | Host (badge) | session |
+| Bars per row | Settings › View | Anyone (disabled while following the host) | this device |
+| Bars per row — everyone follows me | Settings › View | Host (badge) | session |
 | Horizontal view | Settings › View | Anyone | this device |
 | Lyrics ticker font size, position, scrolling, anchor, measure markers | Settings › Lyrics | Anyone | this device |
 | Audio source (Synth / Recording) | Settings › Audio | Host (badge) | session |
@@ -571,7 +571,7 @@ The tabs in detail:
     participant's view to follow the lobby cursor. Off: it's just a
     marker — cursor position and Spotlight state both reset when playback
     starts.").
-- **View**: how the tab looks, personal except the host's layout pin:
+- **View**: how the tab looks, personal except the host's "Everyone follows me":
   - **Theme**: two orthogonal theme controls (`client/src/theme.ts`), per
     `brand.md`'s Themes section: a **theme** dropdown (a native
     `<select>` labeled "Theme", listing Riot — the default — Cyberpunk and
@@ -582,33 +582,29 @@ The tabs in detail:
     `mono-dark`, `mono-light`). Changing either control
     switches the app's CSS palette and the tab notation's colors
     together, and both choices persist across a refresh.
-  - **Bars per row**: one group holding both the personal choice and the
-    host's pin for everyone, so the two no longer live on different tabs.
-    Each row is a labeled `role="group"` ("Your bars per row",
-    "Everyone's bars per row").
-    - **Just you** (sub-label): a personal control (`host-mandated-bars-per-row-layout`),
-      visible to **every** participant (not host-gated): the same "Auto" +
-      fixed-count choices as the host's pin below, persisted
-      client-side (`client/src/bars-per-row-preference.ts`, default
-      **Auto**), applied to this participant's own alphaTab instance only.
-      **Overridden while `Session.hostBarsPerRow` is set** (below) — a hint
-      explains this ("The host has pinned everyone to 4 bars per row. Your
-      own choice comes back once they clear it."), otherwise "Only your tab
-      layout changes."; the
-      preference itself is never cleared by the override, only shadowed,
-      so it resumes the moment the host's pin is lifted.
-    - **For everyone** (`host-mandated-bars-per-row-layout`, Host badge,
-      host only): the host's "Bars per row" pin — an "Auto" default plus a small set of fixed
-      counts (implementation-time judgment on the exact steps) — setting
-      `Session.hostBarsPerRow` (datamodel.md; `null` = auto/unset). When
-      set, it pins `settings.display.barsPerRow` (infrastructure.md's Tab
-      Rendering) for every participant's alphaTab instance, overriding each
-      participant's own layout-density preference (below) while active — a
-      session-wide mandate, not a suggestion, same host-controlled-setting
-      shape as Count-in/Spotlight/Audio source. A host-only hint explains
-      the override ("Pins every participant's tab layout to a fixed number
-      of bars per row, overriding each participant's own choice."). Clearing it (back to "Auto")
-      restores each participant's independent preference immediately.
+  - **Bars per row** (feedback-settings-playback-and-view-tabs-5d21 F004;
+    replaced the "Just you" / "For everyone" pair): **one** labeled
+    `role="group"` ("Bars per row") of "Auto" plus a small set of fixed
+    counts (3–6), visible to **every** participant, setting your own
+    layout: persisted client-side (`client/src/bars-per-row-preference.ts`,
+    default **Auto**, stored meaning unchanged so no migration) and applied
+    to the live tab at once (alphaTab's `settings.display.barsPerRow`,
+    infrastructure.md Tab Rendering). Hint: "Only your tab layout changes."
+    - **Everyone follows me** (sub-label, Host badge, host only): a toggle,
+      "Everyone follows me: Off/On", that makes everyone else's layout
+      follow the host's **own** Bars per row value, live, while it's on —
+      `Session.hostBarsPerRow` (datamodel.md) holds the host's value
+      (Auto included), re-sent each time the host changes it. Hint: "On:
+      everyone else's tab uses your bars per row. Off: each person's own
+      choice comes back." While on, the host's own hint reads "Everyone
+      follows your bars per row, including each change you make."
+    - **While following** (a non-host, toggle on; guesses 2026-11-28): the
+      buttons are **disabled and show the host's value**, with "You're
+      following the host's layout: 4 bars per row. Your own choice comes
+      back when the host turns this off." (or "…layout: Auto."). The
+      participant's stored choice is never changed, only shadowed, so it
+      returns the moment the toggle goes off. The toggle survives a song
+      change and turns off when someone else becomes host.
   - **Horizontal view** (`horizontal-scroll-view`): a personal toggle,
     visible to **every** participant, below Bars per row: persisted
     client-side (`client/src/horizontal-view-preference.ts`, default
@@ -1084,8 +1080,8 @@ below). infrastructure.md Tab Rendering has the alphaTab settings.
   stacked sheet. Built from the song's GP lyric track when it has one,
   else from the `.lrc` lines by time. The sheet's gap indicators don't
   carry over.
-- **Host settings**: host-mandated bars-per-row is ignored (a single line
-  has no rows). The start marker, Spotlight, and the host's click-to-seek
+- **Host settings**: bars per row (yours or the host's, when everyone
+  follows the host) is ignored (a single line has no rows). The start marker, Spotlight, and the host's click-to-seek
   all work, and each brings the chosen beat under the playhead while
   stopped. The early-stop point dims the sheet from the stop beat onward,
   scrolling with it, instead of the paged view's bottom-third scrim.

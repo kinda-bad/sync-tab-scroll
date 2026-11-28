@@ -7,7 +7,7 @@
   import Button from '../Button.svelte';
   import HorizontalViewSetting from '../HorizontalViewSetting.svelte';
   import { applyTheme, loadStoredTheme, persistTheme, type StoredTheme } from '../../theme';
-  import { loadStoredBarsPerRow, persistBarsPerRow } from '../../bars-per-row-preference';
+  import { barsPerRowStore, persistBarsPerRow } from '../../bars-per-row-preference';
 
   $: session = $clientStore.session;
   $: wsClient = $clientStore.wsClient;
@@ -42,18 +42,27 @@
     setTheme(themeFamily, themeMode === 'dark' ? 'light' : 'dark');
   }
 
-  let barsPerRow: number | null = loadStoredBarsPerRow();
+  // Bars per row (feedback-settings-playback-and-view-tabs-5d21 F004): one
+  // set of buttons for your own layout, plus the host's "Everyone follows
+  // me" toggle. While it's on (Session.hostBarsPerRow is the host's value),
+  // a non-host's buttons are disabled and show the host's choice; their own
+  // stored choice is left alone and comes back when the toggle goes off. The
+  // host's own changes are re-sent so everyone follows live.
+  const BARS_PER_ROW_OPTIONS = [3, 4, 5, 6];
+  $: following = session?.hostBarsPerRow ?? null;
+  $: followingHost = !isHost && following !== null;
+  $: shownBarsPerRow = followingHost ? following!.barsPerRow : $barsPerRowStore;
+
   function setBarsPerRow(n: number | null) {
-    barsPerRow = n;
     persistBarsPerRow(n);
+    if (isHost && following !== null) wsClient?.send({ type: 'bars-per-row-set', hostBarsPerRow: { barsPerRow: n } });
   }
 
-  // Host-mandated bars-per-row layout (host-mandated-bars-per-row-layout):
-  // same host-only WS-set pattern as spotlightMode/countInEnabled.
-  const BARS_PER_ROW_OPTIONS = [3, 4, 5, 6];
-  function setHostBarsPerRow(barsPerRow: number | null) {
-    wsClient?.send({ type: 'bars-per-row-set', barsPerRow });
+  function toggleEveryoneFollows() {
+    wsClient?.send({ type: 'bars-per-row-set', hostBarsPerRow: following === null ? { barsPerRow: $barsPerRowStore } : null });
   }
+
+  const barsLabel = (n: number | null) => (n === null ? 'Auto' : `${n} bars per row`);
 </script>
 
 <div class="settings-panel">
@@ -67,32 +76,30 @@
     <Button variant="ghost" label={themeMode === 'dark' ? 'Light mode' : 'Dark mode'} onclick={toggleThemeMode} />
   </div>
 
-  <!-- Bars per row: the personal choice and the host's pin for everyone,
-       in one group (host-mandated-bars-per-row-layout). -->
   <span class="section-label">Bars per row</span>
-  <span class="sub-label">Just you</span>
-  <div class="control-row" role="group" aria-label="Your bars per row">
-    <Button variant={barsPerRow === null ? 'riot' : 'ghost'} label="Auto" onclick={() => setBarsPerRow(null)} />
+  <div class="control-row" role="group" aria-label="Bars per row">
+    <Button variant={shownBarsPerRow === null ? 'riot' : 'ghost'} label="Auto" disabled={followingHost} onclick={() => setBarsPerRow(null)} />
     {#each BARS_PER_ROW_OPTIONS as n (n)}
-      <Button variant={barsPerRow === n ? 'riot' : 'ghost'} label={String(n)} onclick={() => setBarsPerRow(n)} />
+      <Button variant={shownBarsPerRow === n ? 'riot' : 'ghost'} label={String(n)} disabled={followingHost} onclick={() => setBarsPerRow(n)} />
     {/each}
   </div>
-  {#if session && session.hostBarsPerRow !== null}
-    <p class="hint">
-      {isHost ? "You've" : 'The host has'} pinned everyone to {session.hostBarsPerRow} bars per row. Your own choice comes back once {isHost ? 'you clear it' : 'they clear it'}.
-    </p>
+  {#if followingHost}
+    <p class="hint">You're following the host's layout: {barsLabel(following?.barsPerRow ?? null)}. Your own choice comes back when the host turns this off.</p>
+  {:else if isHost && following !== null}
+    <p class="hint">Everyone follows your bars per row, including each change you make.</p>
   {:else}
     <p class="hint">Only your tab layout changes.</p>
   {/if}
   {#if session && isHost}
-    <span class="sub-label">For everyone <span class="host-badge" title="Only the host can change this">Host</span></span>
-    <div class="control-row" role="group" aria-label="Everyone's bars per row">
-      <Button variant={session.hostBarsPerRow === null ? 'riot' : 'ghost'} label="Auto" onclick={() => setHostBarsPerRow(null)} />
-      {#each BARS_PER_ROW_OPTIONS as n (n)}
-        <Button variant={session.hostBarsPerRow === n ? 'riot' : 'ghost'} label={String(n)} onclick={() => setHostBarsPerRow(n)} />
-      {/each}
+    <span class="sub-label">Everyone follows me <span class="host-badge" title="Only the host can change this">Host</span></span>
+    <div class="control-row">
+      <Button
+        variant={following !== null ? 'riot' : 'ghost'}
+        label={following !== null ? 'Everyone follows me: On' : 'Everyone follows me: Off'}
+        onclick={toggleEveryoneFollows}
+      />
     </div>
-    <p class="hint">Pins every participant's tab layout to a fixed number of bars per row, overriding each participant's own choice. "Auto" gives everyone their own choice back.</p>
+    <p class="hint">On: everyone else's tab uses your bars per row. Off: each person's own choice comes back.</p>
   {/if}
 
   <!-- More personal view settings (e.g. Horizontal view) go below this line. -->
@@ -100,7 +107,7 @@
 </div>
 
 <style>
-  /* A sub-group inside a section (Bars per row › For everyone). */
+  /* A sub-group inside a section (Bars per row › Everyone follows me). */
   .sub-label {
     display: block;
     font-family: var(--font-mono);

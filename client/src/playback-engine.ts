@@ -1042,6 +1042,24 @@ export function setEngineLyricsTickerScroll(scroll: LyricsTickerScroll): void {
   state?.overlay?.setScroll(scroll);
 }
 
+/**
+ * Applies a bars-per-row change to the live tab (ui.md Settings › View,
+ * feedback-settings-playback-and-view-tabs-5d21 F004: everyone follows the
+ * host's layout live, and a personal change shows at once): alphaTab's own
+ * `display.barsPerRow` (-1 is Auto) plus `updateSettings()`/`render()`, the
+ * same idiom as the horizontal view's scale fit (Principle V), with no engine
+ * rebuild. No-op without a visible paged renderer: the Lyrics part has no
+ * staff and the horizontal view has no rows.
+ */
+export function setEngineBarsPerRow(barsPerRow: number | null): void {
+  if (!state || state.isLyricsPart || state.horizontal) return;
+  const value = barsPerRow ?? -1;
+  if (state.api.settings.display.barsPerRow === value) return;
+  state.api.settings.display.barsPerRow = value;
+  state.api.updateSettings();
+  if (state.scoreLoaded) state.api.render();
+}
+
 /** Applies the personal "Measure markers" preference (bar line, bar number) to the live overlay (if one exists); no-op otherwise — same contract as setEngineMetronome. */
 export function setEngineMeasureMarkers(markers: MeasureMarkers): void {
   state?.overlay?.setMeasureMarkers(markers);
