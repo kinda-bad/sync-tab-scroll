@@ -471,7 +471,7 @@
     /* Clears the persistent, bottom-pinned Bar's own height alone now —
        it no longer needs to also account for the hazard strip's height,
        since that moved out from above it to the top of the viewport. */
-    padding-bottom: var(--bar-height);
+    padding-bottom: var(--bar-height-live, var(--bar-height));
   }
 
   /*

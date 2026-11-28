@@ -429,7 +429,10 @@
   z-index: 1001;
   left: 0;
   right: 0;
-  bottom: calc(var(--bar-height, 0px) + var(--space-4));
+  /* Above the Bar's real height (Bar.svelte's --bar-height-live): the Bar
+     is taller than its --bar-height minimum, and at phone widths it wraps
+     onto several rows. */
+  bottom: calc(var(--bar-height-live, var(--bar-height, 0px)) + var(--space-4));
   /* A floor, not a fixed height: the larger font-size steps (desktop
      large/huge) are taller than 3rem and used to be clipped. The reserved
      space, at either position, follows the real height (lyrics-overlay.ts
