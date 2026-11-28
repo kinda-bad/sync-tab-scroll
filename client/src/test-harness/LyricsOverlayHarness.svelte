@@ -25,10 +25,13 @@
     { tick: 300, number: 2 },
   ];
 
-  // lyrics-ticker-scroll-modes: omitted means the stored preference
-  // (center / constant by default), as in the app.
+  // lyrics-ticker-scroll-modes: the anchor, omitted, is the stored
+  // preference, as in the app. The scroll style defaults to `constant`
+  // here, not the app's `glide` default: these specs drive the
+  // step-by-step strip, and glide mode needs a real player (its band is
+  // covered in horizontal-view.ct.spec.ts).
   export let anchor: 'center' | 'left' | undefined = undefined;
-  export let scroll: 'constant' | 'edge' | 'line' | undefined = undefined;
+  export let scroll: 'glide' | 'constant' | 'edge' | 'line' = 'constant';
 
   let container: HTMLDivElement;
 

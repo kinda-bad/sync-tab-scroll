@@ -36,9 +36,9 @@
   /* Clears the fixed, bottom-pinned nav bar (App.svelte's Bar.svelte,
      `--bar-height`) the same way `.app-content.with-bar` does, since this
      element is a top-level sibling of `.app-content`, not inside it. */
-  height: calc(100dvh - var(--bar-height));
+  height: calc(100dvh - var(--bar-height-live, var(--bar-height)));
   padding: var(--space-4);
-  padding-bottom: calc(var(--space-4) + var(--bar-height));
+  padding-bottom: calc(var(--space-4) + var(--bar-height-live, var(--bar-height)));
   font-family: var(--font-mono);
   font-size: 1.5rem;
   line-height: 1.6;

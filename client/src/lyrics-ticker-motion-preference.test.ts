@@ -20,21 +20,21 @@ function fakeLocalStorage() {
 }
 
 // lyrics-ticker-scroll-modes: two personal, this-device-only settings for
-// how the ticker moves. Defaults keep today's behavior (center, constant).
+// how the ticker moves. Defaults: centered anchor, and smooth (glide) scrolling since 2026-11-28.
 describe('lyrics ticker motion preferences (client-local, per participant)', () => {
   beforeEach(() => {
     (globalThis as unknown as { localStorage: ReturnType<typeof fakeLocalStorage> }).localStorage = fakeLocalStorage();
   });
 
-  it('defaults to a centered anchor and constant scrolling', () => {
+  it('defaults to a centered anchor and smooth (glide) scrolling', () => {
     expect(loadStoredLyricsTickerAnchor()).toBe('center');
-    expect(loadStoredLyricsTickerScroll()).toBe('constant');
+    expect(loadStoredLyricsTickerScroll()).toBe('glide');
   });
 
   it('round-trips each value through persistence', () => {
     persistLyricsTickerAnchor('left');
     expect(loadStoredLyricsTickerAnchor()).toBe('left');
-    for (const scroll of ['edge', 'line', 'constant'] as const) {
+    for (const scroll of ['edge', 'line', 'constant', 'glide'] as const) {
       persistLyricsTickerScroll(scroll);
       expect(loadStoredLyricsTickerScroll()).toBe(scroll);
     }
@@ -44,6 +44,6 @@ describe('lyrics ticker motion preferences (client-local, per participant)', () 
     localStorage.setItem(ANCHOR_STORAGE_KEY, 'right');
     localStorage.setItem(SCROLL_STORAGE_KEY, 'bounce');
     expect(loadStoredLyricsTickerAnchor()).toBe('center');
-    expect(loadStoredLyricsTickerScroll()).toBe('constant');
+    expect(loadStoredLyricsTickerScroll()).toBe('glide');
   });
 });

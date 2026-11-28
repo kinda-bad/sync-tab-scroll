@@ -214,15 +214,21 @@ test('moving the marker while stopped seeks the host to the new bar', async ({ m
   expect((await seeks(page))[1].tickPosition).toBe(bar2);
 });
 
-test('the lyrics ticker follows a mid-song stopped park', async ({ mount, page }) => {
-  await mountReady(mount, page);
-  const target = await expectedStartTick(page);
-  const highlighted = page.locator('.lyric-syllable.at-highlight');
-  const before = await highlighted.textContent();
+for (const [scroll, item] of [
+  ['glide', '.lyrics-overlay .hview-lyrics-item'],
+  ['constant', '.lyrics-track .lyric-syllable'],
+] as const) {
+  test(`the lyrics ticker (${scroll}) follows a mid-song stopped park`, async ({ mount, page }) => {
+    await page.evaluate((value) => localStorage.setItem('sync-tab-scroll:lyrics-ticker-scroll', value), scroll);
+    await mountReady(mount, page);
+    const target = await expectedStartTick(page);
+    const highlighted = page.locator(`${item}.at-highlight`);
+    const before = await highlighted.textContent();
 
-  await pushSession(page, 'member-1', makeSession({ hostId: 'host-1', tickPosition: target }));
-  await expect.poll(() => highlighted.textContent()).not.toBe(before);
-});
+    await pushSession(page, 'member-1', makeSession({ hostId: 'host-1', tickPosition: target }));
+    await expect.poll(() => highlighted.textContent()).not.toBe(before);
+  });
+}
 
 /**
  * Recording mode: the seeded tick is all the app supplies — alphaTab maps it

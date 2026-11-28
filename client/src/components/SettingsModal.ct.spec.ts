@@ -354,15 +354,19 @@ test('Lyrics tab: the "Measure markers" toggle defaults off, persists, and sends
 });
 
 // lyrics-ticker-scroll-modes: how the ticker moves, with the other lyrics
-// settings. Personal, this device only; defaults keep today's behavior.
-test('Lyrics tab: the anchor and scrolling controls default to Center / Every syllable, persist, and send nothing', async ({ mount, page }) => {
+// settings. Personal, this device only. Smooth is the default since
+// 2026-11-28, and the Anchor setting shows only for the other styles.
+test('Lyrics tab: scrolling defaults to Smooth with no Anchor control; the other styles show Anchor (default Center); both persist and send nothing', async ({ mount, page }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
   await component.getByRole('button', { name: 'Lyrics', exact: true }).click();
 
   const anchor = component.getByRole('group', { name: 'Lyrics ticker anchor' });
   const scrolling = component.getByRole('group', { name: 'Lyrics ticker scrolling' });
+  await expect(scrolling.getByRole('button', { name: 'Smooth' })).toHaveClass(/btn-riot/);
+  await expect(anchor).toHaveCount(0);
+
+  await scrolling.getByRole('button', { name: 'Every syllable' }).click();
   await expect(anchor.getByRole('button', { name: 'Center' })).toHaveClass(/btn-riot/);
-  await expect(scrolling.getByRole('button', { name: 'Every syllable' })).toHaveClass(/btn-riot/);
   await expect(scrolling.getByRole('button', { name: 'At the edges' })).toBeVisible();
 
   await anchor.getByRole('button', { name: 'Left' }).click();
