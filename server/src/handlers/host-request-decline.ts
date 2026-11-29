@@ -11,7 +11,7 @@ export function handleHostRequestDecline(ctx: HandlerContext, socket: WebSocket,
       return;
     }
 
-    session.pendingHostRequest = null;
+    ctx.sessionStore.update(session.code, { pendingHostRequest: null });
     broadcastSessionState(ctx, session);
   });
 }

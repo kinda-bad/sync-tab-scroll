@@ -23,7 +23,7 @@ export function handleStartConfirmationAnswer(ctx: HandlerContext, socket: WebSo
     resolvePendingStart(ctx, session, message.proceed);
     if (!message.proceed) return;
 
-    runStartFlow(session);
+    runStartFlow(ctx.sessionStore, session.code);
     broadcastSessionState(ctx, session);
   });
 }

@@ -16,7 +16,7 @@ export function handleRequestHost(ctx: HandlerContext, socket: WebSocket, _messa
       return;
     }
 
-    session.pendingHostRequest = conn.participantId;
+    ctx.sessionStore.update(session.code, { pendingHostRequest: conn.participantId });
     broadcastSessionState(ctx, session);
   });
 }

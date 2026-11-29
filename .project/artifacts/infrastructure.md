@@ -166,7 +166,14 @@ rejected calibration scored 2 seeks while leaving participants ~900ms
 apart).
 
 Realtime session state is server-memory-only: an idle-TTL timer destroys
-empty sessions, and a server restart drops active ones. The empty-session
+empty sessions, and a server restart drops active ones. `SessionStore`
+(`server/src/session/session-store.ts`) is its one write path (constitution
+I, F013): handlers read a `Session` through `get()` and change it only
+through the store's named mutators (`update`, `updatePlayback`, the
+participant mutators, `unlockCatalogues`/`setUnlockedCatalogues`), which
+normalize the join code the same way `get()` does.
+`session-write-path.test.ts` fails on a direct field write outside the
+store. The empty-session
 TTL is configurable (`ServerConfig.sessionEmptyTtlMs`, env
 `SESSION_EMPTY_TTL_MS`; injected into `SessionStore`), **default 12 hours**
 (feedback F001, `research-session-expiration-2026-07-19-9b87.md`): the

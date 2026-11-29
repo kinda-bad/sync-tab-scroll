@@ -224,3 +224,101 @@ describe('SessionStore code normalization', () => {
     expect(onExpired).not.toHaveBeenCalled();
   });
 });
+
+// F013: SessionStore is the one write path for session state; these are its
+// named mutators. Each looks the session up by code in any case and is a
+// no-op for a session that no longer exists.
+describe('SessionStore mutators', () => {
+  const participant = (id: string) => ({
+    id,
+    displayName: id,
+    role: 'member' as const,
+    connectionStatus: 'connected' as const,
+    selectedPart: null,
+    readiness: 'no-part' as const,
+    joinedAt: 0,
+    userId: null,
+  });
+
+  it('update() merges top-level fields, whatever case the code is in', () => {
+    const store = new SessionStore();
+    const session = store.create('host-1');
+
+    store.update(session.code.toLowerCase(), { spotlightMode: true, earlyStopTick: 960 });
+
+    expect(store.get(session.code)).toMatchObject({ spotlightMode: true, earlyStopTick: 960, hostId: 'host-1' });
+  });
+
+  it('updatePlayback() merges into playbackState', () => {
+    const store = new SessionStore();
+    const session = store.create('host-1');
+
+    store.updatePlayback(session.code, { status: 'running', serverTimestamp: 42 });
+
+    expect(store.get(session.code)!.playbackState).toEqual({ status: 'running', tickPosition: 0, bpm: 120, serverTimestamp: 42 });
+  });
+
+  it('adds, updates and removes participants', () => {
+    const store = new SessionStore();
+    const { code } = store.create('host-1');
+
+    store.addParticipant(code, participant('a'));
+    store.addParticipant(code, participant('b'));
+    store.updateParticipant(code, 'a', { readiness: 'ready' });
+    store.updateParticipant(code, 'missing', { readiness: 'ready' }); // no-op
+    store.removeParticipant(code, 'b');
+
+    expect(store.get(code)!.participants).toEqual([{ ...participant('a'), readiness: 'ready' }]);
+  });
+
+  it('updateParticipants() applies one patch to every participant', () => {
+    const store = new SessionStore();
+    const { code } = store.create('host-1');
+    store.addParticipant(code, { ...participant('a'), selectedPart: 0, readiness: 'ready' });
+    store.addParticipant(code, { ...participant('b'), selectedPart: 'lyrics', readiness: 'loaded' });
+
+    store.updateParticipants(code, { selectedPart: null, readiness: 'no-part' });
+
+    expect(store.get(code)!.participants.map((p) => [p.selectedPart, p.readiness])).toEqual([
+      [null, 'no-part'],
+      [null, 'no-part'],
+    ]);
+  });
+
+  it('unlockCatalogues() adds only new ids, returns them, and records key unlocks in the sticky slice', () => {
+    const store = new SessionStore();
+    const { code } = store.create('host-1');
+
+    expect(store.unlockCatalogues(code, ['a', 'b'], { viaKey: true })).toEqual(['a', 'b']);
+    expect(store.unlockCatalogues(code, ['b', 'c'], { viaKey: false })).toEqual(['c']);
+    expect(store.unlockCatalogues(code, ['a'], { viaKey: true })).toEqual([]);
+
+    expect(store.get(code)!.unlockedCatalogueIds).toEqual(['a', 'b', 'c']);
+    expect(store.keyUnlockedIds(code)).toEqual(['a', 'b']);
+  });
+
+  it('setUnlockedCatalogues() replaces the unlocked set', () => {
+    const store = new SessionStore();
+    const { code } = store.create('host-1');
+    store.unlockCatalogues(code, ['a', 'b'], { viaKey: false });
+
+    store.setUnlockedCatalogues(code, ['b']);
+
+    expect(store.get(code)!.unlockedCatalogueIds).toEqual(['b']);
+  });
+
+  it('every mutator is a no-op for an unknown session', () => {
+    const store = new SessionStore();
+    expect(() => {
+      store.update('ZZZZ', { spotlightMode: true });
+      store.updatePlayback('ZZZZ', { status: 'running' });
+      store.addParticipant('ZZZZ', participant('a'));
+      store.updateParticipant('ZZZZ', 'a', { readiness: 'ready' });
+      store.updateParticipants('ZZZZ', { readiness: 'ready' });
+      store.removeParticipant('ZZZZ', 'a');
+      store.setUnlockedCatalogues('ZZZZ', ['a']);
+    }).not.toThrow();
+    expect(store.unlockCatalogues('ZZZZ', ['a'], { viaKey: true })).toEqual([]);
+    expect(store.get('ZZZZ')).toBeUndefined();
+  });
+});

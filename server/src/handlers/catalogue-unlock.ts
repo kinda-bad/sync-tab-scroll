@@ -62,13 +62,14 @@ export function handleCatalogueUnlock(ctx: HandlerContext, socket: WebSocket, me
       return;
     }
 
-    for (const catalogue of matched) {
-      session.unlockedCatalogueIds.push(catalogue.id);
-      // Record this as the key-typed slice (a sticky session fact that survives
-      // host change, §13 S4) — distinct from the membership-derived slice
-      // re-derived on host change (membership-unlock.ts).
-      ctx.sessionStore.recordKeyUnlock(session.code, catalogue.id);
-    }
+    // Recorded as the key-typed slice too (a sticky session fact that
+    // survives host change, §13 S4), distinct from the membership-derived
+    // slice re-derived on host change (membership-unlock.ts).
+    ctx.sessionStore.unlockCatalogues(
+      session.code,
+      matched.map((c) => c.id),
+      { viaKey: true },
+    );
     broadcastSessionState(ctx, session);
     ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) }));
 

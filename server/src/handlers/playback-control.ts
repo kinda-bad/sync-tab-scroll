@@ -15,7 +15,7 @@ export function handlePlaybackControl(ctx: HandlerContext, socket: WebSocket, me
         // not-ready participants count; a disconnected one can't answer and
         // never blocks the start.
         const host = session.participants.find((p) => p.id === conn.participantId);
-        if (host && host.readiness === 'loaded') host.readiness = 'ready';
+        if (host && host.readiness === 'loaded') ctx.sessionStore.updateParticipant(session.code, host.id, { readiness: 'ready' });
         const notReady = session.participants.filter((p) => p.id !== session.hostId && p.connectionStatus === 'connected' && p.readiness !== 'ready');
         if (notReady.length > 0) {
           // Hold the start and open (or replace — recount + re-message) the
@@ -34,25 +34,25 @@ export function handlePlaybackControl(ctx: HandlerContext, socket: WebSocket, me
         // readied during the window, host pressed Start again instead of
         // answering) resolves started:true so their modals dismiss.
         resolvePendingStart(ctx, session, true);
-        runStartFlow(session);
+        runStartFlow(ctx.sessionStore, session.code);
         break;
       }
       case 'resume':
-        session.playbackState.status = 'running';
+        ctx.sessionStore.updatePlayback(session.code, { status: 'running' });
         break;
       case 'pause':
-        session.playbackState.status = 'paused';
+        ctx.sessionStore.updatePlayback(session.code, { status: 'paused' });
         break;
       case 'stop':
-        runStopFlow(session);
+        runStopFlow(ctx.sessionStore, session.code);
         break;
       case 'seek':
-        if (message.tickPosition !== undefined) session.playbackState.tickPosition = message.tickPosition;
+        if (message.tickPosition !== undefined) ctx.sessionStore.updatePlayback(session.code, { tickPosition: message.tickPosition });
         break;
     }
     // Every action stamps the moment its state took effect, so clients
     // drift-correct against it.
-    session.playbackState.serverTimestamp = Date.now();
+    ctx.sessionStore.updatePlayback(session.code, { serverTimestamp: Date.now() });
 
     broadcastSessionState(ctx, session);
   });

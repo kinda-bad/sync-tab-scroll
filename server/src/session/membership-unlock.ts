@@ -56,14 +56,8 @@ export async function seedHostMembershipUnlocks(ctx: HandlerContext, code: strin
   const memberships = await ctx.accountStore.getMembershipsByUser(conn.userId);
   const derived = membershipDerivedUnlocks(memberships, ctx.catalogStore.get().catalogues);
 
-  let grew = false;
-  for (const id of derived) {
-    if (!session.unlockedCatalogueIds.includes(id)) {
-      session.unlockedCatalogueIds.push(id);
-      grew = true;
-    }
-  }
-  if (!grew) return;
+  const added = ctx.sessionStore.unlockCatalogues(session.code, derived, { viaKey: false });
+  if (added.length === 0) return;
 
   broadcastSessionState(ctx, session);
   ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) }));
@@ -96,7 +90,7 @@ export async function rederiveHostMembershipUnlocks(ctx: HandlerContext, code: s
   const after = [...next].sort();
   if (before.length === after.length && before.every((id, i) => id === after[i])) return; // unchanged
 
-  session.unlockedCatalogueIds = next;
+  ctx.sessionStore.setUnlockedCatalogues(session.code, next);
   broadcastSessionState(ctx, session);
   ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) }));
 }
