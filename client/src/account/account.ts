@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { toastStore } from './toast-store';
+import { toastStore } from '../toast-store';
 
 /**
  * Client account state (ui.md Account & Sign-In). `/me` distinguishes three

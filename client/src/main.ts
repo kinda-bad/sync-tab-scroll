@@ -2,7 +2,7 @@ import { mount } from 'svelte';
 import App from './App.svelte';
 import { startSessionPersistence } from './session/session-persistence';
 import { startDocumentTheme } from './preferences/theme';
-import { loadAccount } from './account';
+import { loadAccount } from './account/account';
 import { __getPlaybackPositionForE2E } from './playback/playback-engine';
 import './styles/tokens.css';
 import './styles/motifs.css';

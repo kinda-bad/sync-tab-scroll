@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { AccountStatus } from '../account';
+  import type { AccountStatus } from '../account/account';
   // T002 (tasks-icons-a11y-ticker-a10d.md, feedback F001): the account
   // actions carry the door icons — Sign out gets `log-out` (freed up from
   // the Bar's Leave session, now `power`), Sign in gets `log-in`. Decorative

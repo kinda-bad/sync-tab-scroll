@@ -10,7 +10,7 @@
   import HelpAboutSections from './HelpAboutSections.svelte';
   import AccountMenu from './AccountMenu.svelte';
   import { phoneLayout } from '../layout-breakpoint';
-  import { accountStore, signIn, signOut, authoringModalOpen } from '../account';
+  import { accountStore, signIn, signOut, authoringModalOpen } from '../account/account';
   import { MENU_SECTIONS as SECTIONS, isMenuSection, isSettingsSection, type MenuSection } from '../menu-sections';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';

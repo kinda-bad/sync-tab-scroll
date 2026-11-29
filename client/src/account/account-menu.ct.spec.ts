@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
-import AccountMenu from './components/AccountMenu.svelte';
-import AccountMenuSignOutHarness from './test-harness/AccountMenuSignOutHarness.svelte';
+import AccountMenu from '../components/AccountMenu.svelte';
+import AccountMenuSignOutHarness from '../test-harness/AccountMenuSignOutHarness.svelte';
 
 // ui.md Account & Sign-In (T016): signed-out shows "Sign in"; signed-in shows
 // the display name + Sign out; accounts-unavailable ⇒ affordances absent.

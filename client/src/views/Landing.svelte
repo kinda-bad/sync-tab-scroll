@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { connect } from '../session/ws-client';
   import { loadStoredSession } from '../session/session-persistence';
-  import { accountStore, signIn, signOut, authoringModalOpen } from '../account';
+  import { accountStore, signIn, signOut, authoringModalOpen } from '../account/account';
   import TextInput from '../components/TextInput.svelte';
   import Button from '../components/Button.svelte';
   import AccountMenu from '../components/AccountMenu.svelte';

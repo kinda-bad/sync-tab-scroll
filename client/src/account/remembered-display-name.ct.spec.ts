@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
-import LandingHarness from './test-harness/LandingHarness.svelte';
+import LandingHarness from '../test-harness/LandingHarness.svelte';
 
 // T006 (remember-logged-in-display-nam): the Landing View's create/join
 // "Your name" inputs pre-fill from a signed-in user's provider-profile

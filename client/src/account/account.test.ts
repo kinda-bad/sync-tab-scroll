@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { accountStateFromMe, accountStore, loadAccount, signOut } from './account.js';
-import { toastStore } from './toast-store.js';
+import { toastStore } from '../toast-store.js';
 
 describe('accountStateFromMe (T016)', () => {
   it('maps accountsEnabled=false to unavailable (affordances absent)', () => {

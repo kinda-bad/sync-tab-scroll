@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
-import LandingHarness from './test-harness/LandingHarness.svelte';
+import LandingHarness from '../test-harness/LandingHarness.svelte';
 
 // ui.md Account & Sign-In (T002, landing-signin F001): the same AccountMenu
 // that renders in the Bar also renders on the Landing chooser — identity +

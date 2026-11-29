@@ -19,7 +19,7 @@
   import Menu, { MENU_ID } from './components/Menu.svelte';
   import StartNegotiationModals from './components/StartNegotiationModals.svelte';
   import AuthoringModal from './components/AuthoringModal.svelte';
-  import { accountStore, authoringModalOpen, loadAccount } from './account';
+  import { accountStore, authoringModalOpen, loadAccount } from './account/account';
   import { leaveSession } from './session/leave-session';
   import {
     answerStartConfirmation,
