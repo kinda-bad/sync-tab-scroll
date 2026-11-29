@@ -7,14 +7,24 @@
   // modal idiom — dismissible, Esc closes with NO action taken: dismissing
   // the host modal sends nothing, so the server-side negotiation stays
   // pending until answered or replaced by another start.
-  export let hostModalOpen: boolean;
-  export let participantModalOpen: boolean;
-  /** Live not-ready count, derived from session-state broadcasts (drops as participants ready up during the window). */
-  export let notReadyCount: number;
-  export let onAnswer: (proceed: boolean) => void;
-  export let onImReady: () => void;
-  export let onCloseHostModal: () => void;
-  export let onCloseParticipantModal: () => void;
+  let {
+    hostModalOpen,
+    participantModalOpen,
+    notReadyCount,
+    onAnswer,
+    onImReady,
+    onCloseHostModal,
+    onCloseParticipantModal,
+  }: {
+    hostModalOpen: boolean;
+    participantModalOpen: boolean;
+    /** Live not-ready count, derived from session-state broadcasts (drops as participants ready up during the window). */
+    notReadyCount: number;
+    onAnswer: (proceed: boolean) => void;
+    onImReady: () => void;
+    onCloseHostModal: () => void;
+    onCloseParticipantModal: () => void;
+  } = $props();
 </script>
 
 <Modal open={hostModalOpen} title="Start anyway?" dismissible={true} onClose={onCloseHostModal}>

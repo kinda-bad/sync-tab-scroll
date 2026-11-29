@@ -10,9 +10,8 @@
   import ListRow from '../ListRow.svelte';
   import { formatPartDisplayName } from '../../catalog/part-display-name';
 
-  $: session = $clientStore.session;
-  $: wsClient = $clientStore.wsClient;
-
+  const session = $derived($clientStore.session);
+  const wsClient = $derived($clientStore.wsClient);
 
   function delegateHost(targetParticipantId: string) {
     wsClient?.send({ type: 'host-delegate', targetParticipantId });
@@ -24,7 +23,8 @@
   // buttons into "Confirm remove" and "Cancel"; the question goes away on
   // its own after a few seconds.
   const CONFIRM_REMOVE_MS = 5000;
-  let confirmingRemoveId: string | null = null;
+  let confirmingRemoveId = $state<string | null>(null);
+  // Not reactive: only the handlers read it. Cleared on destroy (X).
   let confirmTimer: ReturnType<typeof setTimeout> | undefined;
 
   function askToRemove(participantId: string) {
