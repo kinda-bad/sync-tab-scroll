@@ -12,7 +12,7 @@ const syl = meta.lyricsRawLine
   ? extractSyllablesFromRawLine(score, trackIndex, meta.lyricsRawLine)
   : extractSyllables(score, findLyricsSource(score)!);
 
-// Same mapping as client/src/playback-sync.ts: sync points pin bar positions
+// Same mapping as client/src/playback/playback-sync.ts: sync points pin bar positions
 // to recording ms; linear between anchors, extrapolated past the ends.
 const barStart: number[] = [];
 let cum = 0;

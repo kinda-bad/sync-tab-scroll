@@ -256,7 +256,7 @@ Reapply the part names and sync points. Finally, set step 4's
 
 *Why:* GP track names come in mixed styles (`Ray Toro | Gibson Les Paul |
 Lead Guitar`, `Brian - Rhythm Guitar`, `Chirs Bass`). The client's part-name
-display (`client/src/part-display-name.ts`) only splits the
+display (`client/src/catalog/part-display-name.ts`) only splits the
 `Performer (Instrument)` form, so the other styles showed the whole raw
 string on the instrument line. Every part's `instrumentName` was rewritten by
 hand to `Performer (Instrument)`, or `Performer (Instrument, Gear)` when the

@@ -22,7 +22,7 @@ diff "$A/soundfont/sonivox.sf2" client/public/soundfont/sonivox.sf2
 
 alphaTab reads them from `/font/` (`settings.core.fontDirectory`) and
 `/soundfont/sonivox.sf2` (`settings.player.soundFont`), both set in
-`client/src/tab-renderer.ts`'s `createTabRenderer`. The alphaTab Vite plugin
+`client/src/tab/tab-renderer.ts`'s `createTabRenderer`. The alphaTab Vite plugin
 is configured with `assetOutputDir: false` so it doesn't copy them a second
 time (`.project/artifacts/infrastructure.md`, Font & Worker Setup). alphaTab's
 worker and audio worklet are not vendored: the plugin emits them as build

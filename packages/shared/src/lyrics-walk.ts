@@ -16,7 +16,7 @@ export interface LyricsWalkSource {
  * Shared syllable walk (infrastructure.md In-Tab Lyrics Overlay): walks a
  * track's beats in score order and returns the flat, ordered syllable
  * stream for the given lyric line/channel index. Used identically by
- * `client/src/lyrics-beat-walk.ts` (live overlay) and
+ * `client/src/lyrics/lyrics-beat-walk.ts` (live overlay) and
  * `packages/pipeline/src/gp-parser.ts#extractSyllables` (offline `.lrc`
  * generation) so the two can never drift apart again (constitution
  * Principle II).

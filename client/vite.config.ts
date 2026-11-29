@@ -32,7 +32,7 @@ import { accountDevProxy } from './src/dev-proxy';
 // loadEnv() to see .env at all. A shell-set var (e.g. playwright.config.ts's
 // e2e override) must still win over a .env-supplied value, so it's checked
 // first, not merged over.
-// The version mark in Help & About (src/build-info.ts) shows the commit the
+// The version mark in Help & About (src/ui/build-info.ts) shows the commit the
 // client was built from. Railway passes it to the image build as
 // RAILWAY_GIT_COMMIT_SHA (declared as an ARG in the Dockerfile, where there is
 // no .git to ask); a local build asks git. Vite exposes any VITE_-prefixed
