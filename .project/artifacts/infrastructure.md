@@ -1205,7 +1205,12 @@ already uses when a session's unlocked set grows. Readers call
 `catalogStore.get()` when they need the catalog instead of holding a copy,
 and `LoadedCatalog` is read-only, so nothing edits it in place.
 `loadCatalog` stays a pure scan, and `visibleCatalog`
-(`server/src/song-catalog/visible-catalog.ts`) a pure filter.
+(`server/src/song-catalog/visible-catalog.ts`) a pure filter. The scan, the
+upload's Consent Record write (`recordConsent`) and the rescan are async
+(F013), since they run in the upload request path and sync fs there would
+stall every other client. Rescans are queued and run one at a time, so a
+slow earlier scan never lands after a later one; a failed scan leaves the
+previous catalog in place.
 
 **Per-user visibility.** An owner must see their own not-yet-published
 catalogue when *they* join a session, even before anyone unlocks it —

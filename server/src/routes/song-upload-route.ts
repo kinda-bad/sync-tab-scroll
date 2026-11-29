@@ -314,9 +314,9 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
       // Consent Record) — one format, two entry points, not a second
       // implementation. Written into the LIVE directory, after the move, so a
       // discarded/staged-only upload never gets a consent record either.
-      recordConsent(catalogueDir, songSlug, submitterName);
+      await recordConsent(catalogueDir, songSlug, submitterName);
 
-      rescanAndBroadcastCatalog(ctx);
+      await rescanAndBroadcastCatalog(ctx);
 
       json(res, 200, { ok: true, songId: songSlug });
     } catch (err) {

@@ -14,7 +14,7 @@ import { createCatalogueAuthoringRequestHandler } from './routes/catalogue-autho
 import { attachWsGateway } from './ws-gateway.js';
 import { startPlaybackTickLoop } from './playback-tick-loop.js';
 
-export function createServer(config: ServerConfig): http.Server {
+export async function createServer(config: ServerConfig): Promise<http.Server> {
   // Optional account store: null/absent when no DATABASE_URL is configured, so
   // the whole account layer self-disables and the anonymous path is unchanged
   // (infrastructure.md User Accounts; design §2). Migrations run in the
@@ -26,7 +26,7 @@ export function createServer(config: ServerConfig): http.Server {
   const ctx: HandlerContext = {
     sessionStore: new SessionStore(config.hostReassignGraceMs, config.sessionEmptyTtlMs),
     connections: new ConnectionRegistry(),
-    catalogStore: CatalogStore.fromDisk(config.catalogRoot, config.requireSongConsent),
+    catalogStore: await CatalogStore.fromDisk(config.catalogRoot, config.requireSongConsent),
     accountStore,
     devUnlockAllCatalogues: config.devUnlockAllCatalogues,
   };

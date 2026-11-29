@@ -15,14 +15,12 @@ function isConsentRecord(value: unknown): value is ConsentRecord {
 }
 
 /** Reads `<songDir>/consent.json` and validates it against the ConsentRecord shape (infrastructure.md Song Consent Gate). */
-export function hasConsent(songDir: string): boolean {
-  const consentPath = path.join(songDir, 'consent.json');
-  if (!fs.existsSync(consentPath)) return false;
-
+export async function hasConsent(songDir: string): Promise<boolean> {
   try {
-    const parsed = JSON.parse(fs.readFileSync(consentPath, 'utf8'));
+    const parsed = JSON.parse(await fs.promises.readFile(path.join(songDir, 'consent.json'), 'utf8'));
     return isConsentRecord(parsed);
   } catch {
+    // Missing, unreadable or malformed: no consent either way.
     return false;
   }
 }

@@ -12,15 +12,25 @@ import { loadCatalog, type LoadedCatalog } from './catalog-loader.js';
  */
 export class CatalogStore {
   private current: LoadedCatalog;
+  /** The last queued rescan; the next one starts after it settles. */
+  private queue: Promise<void> = Promise.resolve();
 
-  /** `scan` is called now and on every `rescan()`. */
-  constructor(private readonly scan: () => LoadedCatalog) {
-    this.current = scan();
+  /** `initial` is served until the first `rescan()`; `scan` runs on every `rescan()`. */
+  constructor(
+    private readonly scan: () => Promise<LoadedCatalog>,
+    initial: LoadedCatalog,
+  ) {
+    this.current = initial;
+  }
+
+  /** A store whose initial catalog is one run of `scan`. */
+  static async load(scan: () => Promise<LoadedCatalog>): Promise<CatalogStore> {
+    return new CatalogStore(scan, await scan());
   }
 
   /** A store that scans `catalogRoot`, applying the consent gate (infrastructure.md Song Consent Gate) to every scan. */
-  static fromDisk(catalogRoot: string, requireSongConsent = false): CatalogStore {
-    return new CatalogStore(() => loadCatalog(catalogRoot, requireSongConsent));
+  static fromDisk(catalogRoot: string, requireSongConsent = false): Promise<CatalogStore> {
+    return CatalogStore.load(() => loadCatalog(catalogRoot, requireSongConsent));
   }
 
   /** The current catalog. Read it when needed rather than holding on to it: a rescan replaces it. */
@@ -28,8 +38,17 @@ export class CatalogStore {
     return this.current;
   }
 
-  /** Re-scans and replaces the held catalog. */
-  rescan(): void {
-    this.current = this.scan();
+  /**
+   * Re-scans and replaces the held catalog. The scan is async (it runs in
+   * the upload request path), so rescans are queued and run one at a time:
+   * a slow earlier scan can never land after, and overwrite, a later one. A
+   * failed scan rejects this call and leaves the previous catalog in place.
+   */
+  rescan(): Promise<void> {
+    const run = this.queue.then(async () => {
+      this.current = await this.scan();
+    });
+    this.queue = run.catch(() => {});
+    return run;
   }
 }

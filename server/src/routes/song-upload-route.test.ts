@@ -270,7 +270,7 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
       fs.writeFileSync(path.join(songDir, 'song.gp'), '');
     });
 
-    const ctx: HandlerContext = makeTestContext({ accountStore: ownerStore(), catalogStore: CatalogStore.fromDisk(catalogRoot) });
+    const ctx: HandlerContext = makeTestContext({ accountStore: ownerStore(), catalogStore: await CatalogStore.fromDisk(catalogRoot) });
     const broadcasts: unknown[] = [];
     ctx.sessionStore.create('host-1');
     ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));

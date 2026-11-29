@@ -35,7 +35,7 @@ describe('WS upgrade Origin allowlist (T010)', () => {
   let port: number;
 
   beforeEach(async () => {
-    server = createServer(testConfig());
+    server = await createServer(testConfig());
     await new Promise<void>((resolve) => {
       if (server.listening) return resolve();
       server.once('listening', () => resolve());
