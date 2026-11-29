@@ -5,7 +5,7 @@
   <a href="https://github.com/kinda-bad/sync-tab-scroll/actions/workflows/ci.yml"><img alt="CI status" src="https://shieldcn.dev/github/ci/kinda-bad/sync-tab-scroll.svg?workflow=CI&variant=secondary" /></a>
   <a href="https://github.com/kinda-bad/sync-tab-scroll/commits/main"><img alt="last commit" src="https://shieldcn.dev/github/last-commit/kinda-bad/sync-tab-scroll.svg?variant=secondary" /></a>
   <a href="https://github.com/moui72/artifact-driven-dev"><img alt="built with ArDD" src="https://shieldcn.dev/badge/built%20with-ArDD-blue.svg?variant=secondary&theme=blue" /></a>
-  <a href="https://github.com/moui72/artifact-driven-dev"><img alt="ArDD version" src="https://shieldcn.dev/badge/version-v0.10.3--beta.1-lightgrey.svg?variant=secondary&theme=gray" /></a>
+  <a href="https://github.com/moui72/artifact-driven-dev"><img alt="ArDD version" src="https://shieldcn.dev/badge/version-v1.1.1--beta.3-lightgrey.svg?variant=secondary&theme=gray" /></a>
   <a href="https://www.alphatab.net/"><img alt="powered by alphaTab" src="https://shieldcn.dev/badge/powered%20by-alphaTab-orange.svg?variant=secondary&theme=orange" /></a>
 </p>
 <!-- ardd-badge-end -->
@@ -32,7 +32,9 @@ pnpm install
 
 This installs all workspace packages (`client`, `server`,
 `packages/pipeline`, `packages/shared`) and sets `core.hooksPath` to
-`.githooks` via the `prepare` script.
+`.githooks` via the `prepare` script. Workspace packages import each other
+through their built `dist/`, so run `pnpm build` once before `pnpm dev`,
+`pnpm check` or any test.
 
 ### Configuration (`.env`)
 
@@ -49,10 +51,12 @@ Per constitution Principle VIII, `server/.env`'s `PORT` and
 backend port that the client's `/catalog` proxy and WebSocket connection
 target (default `6080` in both `.env.example` files). If they drift, the
 client's dev server silently proxies `/catalog` and WS traffic at the
-wrong backend, with no error. `.env` is git-ignored; a
-`pnpm check:env` script (run automatically before commit) checks that
-each `.env` has the same key set as its `.env.example`, but does not
-check that the port *values* match — that part is on you.
+wrong backend, with no error. `.env` is git-ignored. Two checks run
+before every commit: `pnpm check:env` compares each `.env`'s keys with its
+`.env.example`, and `pnpm check:env:source` (which CI also runs, since CI
+has no `.env`) compares each `.env.example` with the keys that app's
+config actually reads. Neither checks that the port *values* match — that
+part is on you.
 
 ### Running the dev servers
 
@@ -76,7 +80,10 @@ first.
 
 ## Adding a song
 
-The `packages/pipeline` workspace has a CLI, `extract-lyrics`, that
+There are two ways in. A signed-in catalogue owner can add songs from the
+web app ("In-app authoring," below). An operator can also run the pipeline
+CLI directly, which is how a fresh or self-hosted deployment seeds its
+catalog. The `packages/pipeline` workspace has a CLI, `extract-lyrics`, that
 converts a Guitar Pro (`.gp`) file into a catalog entry. From the repo
 root:
 
@@ -122,20 +129,49 @@ See `.project/artifacts/datamodel.md`'s Consent Record section for the
 full field list and rationale; this isn't needed for local/personal
 catalog use.
 
+### In-app authoring
+
+When the optional account layer is configured (`DATABASE_URL` and the
+OAuth settings in `server/.env`), a signed-in catalogue owner gets a "My
+catalogues" entry in the account menu. There they can create catalogues,
+add a song to one by uploading a `.gp` file with its consent details, and
+generate invite links that make someone else a co-owner. Ownership of an
+existing catalogue starts with the operator CLI
+(`pnpm --filter @sync-tab-scroll/server set-catalogue-owner <catalogue-id>
+<email | provider:subject>`, for an account that has signed in once) or
+with an owner's invite. The server stages the upload, enforces a size limit and a parse timeout, runs
+the same pipeline code `extract-lyrics` uses, and only then moves the song
+into the live catalog and rescans it. `SONG_UPLOAD_ENABLED` (default
+`true`) turns the upload route off. Per the constitution, a public
+deployment must not accept uploads until real consent/ToS text replaces
+the `dev-placeholder` consent version (`.project/artifacts/datamodel.md`,
+Production Annotations). See `.project/artifacts/infrastructure.md`'s
+upload trust surface for the full design.
+
 ## Running tests
 
-| Suite | Command | Working directory |
-|-------|---------|--------------------|
-| Server unit tests (vitest) | `pnpm test` | `server/` |
-| Client unit tests (vitest) | `pnpm test` | `client/` |
-| Client component tests (Playwright CT) | `pnpm test:ct` | `client/` |
-| Client end-to-end tests (Playwright) | `pnpm test:e2e` | `client/` |
+Run `pnpm build` first (see above). Every command runs from the repo root.
 
-All four were run clean in this worktree: 88 server tests, 61 client
-unit tests, 79 CT tests, and 23 e2e tests, all passing. The e2e suite
-builds the client and starts its own server/client instances on
-alternate ports (see `client/playwright.config.ts`), so it doesn't
-collide with a `pnpm dev` session you already have running.
+| Tier | Command | In CI |
+|------|---------|-------|
+| Typecheck (`.ts` in every package) | `pnpm check` | yes |
+| Env parity against config reads | `pnpm check:env:source` | yes |
+| Script tests (node:test) | `pnpm test:scripts` | yes |
+| Server unit tests (vitest) | `pnpm --filter @sync-tab-scroll/server test` | yes |
+| Client unit tests (vitest) | `pnpm --filter @sync-tab-scroll/client test` | yes |
+| Pipeline unit tests (vitest) | `pnpm --filter @sync-tab-scroll/pipeline test` | yes |
+| Shared unit tests (vitest) | `pnpm --filter @sync-tab-scroll/shared test` | yes |
+| Client component tests (Playwright CT) | `pnpm --filter @sync-tab-scroll/client test:ct` | yes |
+| Client end-to-end tests (Playwright) | `pnpm --filter @sync-tab-scroll/client test:e2e` | yes |
+| `.env` against `.env.example` | `pnpm check:env` | no: CI has no `.env` (pre-commit only) |
+
+The server's account-layer tests start a throwaway Postgres in a
+container (podman or docker) and skip if neither is available. The e2e
+suite builds the client and starts its own server and client on ports 6081
+and 6001 (see `client/playwright.config.ts`), so it doesn't collide with a
+`pnpm dev` session. Outside CI it reuses anything already listening on
+those ports, so set `CI=1` if another checkout might be running its own
+e2e servers.
 
 ## Deploying to Railway
 
@@ -181,16 +217,15 @@ automatically:
 After provisioning, the catalog volume is empty — populate it the same
 way a local/personal deployment's `catalog/` directory is populated (see
 "Adding a song," above): each song gets its own `catalog/<song-slug>/`
-directory containing its `.gp`/`.lrc`/`meta.json`. There's no upload
-mechanism or web form; content reaches the volume the same
-operator-driven, offline way it always has (`.project/artifacts/
-pipeline.md`). The deployed service also runs with
+directory containing its `.gp`/`.lrc`/`meta.json`. Catalogue owners can
+also add songs from the web app once accounts are configured ("In-app
+authoring," above). The deployed service also runs with
 `REQUIRE_SONG_CONSENT=true` by default (unlike a local deployment's
 `false` default) — see `.project/artifacts/datamodel.md`'s Consent
 Record section for what that requires per song.
 
-A Railway volume has no upload UI, so content reaches it by streaming a
-tarball over `railway ssh` into the mount path (`/data/catalog`).
+Railway's volume has no file-upload UI of its own, so operator-built content
+reaches it by streaming a tarball over `railway ssh` into the mount path (`/data/catalog`).
 **On macOS, disable AppleDouble metadata in the tar** — otherwise the OS
 writes a `._<name>` xattr sidecar for every file, and a `._Song.gp`
 companion gets picked up as a bogus (unparseable) tab, breaking rendering
@@ -367,7 +402,7 @@ graph TD
         OP["1Password → Railway sealed vars<br/>OAuth + session secrets"]
     end
 
-    subgraph Pipeline["Offline pipeline (lyrics only)"]
+    subgraph Pipeline["Pipeline (operator CLI, or the upload route)"]
         GP[".gp source"] --> EXTRACT["extract lyrics → .lrc + meta.json"]
         LRCLIB(("lrclib.net")) -.-> EXTRACT
     end
@@ -386,7 +421,7 @@ graph TD
     OAUTH -.->|"DATABASE_URL reference var"| OP
 
     subgraph CI["GitHub Actions CI (push/PR to main)"]
-        CHECK["typecheck + server/client/CT/pipeline vitest"]
+        CHECK["typecheck + env parity + script tests<br/>server/client/pipeline/shared vitest + CT + e2e"]
     end
 ```
 
