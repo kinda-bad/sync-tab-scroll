@@ -2,44 +2,43 @@
   import Modal from './Modal.svelte';
   import Button from './Button.svelte';
   import ListRow from './ListRow.svelte';
+  import TextInput from './TextInput.svelte';
   import { fieldValidationError } from '../input-validation';
+  import { createCatalogue, createInvite, fetchOwners, uploadSong, type CatalogueOwner } from '../authoring-api';
 
   // In-app authoring surface (ui.md In-App Authoring, Phase 2) — a standalone
   // modal opened from AccountMenu's "My catalogues" entry (T011), never a tab
   // inside SettingsModal/SongPartModal (authoring is a distinct activity from
-  // picking a song to play).
-  export let open: boolean;
-  export let onClose: (() => void) | undefined = undefined;
-  export let ownedCatalogueIds: string[] = [];
-  export let onCatalogueCreated: (catalogueId: string) => void = () => {};
-  /** T014: absent (not disabled) "Add song" per-row when the server has upload gated off. */
-  export let songUploadEnabled = true;
-  /** Injectable for tests only — real code always uses the global `XMLHttpRequest`. */
-  export let xhrFactory: () => XMLHttpRequest = () => new XMLHttpRequest();
+  // picking a song to play). The HTTP calls live in authoring-api.ts.
+  let {
+    open,
+    onClose,
+    ownedCatalogueIds = [],
+    onCatalogueCreated = () => {},
+    songUploadEnabled = true,
+  }: {
+    open: boolean;
+    onClose?: () => void;
+    ownedCatalogueIds?: string[];
+    onCatalogueCreated?: (catalogueId: string) => void;
+    /** T014: absent (not disabled) "Add song" per-row when the server has upload gated off. */
+    songUploadEnabled?: boolean;
+  } = $props();
 
-  let showCreateForm = false;
-  let slug = '';
-  let name = '';
-  let visibility: 'public' | 'private' = 'public';
-  let key = '';
-  let createError: string | null = null;
-  let creating = false;
+  let showCreateForm = $state(false);
+  let slug = $state('');
+  let name = $state('');
+  let visibility = $state<'public' | 'private'>('public');
+  let key = $state('');
+  let createError = $state<string | null>(null);
+  let creating = $state(false);
 
   // T009: non-authoritative inline feedback mirroring server/src/catalogue-
   // authoring-routes.ts's validateField caps — UX only, the actual
   // enforcement is server-side.
-  let slugError: string | null = null;
-  let nameError: string | null = null;
-  let keyError: string | null = null;
-  function handleSlugBlur() {
-    slugError = fieldValidationError(slug, 64, 'Slug');
-  }
-  function handleNameBlur() {
-    nameError = fieldValidationError(name, 128, 'Name');
-  }
-  function handleKeyBlur() {
-    keyError = fieldValidationError(key, 256, 'Activation key');
-  }
+  let slugError = $state<string | null>(null);
+  let nameError = $state<string | null>(null);
+  let keyError = $state<string | null>(null);
 
   function resetCreateForm(): void {
     showCreateForm = false;
@@ -54,56 +53,38 @@
     creating = false;
   }
 
-  async function submitCreate(): Promise<void> {
+  async function submitCreate(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
     createError = null;
     creating = true;
-    try {
-      const res = await fetch('/catalogues', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ slug, name, visibility, key: visibility === 'private' ? key : undefined }),
-      });
-      const body = (await res.json()) as { ok?: boolean; catalogueId?: string; error?: string };
-      if (!res.ok || !body.ok) {
-        // Inline, not a toast (ui.md's stated rationale for authoring-form
-        // errors — the user needs to see it next to the input to retry).
-        createError = body.error ?? `Failed (${res.status})`;
-        return;
-      }
-      onCatalogueCreated(body.catalogueId ?? slug);
-      resetCreateForm();
-    } catch {
-      createError = 'Network error — please try again.';
-    } finally {
-      creating = false;
+    const result = await createCatalogue({ slug, name, visibility, key });
+    creating = false;
+    if (!result.ok) {
+      // Inline, not a toast (ui.md's stated rationale for authoring-form
+      // errors — the user needs to see it next to the input to retry).
+      createError = result.error;
+      return;
     }
+    onCatalogueCreated(result.catalogueId);
+    resetCreateForm();
   }
 
   // T013: per-catalogue "Add song" panel.
-  let openSongPanelFor: string | null = null;
-  let artist = '';
-  let title = '';
-  let submitterName = '';
-  let tosAccepted = false;
-  let songFile: FileList | undefined;
-  type SongUploadState = 'idle' | 'uploading' | 'processing' | 'done' | 'error';
-  let songUploadState: SongUploadState = 'idle';
-  let songUploadError: string | null = null;
+  let openSongPanelFor = $state<string | null>(null);
+  let artist = $state('');
+  let title = $state('');
+  let submitterName = $state('');
+  let tosAccepted = $state(false);
+  let songFile = $state<FileList | undefined>();
+  type SongUploadState = 'idle' | 'uploading' | 'processing' | 'error';
+  let songUploadState = $state<SongUploadState>('idle');
+  let songUploadError = $state<string | null>(null);
 
   // T011: non-authoritative inline feedback mirroring server/src/song-
   // upload-route.ts's validateField caps — UX only.
-  let artistError: string | null = null;
-  let titleError: string | null = null;
-  let submitterNameError: string | null = null;
-  function handleArtistBlur() {
-    artistError = fieldValidationError(artist, 128, 'Artist');
-  }
-  function handleTitleBlur() {
-    titleError = fieldValidationError(title, 128, 'Title');
-  }
-  function handleSubmitterNameBlur() {
-    submitterNameError = fieldValidationError(submitterName, 128, 'Submitter name');
-  }
+  let artistError = $state<string | null>(null);
+  let titleError = $state<string | null>(null);
+  let submitterNameError = $state<string | null>(null);
 
   function toggleSongPanel(catalogueId: string): void {
     openSongPanelFor = openSongPanelFor === catalogueId ? null : catalogueId;
@@ -119,54 +100,39 @@
     submitterNameError = null;
   }
 
-  function submitSong(catalogueId: string): void {
+  async function submitSong(event: SubmitEvent, catalogueId: string): Promise<void> {
+    event.preventDefault();
     const file = songFile?.[0];
     if (!file || !artist || !title || !submitterName || !tosAccepted) return;
 
     songUploadState = 'uploading';
     songUploadError = null;
-    const xhr = xhrFactory();
-    const qs = new URLSearchParams({ artist, title, submitterName }).toString();
-    xhr.open('POST', `/catalogues/${encodeURIComponent(catalogueId)}/songs?${qs}`);
     // Transfer finishing (100% sent) is the real signal the request has left
-    // the client and the server's pipeline extraction (which can take a few
-    // seconds, infrastructure.md) is what's left — not a fixed timer. A tiny
-    // body can finish before any 'progress' tick fires at all (real browser
-    // behavior, not just a test artifact), so the upload's own 'load' event
-    // is the reliable fallback signal for "fully sent."
-    const markProcessing = () => {
-      if (songUploadState === 'uploading') songUploadState = 'processing';
-    };
-    xhr.upload.addEventListener('progress', (e) => {
-      if (e.lengthComputable && e.loaded >= e.total) markProcessing();
-    });
-    xhr.upload.addEventListener('load', markProcessing);
-    xhr.addEventListener('load', () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        songUploadState = 'done';
-        toggleSongPanel(catalogueId); // reset the form; closes the panel
-      } else {
-        songUploadState = 'error';
-        try {
-          songUploadError = (JSON.parse(xhr.responseText) as { error?: string }).error ?? `Failed (${xhr.status})`;
-        } catch {
-          songUploadError = `Failed (${xhr.status})`;
-        }
-      }
-    });
-    xhr.addEventListener('error', () => {
+    // the client and the server's pipeline extraction is what's left — not a
+    // fixed timer.
+    const result = await uploadSong(
+      catalogueId,
+      { artist, title, submitterName, file },
+      {
+        onSent: () => {
+          if (songUploadState === 'uploading') songUploadState = 'processing';
+        },
+      },
+    );
+    if (result.ok) {
+      toggleSongPanel(catalogueId); // reset the form; closes the panel
+    } else {
       songUploadState = 'error';
-      songUploadError = 'Network error — please try again.';
-    });
-    xhr.send(file);
+      songUploadError = result.error;
+    }
   }
 
   // T018: per-catalogue "Co-owners" panel.
-  let openOwnersPanelFor: string | null = null;
-  let owners: { userId: string; displayName: string }[] = [];
-  let ownersError: string | null = null;
-  let inviteLink: string | null = null;
-  let generatingInvite = false;
+  let openOwnersPanelFor = $state<string | null>(null);
+  let owners = $state<CatalogueOwner[]>([]);
+  let ownersError = $state<string | null>(null);
+  let inviteLink = $state<string | null>(null);
+  let generatingInvite = $state(false);
 
   async function toggleOwnersPanel(catalogueId: string): Promise<void> {
     if (openOwnersPanelFor === catalogueId) {
@@ -177,34 +143,17 @@
     owners = [];
     ownersError = null;
     inviteLink = null;
-    try {
-      const res = await fetch(`/catalogues/${encodeURIComponent(catalogueId)}/owners`);
-      const body = (await res.json()) as { owners?: { userId: string; displayName: string }[]; error?: string };
-      if (!res.ok) {
-        ownersError = body.error ?? `Failed (${res.status})`;
-        return;
-      }
-      owners = body.owners ?? [];
-    } catch {
-      ownersError = 'Network error — please try again.';
-    }
+    const result = await fetchOwners(catalogueId);
+    if (result.ok) owners = result.owners;
+    else ownersError = result.error;
   }
 
   async function generateInvite(catalogueId: string): Promise<void> {
     generatingInvite = true;
-    try {
-      const res = await fetch(`/catalogues/${encodeURIComponent(catalogueId)}/invite`, { method: 'POST' });
-      const body = (await res.json()) as { token?: string; error?: string };
-      if (!res.ok || !body.token) {
-        ownersError = body.error ?? `Failed (${res.status})`;
-        return;
-      }
-      inviteLink = `${window.location.origin}/?invite=${encodeURIComponent(body.token)}`;
-    } catch {
-      ownersError = 'Network error — please try again.';
-    } finally {
-      generatingInvite = false;
-    }
+    const result = await createInvite(catalogueId, window.location.origin);
+    generatingInvite = false;
+    if (result.ok) inviteLink = result.link;
+    else ownersError = result.error;
   }
 </script>
 
@@ -224,42 +173,45 @@
         </ListRow>
 
         {#if openSongPanelFor === catalogueId}
-          <form
-            class="song-form"
-            onsubmit={(e) => {
-              e.preventDefault();
-              submitSong(catalogueId);
-            }}
-          >
-            <input type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx" bind:files={songFile} required aria-label="Guitar Pro file" />
-            <input type="text" placeholder="Artist" bind:value={artist} onblur={handleArtistBlur} required />
-            {#if artistError}<p class="form-error">{artistError}</p>{/if}
-            <input type="text" placeholder="Title" bind:value={title} onblur={handleTitleBlur} required />
-            {#if titleError}<p class="form-error">{titleError}</p>{/if}
-            <input type="text" placeholder="Submitter name" bind:value={submitterName} onblur={handleSubmitterNameBlur} required />
-            {#if submitterNameError}<p class="form-error">{submitterNameError}</p>{/if}
-            <label><input type="checkbox" bind:checked={tosAccepted} /> I have the right to distribute this song</label>
-            {#if songUploadState === 'uploading'}
-              <p class="song-status">Uploading…</p>
-            {:else if songUploadState === 'processing'}
-              <p class="song-status">Processing…</p>
-            {:else if songUploadState === 'error'}
-              <p class="form-error">{songUploadError}</p>
-            {/if}
-            <div class="form-actions">
-              <Button
-                type="submit"
-                variant="riot"
-                label="Upload song"
-                disabled={songUploadState === 'uploading' || songUploadState === 'processing'}
+          <li class="catalogue-panel">
+            <form class="song-form" onsubmit={(e) => void submitSong(e, catalogueId)}>
+              <label class="file-field">
+                <span class="file-label">Guitar Pro file</span>
+                <input type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx" bind:files={songFile} required />
+              </label>
+              <TextInput label="Artist" placeholder="Artist" bind:value={artist} required error={artistError} onblur={() => (artistError = fieldValidationError(artist, 128, 'Artist'))} />
+              <TextInput label="Title" placeholder="Title" bind:value={title} required error={titleError} onblur={() => (titleError = fieldValidationError(title, 128, 'Title'))} />
+              <TextInput
+                label="Submitter name"
+                placeholder="Submitter name"
+                bind:value={submitterName}
+                required
+                error={submitterNameError}
+                onblur={() => (submitterNameError = fieldValidationError(submitterName, 128, 'Submitter name'))}
               />
-              <Button variant="ghost" label="Cancel" onclick={() => toggleSongPanel(catalogueId)} />
-            </div>
-          </form>
+              <label><input type="checkbox" bind:checked={tosAccepted} /> I have the right to distribute this song</label>
+              {#if songUploadState === 'uploading'}
+                <p class="song-status">Uploading…</p>
+              {:else if songUploadState === 'processing'}
+                <p class="song-status">Processing…</p>
+              {:else if songUploadState === 'error'}
+                <p class="form-error">{songUploadError}</p>
+              {/if}
+              <div class="form-actions">
+                <Button
+                  type="submit"
+                  variant="riot"
+                  label="Upload song"
+                  disabled={songUploadState === 'uploading' || songUploadState === 'processing'}
+                />
+                <Button variant="ghost" label="Cancel" onclick={() => toggleSongPanel(catalogueId)} />
+              </div>
+            </form>
+          </li>
         {/if}
 
         {#if openOwnersPanelFor === catalogueId}
-          <div class="owners-panel">
+          <li class="catalogue-panel owners-panel">
             {#if ownersError}
               <p class="form-error">{ownersError}</p>
             {:else}
@@ -271,9 +223,16 @@
             {/if}
             <Button variant="ghost" label="Generate invite link" disabled={generatingInvite} onclick={() => void generateInvite(catalogueId)} />
             {#if inviteLink}
-              <input type="text" readonly value={inviteLink} class="invite-link" onclick={(e) => (e.target as HTMLInputElement).select()} />
+              <input
+                type="text"
+                readonly
+                value={inviteLink}
+                class="invite-link"
+                aria-label="Invite link"
+                onclick={(e) => e.currentTarget.select()}
+              />
             {/if}
-          </div>
+          </li>
         {/if}
       {/each}
     </ul>
@@ -282,22 +241,16 @@
   {#if !showCreateForm}
     <Button variant="riot" label="Create catalogue" onclick={() => (showCreateForm = true)} />
   {:else}
-    <form
-      class="create-form"
-      onsubmit={(e) => {
-        e.preventDefault();
-        void submitCreate();
-      }}
-    >
-      <input type="text" placeholder="Slug (e.g. my-band)" bind:value={slug} onblur={handleSlugBlur} required />
-      {#if slugError}<p class="form-error">{slugError}</p>{/if}
-      <input type="text" placeholder="Display name" bind:value={name} onblur={handleNameBlur} required />
-      {#if nameError}<p class="form-error">{nameError}</p>{/if}
-      <label><input type="radio" name="visibility" value="public" bind:group={visibility} /> Public</label>
-      <label><input type="radio" name="visibility" value="private" bind:group={visibility} /> Private</label>
+    <form class="create-form" onsubmit={(e) => void submitCreate(e)}>
+      <TextInput label="Slug" placeholder="Slug (e.g. my-band)" bind:value={slug} required error={slugError} onblur={() => (slugError = fieldValidationError(slug, 64, 'Slug'))} />
+      <TextInput label="Display name" placeholder="Display name" bind:value={name} required error={nameError} onblur={() => (nameError = fieldValidationError(name, 128, 'Name'))} />
+      <fieldset class="visibility">
+        <legend class="file-label">Visibility</legend>
+        <label><input type="radio" name="visibility" value="public" bind:group={visibility} /> Public</label>
+        <label><input type="radio" name="visibility" value="private" bind:group={visibility} /> Private</label>
+      </fieldset>
       {#if visibility === 'private'}
-        <input type="text" placeholder="Activation key" bind:value={key} onblur={handleKeyBlur} required />
-        {#if keyError}<p class="form-error">{keyError}</p>{/if}
+        <TextInput label="Activation key" placeholder="Activation key" bind:value={key} required error={keyError} onblur={() => (keyError = fieldValidationError(key, 256, 'Activation key'))} />
       {/if}
       {#if createError}
         <p class="form-error">{createError}</p>
@@ -329,16 +282,38 @@
     margin-top: var(--space-3);
   }
 
-  .create-form input[type='text'] {
+  .visibility {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Same look as TextInput's own label. */
+  .file-label {
     font-family: var(--font-mono);
-    background: var(--bg-alt, transparent);
-    border: 1px solid var(--border);
-    color: var(--ink);
-    padding: var(--space-2);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+
+  .file-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .visibility .file-label {
+    flex-basis: 100%;
+    padding: 0;
   }
 
   .form-error {
-    color: var(--hazard, #e05555);
+    color: var(--hazard);
     font-size: 0.8125rem;
   }
 
@@ -347,8 +322,7 @@
     gap: var(--space-2);
   }
 
-  .song-form,
-  .owners-panel {
+  .catalogue-panel {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -357,12 +331,10 @@
     border-left: 2px solid var(--border);
   }
 
-  .song-form input[type='text'] {
-    font-family: var(--font-mono);
-    background: var(--bg-alt, transparent);
-    border: 1px solid var(--border);
-    color: var(--ink);
-    padding: var(--space-2);
+  .song-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
   }
 
   .song-status {
@@ -382,7 +354,7 @@
   .invite-link {
     font-family: var(--font-mono);
     font-size: 0.75rem;
-    background: var(--bg-alt, transparent);
+    background: var(--surface);
     border: 1px solid var(--border);
     color: var(--ink);
     padding: var(--space-2);
