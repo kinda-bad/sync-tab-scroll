@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ComponentType } from 'svelte';
+  import type { Component } from 'svelte';
   import Tooltip from './Tooltip.svelte';
 
   export let variant: 'ghost' | 'riot' | 'hazard' = 'ghost';
@@ -12,7 +12,7 @@
   // visible `{label}` text when `iconOnly` is true. The label is never
   // lost — it moves to `aria-label`/`title` so the control stays
   // screen-reader- and hover-tooltip-accessible despite showing no text.
-  export let icon: ComponentType | undefined = undefined;
+  export let icon: Component<{ size?: number; 'aria-hidden'?: boolean | 'true' | 'false' }> | undefined = undefined;
   export let iconOnly = false;
   // Optional queryable identifier (defect b16e2ab1): most controls are
   // located by accessible name in tests; this exists for the rare control

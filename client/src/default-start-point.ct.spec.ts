@@ -1,3 +1,4 @@
+import type { FlatSyncPoint } from '@sync-tab-scroll/shared';
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { Page } from '@playwright/test';
 import * as fs from 'node:fs';
@@ -242,7 +243,7 @@ test('in recording mode, a seeded bar-9 start plays the recording from the sync 
   const root = path.resolve(__dirname, '../test-fixtures/fixture-catalog/recording-skewed');
   const gp = fs.readFileSync(path.join(root, 'recording-skewed.gp'));
   const mp3 = fs.readFileSync(path.join(root, 'recording.mp3'));
-  const syncPoints = JSON.parse(fs.readFileSync(path.join(root, 'meta.json'), 'utf8')).syncPoints as { barIndex: number; millisecondOffset: number }[];
+  const syncPoints = JSON.parse(fs.readFileSync(path.join(root, 'meta.json'), 'utf8')).syncPoints as FlatSyncPoint[];
   await page.route('**/recording.gp', (r) => r.fulfill({ body: gp, contentType: 'application/octet-stream' }));
   await page.route('**/recording.mp3', (r) => r.fulfill({ body: mp3, contentType: 'audio/mpeg' }));
   const expectedMs = syncPoints.find((p) => p.barIndex === 8)!.millisecondOffset;

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type MenuSection = 'people' | 'playback' | 'view' | 'lyrics' | 'audio' | 'help' | 'about';
+  export type { MenuSection } from '../menu-sections';
   /** The Menu's element id, for the Bar's Menu button's aria-controls. */
   export const MENU_ID = 'app-menu';
 </script>
@@ -11,6 +11,7 @@
   import AccountMenu from './AccountMenu.svelte';
   import { phoneLayout } from '../layout-breakpoint';
   import { accountStore, signIn, signOut, authoringModalOpen } from '../account';
+  import { MENU_SECTIONS as SECTIONS, isMenuSection, isSettingsSection, type MenuSection } from '../menu-sections';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Power from '@lucide/svelte/icons/power';
@@ -28,17 +29,6 @@
   export let open: boolean;
   export let onClose: () => void;
   export let onLeave: () => void;
-
-  const SECTIONS: { id: MenuSection; label: string }[] = [
-    { id: 'people', label: 'People' },
-    { id: 'playback', label: 'Playback' },
-    { id: 'view', label: 'View' },
-    { id: 'lyrics', label: 'Lyrics' },
-    { id: 'audio', label: 'Audio' },
-    { id: 'help', label: 'Help' },
-    { id: 'about', label: 'About' },
-  ];
-  const SETTINGS_SECTIONS = new Set<MenuSection>(['people', 'playback', 'view', 'lyrics', 'audio']);
 
   // The section the desktop sidebar shows; People first, as Settings was.
   let active: MenuSection = 'people';
@@ -114,10 +104,10 @@
       const left = phoneSection;
       phoneSection = null;
       if (left) tick().then(() => sectionButton(left)?.focus());
-    } else {
+    } else if (isMenuSection(state)) {
       depth = 2;
-      phoneSection = state as MenuSection;
-      active = phoneSection;
+      phoneSection = state;
+      active = state;
     }
   }
 
@@ -234,10 +224,10 @@
           {#if !phone}
             <h2 class="section-title">{shownLabel}</h2>
           {/if}
-          {#if SETTINGS_SECTIONS.has(shown)}
-            <SettingsModal activeTab={shown as 'people' | 'playback' | 'view' | 'lyrics' | 'audio'} />
+          {#if isSettingsSection(shown)}
+            <SettingsModal activeTab={shown} />
           {:else}
-            <HelpAboutSections section={shown as 'help' | 'about'} />
+            <HelpAboutSections section={shown} />
           {/if}
         </section>
       {/if}

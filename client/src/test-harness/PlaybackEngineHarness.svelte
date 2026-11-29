@@ -67,6 +67,7 @@
 
     const song: CatalogSong = {
       id: 'creep',
+      catalogueId: 'default',
       name: 'Creep',
       artist: 'Radiohead',
       gpFilePath,
@@ -95,8 +96,8 @@
       const calls: unknown[] = [];
       (window as unknown as { __changeTrackMuteCalls: unknown[] }).__changeTrackMuteCalls = calls;
       const original = engineApi.changeTrackMute.bind(engineApi);
-      engineApi.changeTrackMute = (tracks: unknown[], mute: boolean) => {
-        calls.push({ trackIndexes: (tracks as { index: number }[]).map((t) => t.index), mute });
+      engineApi.changeTrackMute = (tracks, mute) => {
+        calls.push({ trackIndexes: tracks.map((t) => t.index), mute });
         original(tracks, mute);
       };
     }

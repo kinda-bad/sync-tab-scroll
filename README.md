@@ -154,7 +154,7 @@ Run `pnpm build` first (see above). Every command runs from the repo root.
 
 | Tier | Command | In CI |
 |------|---------|-------|
-| Typecheck (`.ts` in every package) | `pnpm check` | yes |
+| Typecheck (`.ts` in every package, plus the client's `.svelte` files via `svelte-check`) | `pnpm check` | yes |
 | Env parity against config reads | `pnpm check:env:source` | yes |
 | Script tests (node:test) | `pnpm test:scripts` | yes |
 | Server unit tests (vitest) | `pnpm --filter @sync-tab-scroll/server test` | yes |
@@ -164,8 +164,12 @@ Run `pnpm build` first (see above). Every command runs from the repo root.
 | Client component tests (Playwright CT) | `pnpm --filter @sync-tab-scroll/client test:ct` | yes |
 | Client end-to-end tests (Playwright) | `pnpm --filter @sync-tab-scroll/client test:e2e` | yes |
 | `.env` against `.env.example` | `pnpm check:env` | no: CI has no `.env` (pre-commit only) |
-| Typecheck of `.svelte` files (`svelte-check`) | none yet | no: not set up yet; planned alongside the Svelte 5 runes migration |
 | Typecheck of `tools/` TypeScript (`rebuild-lrc.ts`, `tools/timing/*.ts`) | none | no: operator-only scripts outside the workspace packages; `pnpm check` doesn't cover them |
+
+The client's `check` also runs `svelte-check --tsgo` over its `.svelte`
+files. svelte-check needs TypeScript 6 installed as `typescript` next to
+TypeScript 7, so the client installs TypeScript 7 under the alias
+`@typescript/native`; its `tsc` is still TypeScript 7.
 
 The server's account-layer tests start a throwaway Postgres in a
 container (podman or docker) and skip if neither is available. The e2e
