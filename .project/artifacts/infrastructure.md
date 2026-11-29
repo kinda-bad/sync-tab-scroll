@@ -1352,6 +1352,15 @@ Postgres service is invisible to Terraform (a project-level `terraform destroy`
 won't remove it and could orphan it), and sealed variables are not copied into
 a duplicated Railway environment.
 
+**The signing secret is required at boot when accounts are on** (constitution
+IX; feedback-code-audit-2026-11-28-0502 F003). `SESSION_COOKIE_SECRET` signs
+the `sts_auth_tx` OAuth transaction cookie and the ownership-granting invite
+tokens, so `loadConfig` throws when `DATABASE_URL` is set and the secret is
+missing, shorter than `SESSION_COOKIE_SECRET_MIN_LENGTH` (32 characters), or
+the `.env.example` placeholder. The error names the variable and the rule,
+never the value. With `DATABASE_URL` unset the secret is unused and may stay
+empty, so local dev and the test tiers boot without one.
+
 **New repo layout**: a top-level `Dockerfile` (builds the pnpm workspace,
 runs the server) and an `infra/` directory (Terraform config: Railway
 project, service, volume, and environment variables — **not** the Postgres

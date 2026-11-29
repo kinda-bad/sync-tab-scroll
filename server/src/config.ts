@@ -56,8 +56,34 @@ export interface ServerConfig {
   account: AccountConfig;
 }
 
+/**
+ * Minimum `SESSION_COOKIE_SECRET` length when accounts are on (F003,
+ * constitution IX). 32 characters of random text is well past brute-force
+ * range for the HMAC that signs invite tokens and the OAuth tx cookie.
+ */
+export const SESSION_COOKIE_SECRET_MIN_LENGTH = 32;
+
+/** `server/.env.example`'s placeholder: long enough to pass the length check, but public, so it's refused too. */
+const SESSION_COOKIE_SECRET_PLACEHOLDER = 'change-me-to-a-long-random-string';
+
+/**
+ * Refuses to boot with accounts on and a missing, short or placeholder
+ * cookie-signing secret (constitution IX), instead of signing ownership-
+ * granting invite tokens with a forgeable key. The error names the variable
+ * and the rule, never the value.
+ */
+function assertSessionCookieSecret(account: AccountConfig): void {
+  if (!account.databaseUrl) return;
+  const secret = account.sessionCookieSecret;
+  if (secret.length < SESSION_COOKIE_SECRET_MIN_LENGTH || secret === SESSION_COOKIE_SECRET_PLACEHOLDER) {
+    throw new Error(
+      `SESSION_COOKIE_SECRET must be set to a random string of at least ${SESSION_COOKIE_SECRET_MIN_LENGTH} characters (not the .env.example placeholder) when DATABASE_URL is set.`,
+    );
+  }
+}
+
 export function loadConfig(): ServerConfig {
-  return {
+  const config: ServerConfig = {
     port: Number(process.env.PORT ?? 6080),
     catalogRoot: process.env.CATALOG_ROOT ?? './catalog',
     hostReassignGraceMs: Number(process.env.HOST_REASSIGN_GRACE_MS ?? 120_000),
@@ -82,4 +108,6 @@ export function loadConfig(): ServerConfig {
       },
     },
   };
+  assertSessionCookieSecret(config.account);
+  return config;
 }

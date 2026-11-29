@@ -26,6 +26,7 @@ const DEFAULT_ACCOUNT = {
   google: { clientId: '', clientSecret: '' },
   github: { clientId: '', clientSecret: '' },
 };
+const LONG_SECRET = 'x'.repeat(32);
 const original: Record<string, string | undefined> = {};
 
 beforeEach(() => {
@@ -83,7 +84,7 @@ describe('loadConfig', () => {
 
   it('reads the account layer from env (databaseUrl, cookie secret, OAuth creds)', () => {
     process.env.DATABASE_URL = 'postgres://localhost/db';
-    process.env.SESSION_COOKIE_SECRET = 'shh';
+    process.env.SESSION_COOKIE_SECRET = LONG_SECRET;
     process.env.PUBLIC_BASE_URL = 'https://example.test';
     process.env.GOOGLE_OAUTH_CLIENT_ID = 'gid';
     process.env.GOOGLE_OAUTH_CLIENT_SECRET = 'gsec';
@@ -92,11 +93,37 @@ describe('loadConfig', () => {
 
     expect(loadConfig().account).toEqual({
       databaseUrl: 'postgres://localhost/db',
-      sessionCookieSecret: 'shh',
+      sessionCookieSecret: LONG_SECRET,
       publicBaseUrl: 'https://example.test',
       google: { clientId: 'gid', clientSecret: 'gsec' },
       github: { clientId: 'hid', clientSecret: 'hsec' },
     });
+  });
+
+  // F003 / constitution IX: with accounts on, the cookie-signing secret signs
+  // invite tokens and the OAuth tx cookie, so boot refuses a missing, short
+  // or placeholder secret rather than signing with it.
+  it.each([
+    ['unset', undefined],
+    ['empty', ''],
+    ['shorter than 32 characters', 'x'.repeat(31)],
+    ['the .env.example placeholder', 'change-me-to-a-long-random-string'],
+  ])('throws at boot when DATABASE_URL is set and SESSION_COOKIE_SECRET is %s', (_label, secret) => {
+    process.env.DATABASE_URL = 'postgres://localhost/db';
+    if (secret !== undefined) process.env.SESSION_COOKIE_SECRET = secret;
+    expect(() => loadConfig()).toThrow(/SESSION_COOKIE_SECRET/);
+  });
+
+  it('never echoes the rejected secret in the boot error', () => {
+    process.env.DATABASE_URL = 'postgres://localhost/db';
+    process.env.SESSION_COOKIE_SECRET = 'tooshort-secret-value';
+    expect(() => loadConfig()).toThrow(expect.objectContaining({ message: expect.not.stringContaining('tooshort-secret-value') }));
+  });
+
+  it('boots without a cookie secret when accounts are disabled (no DATABASE_URL)', () => {
+    expect(loadConfig().account.sessionCookieSecret).toBe('');
+    process.env.DATABASE_URL = '';
+    expect(() => loadConfig()).not.toThrow();
   });
 
   it('treats an empty DATABASE_URL as unset (accounts disabled)', () => {
