@@ -1,6 +1,7 @@
 import type { CatalogueMembership, OAuthProvider } from '@sync-tab-scroll/shared';
 import type { AccountStore } from './accounts/store.js';
 import { createAccountStore } from './accounts/factory.js';
+import { runCli } from '@sync-tab-scroll/shared/cli';
 
 /**
  * Ownership-bootstrap (design §12.2; datamodel.md CatalogueOwnership, Phase 2
@@ -64,10 +65,4 @@ async function main(): Promise<void> {
   }
 }
 
-const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
-if (isMain) {
-  main().catch((err) => {
-    console.error(err instanceof Error ? err.message : err);
-    process.exit(1);
-  });
-}
+runCli(import.meta.url, main);

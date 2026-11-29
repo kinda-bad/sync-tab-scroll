@@ -107,6 +107,9 @@ importers:
         specifier: ^1.9.0
         version: 1.9.0(patch_hash=e407f6e8d26fdc13c8a2b33b080a8e1d9a1e031b59348c9a4ead8a263596b71d)
     devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
       adm-zip:
         specifier: ^0.6.1
         version: 0.6.1
@@ -2821,7 +2824,7 @@ snapshots:
 
   '@types/ws@8.18.2':
     dependencies:
-      '@types/node': 26.6.7
+      '@types/node': 26.6.11
 
   '@typescript/typescript-aix-ppc64@7.0.2':
     optional: true
