@@ -135,6 +135,10 @@ doesn't re-task work that is already done and merged:
 - `client/src/recording-drift.ct.spec.ts` — retained in a `test.fail()`
   red state, documenting that the seek storm is real and unfixed, with
   its superseded assertion annotated rather than silently relaxed.
+  Removed 2026-11-28: it measured a synth host against a backing-track
+  participant, which can't happen (`Session.playbackSource` is session-wide),
+  against a bar its own notes called unreachable; it stays in git history
+  (543f190 onward).
 - T003's finding: sync points round-trip value-identically through
   `applyFlatSyncPoints()`/`exportFlatSyncPoints()` — store verbatim, no
   adapter, compare structurally (key order differs). The `pipeline.md`
