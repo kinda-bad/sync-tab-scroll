@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import * as at from '@coderline/alphatab';
-import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
+import PlaybackEngineHarness from '../test-harness/PlaybackEngineHarness.svelte';
 
 /**
  * Bars per row applies live (feedback-settings-playback-and-view-tabs-5d21

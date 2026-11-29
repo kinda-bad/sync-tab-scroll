@@ -1,6 +1,6 @@
 import type * as at from '@coderline/alphatab';
 import type { FlatSyncPoint } from '@sync-tab-scroll/shared';
-import { createTabRenderer } from './tab-renderer';
+import { createTabRenderer } from './tab/tab-renderer';
 
 /**
  * The lyrics-part participant renders no staff (ui.md), but still runs a

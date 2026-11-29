@@ -2,13 +2,13 @@ import { test, expect } from '@playwright/experimental-ct-svelte';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import TabRendererHarness from './test-harness/TabRendererHarness.svelte';
+import TabRendererHarness from '../test-harness/TabRendererHarness.svelte';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const GP_PATH = path.resolve(__dirname, '../test-fixtures/synthetic-song.gp');
+const GP_PATH = path.resolve(__dirname, '../../test-fixtures/synthetic-song.gp');
 const gpBuffer = fs.readFileSync(GP_PATH);
 
-const RECORDING_ROOT = path.resolve(__dirname, '../test-fixtures/fixture-catalog/recording-aligned');
+const RECORDING_ROOT = path.resolve(__dirname, '../../test-fixtures/fixture-catalog/recording-aligned');
 const recordingGpBuffer = fs.readFileSync(path.join(RECORDING_ROOT, 'recording-aligned.gp'));
 const recordingMp3Buffer = fs.readFileSync(path.join(RECORDING_ROOT, 'recording.mp3'));
 const recordingSyncPoints = JSON.parse(fs.readFileSync(path.join(RECORDING_ROOT, 'meta.json'), 'utf8')).syncPoints;

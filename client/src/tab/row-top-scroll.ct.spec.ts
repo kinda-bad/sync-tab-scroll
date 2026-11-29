@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import * as at from '@coderline/alphatab';
-import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
+import PlaybackEngineHarness from '../test-harness/PlaybackEngineHarness.svelte';
 
 /**
  * A row's section label stays on screen when the page scrolls to the row

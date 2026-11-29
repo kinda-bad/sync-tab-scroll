@@ -1,6 +1,6 @@
 import type { AlphaTabApi } from '@coderline/alphatab';
 import * as atLib from '@coderline/alphatab';
-import { debounce } from './debounce';
+import { debounce } from '../debounce';
 
 /** Scale bounds of the fit, relative to the scale the engine was built with. */
 const MIN_SCALE_FACTOR = 0.6;

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import * as at from '@coderline/alphatab';
   import type { FlatSyncPoint } from '@sync-tab-scroll/shared';
-  import { createTabRenderer, setTheme } from '../tab-renderer';
+  import { createTabRenderer, setTheme } from '../tab/tab-renderer';
   import type { Theme } from '../preferences/theme';
 
   export let gpFilePath: string;

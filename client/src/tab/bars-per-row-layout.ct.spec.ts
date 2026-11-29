@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
-import SettingsModalHarness from './test-harness/SettingsModalHarness.svelte';
+import SettingsModalHarness from '../test-harness/SettingsModalHarness.svelte';
 import type { Session } from '@sync-tab-scroll/shared';
 
 // Bars per row (feedback-settings-playback-and-view-tabs-5d21 F004): one set

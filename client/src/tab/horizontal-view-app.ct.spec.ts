@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
-import AppHarness from './test-harness/AppHarness.svelte';
+import AppHarness from '../test-harness/AppHarness.svelte';
 
 /**
  * The horizontal view through the real App (feature horizontal-scroll-view):
@@ -12,7 +12,7 @@ import AppHarness from './test-harness/AppHarness.svelte';
  * and the "rotate your phone" prompt for phones in portrait.
  */
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const gpBuffer = fs.readFileSync(path.resolve(__dirname, '../test-fixtures/synthetic-song.gp'));
+const gpBuffer = fs.readFileSync(path.resolve(__dirname, '../../test-fixtures/synthetic-song.gp'));
 
 const song: CatalogSong = {
   id: 'creep',

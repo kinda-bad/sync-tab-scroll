@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
-import { lightTabColors, monoDarkTabColors, monoLightTabColors } from './brand-colors';
+import { lightTabColors, monoDarkTabColors, monoLightTabColors } from './tab/brand-colors';
 import type { PlaybackStatus } from '@sync-tab-scroll/shared';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

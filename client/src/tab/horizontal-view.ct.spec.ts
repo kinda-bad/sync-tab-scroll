@@ -4,7 +4,7 @@ import * as at from "@coderline/alphatab";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import PlaybackEngineHarness from "./test-harness/PlaybackEngineHarness.svelte";
+import PlaybackEngineHarness from "../test-harness/PlaybackEngineHarness.svelte";
 
 /**
  * The horizontal view (feature horizontal-scroll-view, ui.md Playback View
@@ -40,7 +40,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RECORDING_MP3 = fs.readFileSync(
   path.resolve(
     __dirname,
-    "../test-fixtures/fixture-catalog/recording-aligned/recording.mp3",
+    "../../test-fixtures/fixture-catalog/recording-aligned/recording.mp3",
   ),
 );
 // 120bpm: two bars every 4s of the recording.
