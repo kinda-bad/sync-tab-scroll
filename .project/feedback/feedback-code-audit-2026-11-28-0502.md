@@ -143,9 +143,12 @@ Ordering (owner direction, 2026-11-28): land the constitution amendments
 
   (audit §3 M9, Low)
   Done (#76, merged 2026-11-29).
-- [ ] F019 **`client/src` is a flat folder of 144 entries.** Group it into
+- [x] F019 **`client/src` is a flat folder of 144 entries.** Group it into
   `preferences/`, `lyrics/`, `playback/` and `session/`, keeping tests next to
   their modules. (audit §3 M4)
+  Done (branch refactor/client-folders): also `tab/`, `catalog/`, `account/`
+  and `ui/`. `playback/` and `session/` import each other, as do `playback/`
+  and `lyrics/`.
 
 ## Client UI
 - [x] F020 **`App.svelte` acts as a controller (Principle III).** Move the WS
@@ -261,10 +264,13 @@ Ordering (owner direction, 2026-11-28): land the constitution amendments
   IX, X; I, II, VI, VIII expanded; CI Quality Standard; VII/VIII text fixed).
 
 ## Follow-ups found while fixing (2026-11-29)
-- [ ] F035 **Uploads made before #73 sit in the public `default`
+- [x] F035 **Uploads made before #73 sit in the public `default`
   catalogue.** F002 fixed the write path, not songs already written. Check
   the prod volume for uploaded songs at `catalogRoot/<songSlug>` and move them
   into their intended catalogue. [artifacts: infrastructure]
+  Checked 2026-11-29, nothing to move. The only top-level song on the volume,
+  `muse-supermassive-black-hole`, is also at the top level of the private
+  catalog repo. It arrived by tar upload, so it is public on purpose.
 - [ ] F036 **Song ids can now repeat across catalogues.** With uploads going
   to `<catalogueId>/<songSlug>`, two catalogues can hold the same song slug.
   Decide whether song ids are catalogue-scoped and check every lookup by song
