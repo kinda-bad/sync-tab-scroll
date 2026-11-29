@@ -913,8 +913,9 @@ alphaTab's own chunker (`at.model.Lyrics` — `text` + `finish(false)`,
 never reimplemented), projects the lyrics track's beats to `{
 tickPosition, isRest, isTieDestination }`, and places the chunks with
 `packages/shared/src/lyrics-dispatch.ts#dispatchLyrics`
-(`client/src/lyrics-beat-walk.ts#walkLyricBeatsFromRawLine`; the pipeline
-uses the identical path for `.lrc` — `extractSyllablesFromRawLine`). The
+(`packages/shared/src/lyrics-raw-line.ts#walkSyllablesFromRawLine`, called by
+the client's `walkLyricBeatsFromRawLine` and by the pipeline's
+`extractSyllablesFromRawLine` for `.lrc`, so both run the same code). The
 reason is an alphaTab divergence from Guitar Pro's own dispatch — and
 for GP7/8 files with per-beat `<Lyrics>` XML, alphaTab's `applyLyrics`
 never runs at all (the importer shows the file's hand-placed, possibly
