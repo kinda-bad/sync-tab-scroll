@@ -54,6 +54,13 @@ test.describe('desktop side panel', () => {
     expect(onTop).toBe(true);
   });
 
+  test('is a native <dialog>, open non-modally (F041)', async ({ mount, page }) => {
+    await openLobby(page, mount);
+    await menuButton(page).click();
+    const native = await menu(page).evaluate((el) => ({ tag: el.tagName, open: (el as HTMLDialogElement).open, modal: el.matches(':modal') }));
+    expect(native).toEqual({ tag: 'DIALOG', open: true, modal: false });
+  });
+
   test('switches section from the sidebar, marking the current one', async ({ mount, page }) => {
     await openLobby(page, mount);
     await menuButton(page).click();
@@ -133,6 +140,28 @@ test.describe('desktop side panel', () => {
 });
 
 test.describe('phone full page', () => {
+  // F041 (feedback-code-audit-2026-11-28-0502): the phone page is a native
+  // <dialog>, like Modal.svelte, shown with show() rather than showModal()
+  // (showModal's top layer would cover the body-portaled Tooltip).
+  test('is a native <dialog>, open non-modally; Esc from inside a section closes it, unwinds history and refocuses the Menu button', async ({ mount, page }) => {
+    await openLobby(page, mount, PHONE);
+    await menuButton(page).click();
+
+    const native = await menu(page).evaluate((el) => ({ tag: el.tagName, open: (el as HTMLDialogElement).open, modal: el.matches(':modal') }));
+    expect(native).toEqual({ tag: 'DIALOG', open: true, modal: false });
+    // ui.md Menu: the phone page still says it's modal and traps focus.
+    await expect(menu(page)).toHaveAttribute('aria-modal', 'true');
+
+    await sections(page).getByRole('button', { name: 'Playback' }).click();
+    const heading = menu(page).getByRole('heading', { name: 'Playback' });
+    await expect(heading).toBeFocused();
+    await heading.press('Escape');
+
+    await expect(menu(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => (history.state as { stsMenu?: unknown } | null)?.stsMenu ?? null)).toBeNull();
+    await expect(menuButton(page)).toBeFocused();
+  });
+
   test('opens as a list of sections covering the whole screen, Bar included', async ({ mount, page }) => {
     await openLobby(page, mount, PHONE);
     await menuButton(page).click();
@@ -149,7 +178,7 @@ test.describe('phone full page', () => {
     const coversBar = await page.evaluate(() => {
       const bar = document.querySelector('.bar-wrap')!.getBoundingClientRect();
       const hit = document.elementFromPoint(bar.left + bar.width / 2, bar.top + bar.height / 2);
-      return !!hit?.closest('[role="dialog"]');
+      return !!hit?.closest('#app-menu');
     });
     expect(coversBar).toBe(true);
   });
@@ -203,11 +232,11 @@ test.describe('phone full page', () => {
     await menuButton(page).click();
     for (let i = 0; i < 15; i++) {
       await page.keyboard.press('Tab');
-      expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+      expect(await page.evaluate(() => !!document.activeElement?.closest('#app-menu'))).toBe(true);
     }
     for (let i = 0; i < 5; i++) {
       await page.keyboard.press('Shift+Tab');
-      expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+      expect(await page.evaluate(() => !!document.activeElement?.closest('#app-menu'))).toBe(true);
     }
   });
 

@@ -441,6 +441,15 @@ opened it, normally the Menu button, which carries `aria-expanded` and
 `aria-controls`. Opening focuses the first (phone) or current (desktop)
 section in the list.
 
+**One native `<dialog>` in both layouts** (feedback-code-audit-2026-11-28-0502
+F041), shown with `show()` like the Modals (Small Screens, below), not
+`showModal()`: on a phone, `showModal()`'s top layer would draw over the
+Tooltip (portaled to the body, z-index 1200) and make it inert. So the
+phone page sets `aria-modal="true"` and traps Tab itself, as above. It
+takes no close requests (no `closedby`): a phone's back gesture stays a
+history back, so from a section it returns to the list instead of
+closing the Menu, and Esc is handled as a key press.
+
 **Leave session** lives at the foot of the Menu's list, a text button
 with the `power` icon: rarely used, and better not tapped by accident
 from the Bar. It closes the Menu (unwinding its history) before leaving.
