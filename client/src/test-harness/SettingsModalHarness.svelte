@@ -3,10 +3,10 @@
   // Settings now live in the Menu (menu-consolidation): mount the real
   // shell, open, so its section sidebar is how a spec reaches each section.
   import Menu from '../components/Menu.svelte';
-  import { clientStore, initialClientState } from '../store';
-  import { barTickMap, type BarTickMap } from '../bar-tick';
-  import { startDocumentTheme } from '../theme';
-  import type { WsClient } from '../ws-client';
+  import { clientStore, initialClientState } from '../session/store';
+  import { barTickMap, type BarTickMap } from '../playback/bar-tick';
+  import { startDocumentTheme } from '../preferences/theme';
+  import type { WsClient } from '../session/ws-client';
   import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 
   export let session: Session;

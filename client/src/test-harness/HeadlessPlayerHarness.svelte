@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { createHeadlessPlayer } from '../headless-player';
+  import { createHeadlessPlayer } from '../playback/headless-player';
 
   export let gpFilePath: string;
   export let trackIndex: number = 0;

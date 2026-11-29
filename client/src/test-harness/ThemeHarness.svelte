@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { applyTheme, startDocumentTheme, themePreference } from '../theme';
+  import { applyTheme, startDocumentTheme, themePreference } from '../preferences/theme';
 
   onMount(() => {
     (

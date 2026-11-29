@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { clientStore, isHost, partNames, selectedSong, selfParticipant } from '../store';
-  import { resetPlaybackProgress } from '../playback-progress';
+  import { clientStore, isHost, partNames, selectedSong, selfParticipant } from '../session/store';
+  import { resetPlaybackProgress } from '../playback/playback-progress';
   import Modal from './Modal.svelte';
   import PickerRow from './PickerRow.svelte';
   import Button from './Button.svelte';
   import TextInput from './TextInput.svelte';
-  import { activationKeyError } from '../input-validation';
-  import { filterSongs, normalizeForSearch } from '../song-search';
-  import { collapsedCatalogues } from '../preferences';
+  import { activationKeyError } from '../ui/input-validation';
+  import { filterSongs, normalizeForSearch } from '../catalog/song-search';
+  import { collapsedCatalogues } from '../preferences/preferences';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
   import type { SelectedPart } from '@sync-tab-scroll/shared';

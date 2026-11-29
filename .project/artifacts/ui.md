@@ -205,7 +205,7 @@ others after song selection. Below 640px the "Join code:" label is hidden
 wraps under the code inside the identity area rather than squeezing it.
 
 **Lobby status line** (feedback-lobby-info-placement-8e47 F001/F002,
-menu-consolidation; `client/src/lobby-status.ts`). In the Lobby, a short
+menu-consolidation; `client/src/session/lobby-status.ts`). In the Lobby, a short
 status sits beside the join code, always visible: it's part of the Bar,
 so a top lyrics strip can't hide it (F001) and it never scrolls away.
 There is no "Lobby" heading and no hint above the tab any more: the Lobby
@@ -312,13 +312,13 @@ F001–F003):
   and screen reader support come with it) with a chevron and a visible
   focus ring. Sections start expanded. Which ones this browser has
   collapsed is remembered per device in localStorage
-  (`client/src/preferences.ts` `collapsedCatalogues`, a persisted
+  (`client/src/preferences/preferences.ts` `collapsedCatalogues`, a persisted
   preference like the others); the server doesn't know about it. A
   lone, ungrouped catalog has a plain "Catalog" heading and no toggle.
 - **Search (F003).** A "Search songs" box above the list, for everyone
   (non-hosts can browse too). A song stays visible when its title or
   artist contains the query, ignoring case, accents, punctuation and
-  spacing (`client/src/song-search.ts`: "dont look" finds "Don't Look
+  spacing (`client/src/catalog/song-search.ts`: "dont look" finds "Don't Look
   Down", "cafe" finds "Café"). While searching, a catalogue with no
   matching song is hidden and every section with matches is shown open,
   without changing the remembered collapsed state; clearing the search
@@ -353,7 +353,7 @@ to the Lobby. Re-selecting the current song, a server no-op, never asks.
 In the Lobby (stopped), tapping a song sends at once, as before.
 
 **Part-name display rule** (feedback part-name-instrument-ux F001;
-`client/src/part-display-name.ts`): everywhere a part renders — the part
+`client/src/catalog/part-display-name.ts`): everywhere a part renders — the part
 picker, the Participants list's selected-part sublabel, the Playback
 View's "Playing: X" label, and the Settings Audio tab's Tracks group — the raw GP part name is
 mapped to an `{instrument, detail}` pair with the **instrument extracted
@@ -397,7 +397,7 @@ One level of navigation, a list of sections: **People, Playback, View,
 Lyrics, Audio** (Settings, below), then **Help** and **About**, with
 Leave session and the account menu (Account & Sign-In) at the foot of
 the list. Two layouts, split at **640px** viewport width
-(`client/src/layout-breakpoint.ts`; guess, 2026-11-28 — the narrowest
+(`client/src/ui/layout-breakpoint.ts`; guess, 2026-11-28 — the narrowest
 width where a side panel still leaves some tab beside it; the
 alternative was the 500px phone threshold `tab-scale.ts` uses):
 
@@ -487,7 +487,7 @@ substitute for it. Decorative icons (including icons inside labelled or
 text-bearing controls, and status icons like the crown) are
 `aria-hidden`, with adjacent or SR-only text wherever the meaning must
 still be announced. Enforced by a sweep-style CT spec
-(`client/src/a11y-sweep.ct.spec.ts`) across the Bar, the Menu's settings sections
+(`client/src/ui/a11y-sweep.ct.spec.ts`) across the Bar, the Menu's settings sections
 (including TrackRow's mute buttons), part picker, and participant list.
 The native `title`
 attribute alone is an unreliable *visible* hover cue (inconsistent timing
@@ -512,9 +512,9 @@ waits on the parallel settings tidy-up).
 **Personal settings are persisted-preference stores.** Every personal,
 this-device-only setting below (theme, bars per row, horizontal view, the
 lyrics ticker's settings, the metronome, part mutes, and the song list's
-collapsed sections) is one `persisted()` store (`client/src/persisted.ts`;
-the stores themselves are in `client/src/preferences.ts`, the theme in
-`client/src/theme.ts`), per constitution Principle I. The store is the
+collapsed sections) is one `persisted()` store (`client/src/preferences/persisted.ts`;
+the stores themselves are in `client/src/preferences/preferences.ts`, the theme in
+`client/src/preferences/theme.ts`), per constitution Principle I. The store is the
 value's only source: a control sets it, which saves it, and whatever
 depends on it (the live engine, the lyrics ticker and band, the document
 palette, App.svelte) subscribes and follows, so nothing pairs a save with
@@ -547,7 +547,7 @@ plain ("Only you hear your metronome.").
 bars, like the Start marker, each input labeled "Measure" on screen. Each bar input shows its current session value, and
 goes back to 1 when that value is cleared (user, 2026-11-28); it changes
 only when the session value does, so typing isn't overwritten. The server never parses the score, so the
-client converts: `client/src/bar-tick.ts` holds the loaded song's bars in
+client converts: `client/src/playback/bar-tick.ts` holds the loaded song's bars in
 playback order (alphaTab's own `api.tickCache.masterBars`, repeats
 expanded — Principle V; written bar starts until the MIDI exists),
 published by `playback-engine.ts` once a score loads on this device and
@@ -723,7 +723,7 @@ The tabs in detail:
     marker — cursor position and Spotlight state both reset when playback
     starts.").
 - **View**: how the tab looks, personal except the host's "Everyone follows me":
-  - **Theme**: two orthogonal theme controls (`client/src/theme.ts`), per
+  - **Theme**: two orthogonal theme controls (`client/src/preferences/theme.ts`), per
     `brand.md`'s Themes section: a **theme** dropdown (a native
     `<select>` labeled "Theme", listing Riot — the default — Cyberpunk and
     Mono, so every choice is visible and any one is a single pick away;
@@ -778,7 +778,7 @@ The tabs in detail:
     reset to shown on every new engine, so there was no stored
     preference to carry over. Disabled, never absent, when this
     participant has no ticker, with the reason as the hint under it
-    (`client/src/lyrics-availability.ts`): "Pick a part first.", "The
+    (`client/src/lyrics/lyrics-availability.ts`): "Pick a part first.", "The
     Lyrics part shows the full lyric sheet instead.", "This song has no
     in-tab lyrics. Pick the Lyrics part to read them." or "This song has
     no lyrics." (the old accessible-name reasons, as sentences). While
@@ -1455,9 +1455,9 @@ every rule below assumes):
   and Lobby status, and the texts truncate with an ellipsis, except the
   join code, which never truncates (participants read it off the bar to
   invite others). Checked at 360 and 390px for a host in Playback with the
-  beat widget showing (`client/src/bar-layout.ct.spec.ts`).
+  beat widget showing (`client/src/ui/bar-layout.ct.spec.ts`).
 - **Tab notation scales up on phones**: alphaTab `display.scale` 1.3
-  below 500px viewport width (`client/src/tab-scale.ts`), chosen so
+  below 500px viewport width (`client/src/tab/tab-scale.ts`), chosen so
   fret numbers are legible without pinch-zoom. `LayoutMode.Page`
   re-wraps bars to the container, so a larger scale means fewer bars
   per row, never horizontal overflow. Fixed at renderer creation — a
@@ -1527,7 +1527,7 @@ every rule below assumes):
   surfaced as toasts, not blocking modals.
 - **Session toasts** (menu-consolidation, user 2026-11-28: "I think
   toasts when lobby status or settings change would be nice in
-  addition"; `client/src/session-toasts.ts`). Besides the Lobby status
+  addition"; `client/src/session/session-toasts.ts`). Besides the Lobby status
   line, short toasts (3s) tell you what *other people* changed. Built by
   diffing consecutive `session-state` snapshots in the store, so no new
   wire message:

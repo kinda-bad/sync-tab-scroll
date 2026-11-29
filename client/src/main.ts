@@ -1,13 +1,13 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
-import { startSessionPersistence } from './session-persistence';
-import { startDocumentTheme } from './theme';
-import { loadAccount } from './account';
-import { __getPlaybackPositionForE2E } from './playback-engine';
+import { startSessionPersistence } from './session/session-persistence';
+import { startDocumentTheme } from './preferences/theme';
+import { loadAccount } from './account/account';
+import { __getPlaybackPositionForE2E } from './playback/playback-engine';
 import './styles/tokens.css';
 import './styles/motifs.css';
 import './styles/alphatab.css';
-import './lyrics.css';
+import './lyrics/lyrics.css';
 import './styles/horizontal-view.css';
 
 // Read-only e2e test hook (T019, tasks-recording-drift-foundation) — no

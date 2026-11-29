@@ -4,11 +4,11 @@
   // its own WS messages, so any shell can place it.
   import './settings-panel.css';
   import { onDestroy } from 'svelte';
-  import { clientStore, isHost, partNames } from '../../store';
+  import { clientStore, isHost, partNames } from '../../session/store';
   import Button from '../Button.svelte';
   import ReadinessBadge from '../ReadinessBadge.svelte';
   import ListRow from '../ListRow.svelte';
-  import { formatPartDisplayName } from '../../part-display-name';
+  import { formatPartDisplayName } from '../../catalog/part-display-name';
 
   $: session = $clientStore.session;
   $: wsClient = $clientStore.wsClient;

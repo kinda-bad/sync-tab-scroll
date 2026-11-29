@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { toastStore } from '../toast-store';
+  import { toastStore } from '../ui/toast-store';
 </script>
 
 <!-- A polite live region: a new or replaced toast is announced once,

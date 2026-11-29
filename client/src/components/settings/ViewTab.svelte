@@ -3,13 +3,13 @@
   // reads the session from clientStore and sends its own WS messages, so
   // any shell can place it.
   import './settings-panel.css';
-  import { clientStore, isHost } from '../../store';
+  import { clientStore, isHost } from '../../session/store';
   import Button from '../Button.svelte';
   import HorizontalViewSetting from '../HorizontalViewSetting.svelte';
   import SettingSection from './SettingSection.svelte';
   import ToggleButton from './ToggleButton.svelte';
-  import { themePreference, type Theme } from '../../theme';
-  import { barsPerRow } from '../../preferences';
+  import { themePreference, type Theme } from '../../preferences/theme';
+  import { barsPerRow } from '../../preferences/preferences';
 
   const session = $derived($clientStore.session);
   const wsClient = $derived($clientStore.wsClient);

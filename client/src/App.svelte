@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
-  import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './store';
-  import { playbackProgress } from './playback-progress';
-  import { beatWidgetState } from './beat-widget-driver';
-  import { horizontalView, lyricsVisible, visualMetronome } from './preferences';
-  import { bindPlaybackEngine } from './engine-binding';
+  import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './session/store';
+  import { playbackProgress } from './playback/playback-progress';
+  import { beatWidgetState } from './playback/beat-widget-driver';
+  import { horizontalView, lyricsVisible, visualMetronome } from './preferences/preferences';
+  import { bindPlaybackEngine } from './playback/engine-binding';
   import BeatWidget from './components/BeatWidget.svelte';
   import Landing from './views/Landing.svelte';
   import Playback from './views/Playback.svelte';
@@ -19,8 +19,8 @@
   import Menu, { MENU_ID } from './components/Menu.svelte';
   import StartNegotiationModals from './components/StartNegotiationModals.svelte';
   import AuthoringModal from './components/AuthoringModal.svelte';
-  import { accountStore, authoringModalOpen, loadAccount } from './account';
-  import { leaveSession } from './leave-session';
+  import { accountStore, authoringModalOpen, loadAccount } from './account/account';
+  import { leaveSession } from './session/leave-session';
   import {
     answerStartConfirmation,
     dismissHostStartPending,
@@ -30,12 +30,12 @@
     sendReady,
     startPlayback,
     stopPlayback,
-  } from './session-actions';
-  import { menuMustClose, songPartAutoOpens, songPartOpenPauses } from './overlay-rules';
-  import { lobbyStatus, readyCount } from './lobby-status';
-  import { createSessionToaster } from './session-toasts';
-  import { toastStore } from './toast-store';
-  import { barTickMap } from './bar-tick';
+  } from './session/session-actions';
+  import { menuMustClose, songPartAutoOpens, songPartOpenPauses } from './ui/overlay-rules';
+  import { lobbyStatus, readyCount } from './session/lobby-status';
+  import { createSessionToaster } from './session/session-toasts';
+  import { toastStore } from './ui/toast-store';
+  import { barTickMap } from './playback/bar-tick';
   // Bar control icons (tasks-bottom-bar-icons-47a6.md T002/T003,
   // feedback-bottom-bar-icons-3a15 F003-F006) — lucide-svelte, adopted per
   // Principle V rather than hand-rolled inline SVGs.

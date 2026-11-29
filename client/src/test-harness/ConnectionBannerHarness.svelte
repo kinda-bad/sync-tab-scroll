@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import ConnectionBanner from '../components/ConnectionBanner.svelte';
-  import { clientStore } from '../store';
-  import type { ConnectionStatus } from '../ws-client';
+  import { clientStore } from '../session/store';
+  import type { ConnectionStatus } from '../session/ws-client';
 
   export let status: ConnectionStatus;
   // The banner reflects the health of the one shared WsClient — so it should

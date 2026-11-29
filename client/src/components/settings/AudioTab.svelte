@@ -3,12 +3,12 @@
   // the session from clientStore and sends its own WS messages, so any shell
   // can place it.
   import './settings-panel.css';
-  import { clientStore, isHost, isRunning, partNames, selectedSong } from '../../store';
+  import { clientStore, isHost, isRunning, partNames, selectedSong } from '../../session/store';
   import Button from '../Button.svelte';
   import TrackRow from '../TrackRow.svelte';
   import SettingSection from './SettingSection.svelte';
   import ToggleButton from './ToggleButton.svelte';
-  import { audibleMetronome, trackMute, trackMutes, visualMetronome } from '../../preferences';
+  import { audibleMetronome, trackMute, trackMutes, visualMetronome } from '../../preferences/preferences';
   import { readable } from 'svelte/store';
   import { isRecordingCapable, type PlaybackSource } from '@sync-tab-scroll/shared';
 

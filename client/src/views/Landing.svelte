@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { connect } from '../ws-client';
-  import { loadStoredSession } from '../session-persistence';
-  import { accountStore, signIn, signOut, authoringModalOpen } from '../account';
+  import { connect } from '../session/ws-client';
+  import { loadStoredSession } from '../session/session-persistence';
+  import { accountStore, signIn, signOut, authoringModalOpen } from '../account/account';
   import TextInput from '../components/TextInput.svelte';
   import Button from '../components/Button.svelte';
   import AccountMenu from '../components/AccountMenu.svelte';
-  import { displayNameError, joinCodeError } from '../input-validation';
+  import { displayNameError, joinCodeError } from '../ui/input-validation';
 
   let mode: 'choice' | 'create' | 'join' = 'choice';
 

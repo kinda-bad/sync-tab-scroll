@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { buildInfo } from '../build-info';
+  import { buildInfo } from '../ui/build-info';
 
   // The Menu's Help and About sections (help-info-about-panel-in-nav-b,
   // menu-consolidation): static content, no server round-trip. The old
   // modal's Info tab is folded into About, since the Menu lists only Help
   // and About.
-  import type { HelpAboutSection } from '../menu-sections';
+  import type { HelpAboutSection } from '../ui/menu-sections';
 
   let { section }: { section: HelpAboutSection } = $props();
 </script>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { createLyricsOverlay } from '../lyrics-overlay';
+  import { createLyricsOverlay } from '../lyrics/lyrics-overlay';
   import {
     lyricsTickerAnchor,
     lyricsTickerFontSize,
@@ -9,8 +9,8 @@
     lyricsVisible,
     measureBarLine,
     measureBarNumber,
-  } from '../preferences';
-  import type { Syllable } from '../lyrics-beat-walk';
+  } from '../preferences/preferences';
+  import type { Syllable } from '../lyrics/lyrics-beat-walk';
   import type { AlphaTabApi } from '@coderline/alphatab';
 
   // Defaults are the fixture every existing overlay spec asserts against;

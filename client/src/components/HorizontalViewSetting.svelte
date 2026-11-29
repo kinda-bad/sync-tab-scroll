@@ -7,7 +7,7 @@
   // binding reacts to the horizontalView preference).
   import SettingSection from './settings/SettingSection.svelte';
   import ToggleButton from './settings/ToggleButton.svelte';
-  import { horizontalView } from '../preferences';
+  import { horizontalView } from '../preferences/preferences';
 </script>
 
 <SettingSection label="Horizontal view">

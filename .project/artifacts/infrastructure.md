@@ -219,7 +219,7 @@ reclaim.
 
 ## Connection Loss & Retry
 
-`client/src/ws-client.ts` tracks real WS connection state via
+`client/src/session/ws-client.ts` tracks real WS connection state via
 `ConnectionStatus` (`'connecting' | 'connected' | 'disconnected'`,
 constitution Principle VI — one named type, not re-typed at each call
 site), stored on `ClientState.connectionStatus`. Previously the client
@@ -639,7 +639,7 @@ and now applied at client render/init time instead of offline:
 
 ```js
 // isPercussion is read directly from the parsed track's own data
-// (track.isPercussion, client/src/tab-renderer.ts), not stored in
+// (track.isPercussion, client/src/tab/tab-renderer.ts), not stored in
 // the datamodel — alphaTab already exposes this natively (constitution
 // Principle V).
 const settings = new at.Settings();
@@ -651,7 +651,7 @@ settings.core.fontDirectory = '/font/'; // Bravura assets served as a static cli
 settings.core.useWorkers = false;
 settings.display.layoutMode = at.LayoutMode.Page;
 // Phone screens get a larger render scale so notation is legible without
-// pinch-zoom (client/src/tab-scale.ts's tabScaleForViewportWidth) — Page
+// pinch-zoom (client/src/tab/tab-scale.ts's tabScaleForViewportWidth) — Page
 // layout re-wraps bars to the container, so this can't introduce
 // horizontal overflow.
 settings.display.scale = tabScaleForViewportWidth(window.innerWidth);
@@ -665,10 +665,10 @@ settings.display.staveProfile = isPercussion ? at.StaveProfile.Score : at.StaveP
 if (!isPercussion) settings.notation.rhythmMode = at.TabRhythmMode.ShowWithBars;
 
 // Colors: brand.md's token values (Tab Notation & Playback Cursor),
-// applied by client/src/tab-renderer.ts's applyThemeColors() — not CSS
+// applied by client/src/tab/tab-renderer.ts's applyThemeColors() — not CSS
 // variables (alphaTab's RenderingResources fields are typed as Color
 // objects, not strings). applyThemeColors() assigns at.model.Color
-// instances (RGBA) from client/src/brand-colors.ts's darkTabColors/
+// instances (RGBA) from client/src/tab/brand-colors.ts's darkTabColors/
 // lightTabColors, selected by the theme parameter passed into
 // createTabRenderer/setTheme — no sentinel-then-CSS-fill-match
 // indirection needed, unlike the old static-SVG pipeline.
@@ -702,7 +702,7 @@ classes, which would let this be revisited if it lands upstream.
 
 The page (vertical) layout keeps alphaTab's `ScrollMode.Continuous`
 behavior, each new row scrolled to the top of the page, through its own
-`customScrollHandler` (`client/src/vertical-scroll-handler.ts`,
+`customScrollHandler` (`client/src/tab/vertical-scroll-handler.ts`,
 feedback-prod-walkthrough-2026-11-28-4c03 F002). alphaTab 1.9.0's handler
 scrolls exactly to the row's bounds, but a row's section label is drawn
 a few pixels above them, so on load bar 1's label sat cut off at the top
@@ -818,9 +818,9 @@ is built in the right `playerMode` with no synth-then-rebuild step.
 
 ### Audio Engine Warm-Up
 
-`client/src/readiness.ts#warmUpAudioOutput(api)` pre-warms the Web Audio
+`client/src/playback/readiness.ts#warmUpAudioOutput(api)` pre-warms the Web Audio
 `AudioContext` alphaTab's player owns as soon as `api.player` exists
-(`client/src/playback-engine.ts`, right after the api is created at
+(`client/src/playback/playback-engine.ts`, right after the api is created at
 part-selection time, and again on `api.playerReady` since `api.player`
 isn't guaranteed to exist synchronously right after construction) —
 well before the "Start" button's own `play()` call would otherwise
@@ -919,7 +919,7 @@ block above might suggest at a glance:
 
 The audio side of tab rendering also deviates from a bare visual-only
 setup: `settings.player.enablePlayer = true` and `settings.player.soundFont
-= '/soundfont/sonivox.sf2'` (`client/src/tab-renderer.ts`, `createTabRenderer`) wire up
+= '/soundfont/sonivox.sf2'` (`client/src/tab/tab-renderer.ts`, `createTabRenderer`) wire up
 alphaTab's audio engine (ui.md), using the Apache-2.0-licensed Sonivox
 soundfont alphaTab ships rather than sourcing or licensing a separate
 SoundFont asset.
@@ -1008,7 +1008,7 @@ converts the audio position through the sync points
 (`MidiFileSequencer.mainTimePositionFromBackingTrack`) before reporting
 it. A `.lrc` generated from the tab (`CatalogSong.lyricsTrackIndex` set)
 is already tab time. An lrclib `.lrc` (`lyricsTrackIndex: null`) is
-studio-recording time, so `client/src/lrc-time-base.ts#lrcToTabTime`
+studio-recording time, so `client/src/lyrics/lrc-time-base.ts#lrcToTabTime`
 converts each line through the song's `syncPoints`: the anchors are
 alphaTab's own (`MidiFileGenerator.generateSyncPoints`, the list the
 backing-track player is fed; the flat points are applied to the score for
@@ -1024,7 +1024,7 @@ ahead of or behind the tab.
 
 The legacy fallback walk itself lives in exactly one place, `packages/shared/src/
 lyrics-walk.ts#walkSyllables(score, source)`, used identically by the
-client (`client/src/lyrics-beat-walk.ts`, live overlay) and the pipeline
+client (`client/src/lyrics/lyrics-beat-walk.ts`, live overlay) and the pipeline
 (`packages/pipeline/src/gp-parser.ts#extractSyllables`, offline `.lrc`
 generation) — the two previously drifted into independent
 reimplementations (constitution Principle II), which is what this section
@@ -1339,7 +1339,7 @@ environment-specific config drift Principle VIII's `.env` convention
 exists to prevent, for no benefit at this app's scale.
 
 **Client WS connection gains a same-origin production mode.**
-`client/src/ws-client.ts`'s `connect()` currently always builds
+`client/src/session/ws-client.ts`'s `connect()` currently always builds
 `ws://${location.hostname}:${backendPort}`, defaulting `backendPort` to
 `'6080'` when `VITE_BACKEND_PORT` is unset — a shape that only makes
 sense for dev/e2e, where the client and backend run as separate

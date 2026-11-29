@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { createWsClient } from '../ws-client';
-  import { clientStore } from '../store';
-  import { toastStore } from '../toast-store';
+  import { createWsClient } from '../session/ws-client';
+  import { clientStore } from '../session/store';
+  import { toastStore } from '../ui/toast-store';
 
   export let url: string;
   // Defaults to createWsClient's own 2s default; tests that need to observe

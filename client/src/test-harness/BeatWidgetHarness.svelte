@@ -1,7 +1,7 @@
 <script lang="ts">
   import type * as at from '@coderline/alphatab';
   import BeatWidget from '../components/BeatWidget.svelte';
-  import { beatAtTick, beatDurationMs as beatDuration } from '../beat-clock';
+  import { beatAtTick, beatDurationMs as beatDuration } from '../playback/beat-clock';
 
   // CT harness (T007): props are serializable; the fake score (same shape
   // as beat-clock.test.ts's fixtures) is built here so tests can assert

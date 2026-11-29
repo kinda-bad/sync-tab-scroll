@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type { MenuSection } from '../menu-sections';
+  export type { MenuSection } from '../ui/menu-sections';
   /** The Menu's element id, for the Bar's Menu button's aria-controls. */
   export const MENU_ID = 'app-menu';
 </script>
@@ -9,9 +9,9 @@
   import SettingsModal from './SettingsModal.svelte';
   import HelpAboutSections from './HelpAboutSections.svelte';
   import AccountMenu from './AccountMenu.svelte';
-  import { phoneLayout } from '../layout-breakpoint';
-  import { accountStore, signIn, signOut, authoringModalOpen } from '../account';
-  import { MENU_SECTIONS as SECTIONS, isMenuSection, isSettingsSection, type MenuSection } from '../menu-sections';
+  import { phoneLayout } from '../ui/layout-breakpoint';
+  import { accountStore, signIn, signOut, authoringModalOpen } from '../account/account';
+  import { MENU_SECTIONS as SECTIONS, isMenuSection, isSettingsSection, type MenuSection } from '../ui/menu-sections';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Power from '@lucide/svelte/icons/power';

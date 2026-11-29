@@ -9,5 +9,5 @@ import '../src/styles/alphatab.css';
 // its global `.full-lyrics-view` rule is exactly the CSS this bug concerns,
 // so a CT test asserting on that class's computed style needs it loaded,
 // same as main.ts's own bootstrap does.
-import '../src/lyrics.css';
+import '../src/lyrics/lyrics.css';
 import '../src/styles/horizontal-view.css';

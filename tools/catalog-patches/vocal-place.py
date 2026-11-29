@@ -10,7 +10,7 @@ cut them (a hyphen already in the LRC becomes a space), so there is one chunk pe
 Method:
 - Recording ms -> tab tick: the inverse of the song's `syncPoints` mapping
   (linear between anchors, extrapolated past the ends; same as
-  tools/timing/app-times.ts and client/src/playback-sync.ts). The song must
+  tools/timing/app-times.ts and client/src/playback/playback-sync.ts). The song must
   have no repeats (written ticks = playback ticks); the script refuses
   otherwise.
 - Each syllable's target is its aligned start, 140 ms earlier for
@@ -228,7 +228,7 @@ for fl in sorted(by_line):
         pieces = by_line[fl][wi]
         # A hyphen already in the LRC token (a repeated interjection) becomes a
         # word break: the app joins `-` pieces back into one word when it
-        # shows a raw line (client/src/lyric-line-text.ts).
+        # shows a raw line (client/src/lyrics/lyric-line-text.ts).
         word = ""
         for j, p in enumerate(pieces):
             if p.endswith("-"):
