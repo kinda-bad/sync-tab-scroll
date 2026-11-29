@@ -1246,7 +1246,12 @@ catalogue). Otherwise it answers 404 before staging anything; the reserved
 `default` catalogue has no directory, so uploads to it get 404 too. The
 validated song directory then moves to `<catalogRoot>/<catalogueId>/<song-slug>/`,
 and its Consent Record is written there. A re-upload replaces only that
-catalogue's copy, never a same-slug song elsewhere. If the pipeline's
+catalogue's copy, never a same-slug song elsewhere. Song ids are global
+(datamodel.md `CatalogSong.id`), so a slug that a song (a directory with a
+`meta.json`) in the `default` catalogue or any other catalogue already uses
+is refused with 409 before anything moves (F036). The check and the move
+aren't atomic, so two simultaneous uploads of the same new slug to two
+catalogues could both pass it. If the pipeline's
 slugified `artist-title` isn't a valid slug (e.g. a title with no ASCII
 letters or digits), the upload is refused with 400.
 

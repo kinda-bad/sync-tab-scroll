@@ -105,6 +105,33 @@ async function resolveCatalogueDir(catalogRoot: string, catalogueId: string): Pr
   }
 }
 
+/** True when `dir/meta.json` exists, the loader's mark of a song directory. */
+async function isSongDir(dir: string): Promise<boolean> {
+  try {
+    return (await fs.promises.stat(path.join(dir, 'meta.json'))).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True when a song with id `songSlug` already exists outside `catalogueId`:
+ * flat in the `default` catalogue or in any other catalogue directory. Song
+ * ids are global (session `selectedSong`, `song-select` and the client look a
+ * song up by id alone), so a second song with the same id would shadow the
+ * first (F036). Checked on disk, not in the `CatalogStore`, which hides
+ * consent-gated and malformed songs.
+ */
+async function songIdTakenElsewhere(catalogRoot: string, catalogueId: string, songSlug: string): Promise<boolean> {
+  if (await isSongDir(path.join(catalogRoot, songSlug))) return true;
+  const entries = await fs.promises.readdir(catalogRoot, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name === catalogueId) continue;
+    if (await isSongDir(path.join(catalogRoot, entry.name, songSlug))) return true;
+  }
+  return false;
+}
+
 /** `<artist>-<title>-MM-DD-YYYY.gp`, the catalog's usual `.gp` filename (pipeline.md), built from the submitted metadata rather than an attacker-controlled original filename. The route passes artist and title to `extractLyrics` directly rather than having it parse them back, since a hyphenated artist can't round-trip through this shape (F038). */
 function buildStagedFilename(artist: string, title: string): string {
   const now = new Date();
@@ -270,6 +297,11 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
       const stagedSongDir = path.join(stagingCatalogRoot, songSlug);
       if (!isValidSlug(songSlug) || !(await fs.promises.stat(stagedSongDir)).isDirectory()) {
         json(res, 400, { error: 'artist and title must contain some letters or digits (a–z, 0–9) to form a song id' });
+        return;
+      }
+      // F036: song ids are global, so refuse one another catalogue already uses.
+      if (await songIdTakenElsewhere(catalogRoot, catalogueId, songSlug)) {
+        json(res, 409, { error: `song id "${songSlug}" is already used by a song in another catalogue; change the artist or title` });
         return;
       }
       // F002: into the target catalogue, never the flat top level (the
