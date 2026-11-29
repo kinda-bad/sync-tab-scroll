@@ -1,5 +1,5 @@
 import * as at from '@coderline/alphatab';
-import { walkSyllables, dispatchLyrics, startsNewLyricRun, type Syllable, type DispatchBeat, type PlacedSyllable } from '@sync-tab-scroll/shared';
+import { walkSyllables, walkSyllablesFromRawLine, syllableLineMapper, startsNewLyricRun, type Syllable, type PlacedSyllable } from '@sync-tab-scroll/shared';
 
 export type { Syllable };
 
@@ -27,47 +27,20 @@ export function walkLyricBeats(score: at.model.Score, lyricsTrackIndex: number, 
 
 /**
  * GP-semantics syllable derivation (feedback F001): when the song's meta
- * provides `lyricsRawLine` (the raw, un-dispatched track-level lyric line —
- * datamodel.md), the overlay's syllable stream comes from re-dispatching it
- * with GP's own semantics — chunked by alphaTab's own `at.model.Lyrics`
- * chunker (never reimplemented), placed by the shared `dispatchLyrics`
- * (rests, tie destinations, grace beats, and shift-slide-out beats skipped
- * for non-empty chunks; a whitespace-only `+` hold chunk consumes one
- * singable beat emitting nothing; an empty chunk burns the very next beat
- * of any kind) — instead of trusting the per-beat `beat.lyrics` that
- * alphaTab's divergent `applyLyrics` produced at score load.
- * `walkLyricBeats` stays the fallback when the field is absent
- * (legacy/personal catalog songs). Same tick source as `walkSyllables`
- * (`beat.absolutePlaybackStart`); mirrors the pipeline's
- * `extractSyllablesFromRawLine` so `.lrc` and overlay can't drift apart
- * (constitution Principle II).
+ * provides `lyricsRawLine` (datamodel.md), the overlay's syllable stream comes
+ * from re-dispatching it with GP's own semantics instead of trusting the
+ * per-beat `beat.lyrics` alphaTab's divergent `applyLyrics` produced at score
+ * load. Thin call-through to the shared `walkSyllablesFromRawLine`
+ * (`packages/shared/src/lyrics-raw-line.ts`), the same function the
+ * pipeline's `.lrc` uses. `walkLyricBeats` stays the fallback when the field
+ * is absent (legacy/personal catalog songs).
  *
  * Dispatch starts at the first beat of `startBar` (0-based, the line's GPIF
  * `<Offset>`: `lyricsRawLineStartBar`, or a per-pass line's `startBar`,
  * feature per-pass-lyrics), like the pipeline's.
  */
 export function walkLyricBeatsFromRawLine(score: at.model.Score, lyricsTrackIndex: number, rawLine: string, startBar = 0): Syllable[] {
-  const lyrics = new at.model.Lyrics();
-  lyrics.text = rawLine;
-  (lyrics as any).finish(false);
-  const chunks: string[] = (lyrics as any).chunks;
-
-  const beats: DispatchBeat[] = [];
-  for (const staff of score.tracks[lyricsTrackIndex].staves) {
-    for (const bar of staff.bars) {
-      if (bar.index < startBar) continue;
-      for (const beat of bar.voices[0].beats) {
-        beats.push({
-          tickPosition: beat.absolutePlaybackStart,
-          isRest: beat.isRest,
-          isTieDestination: beat.notes?.some((n) => n.isTieDestination) ?? false,
-          isGrace: beat.graceType !== at.model.GraceType.None,
-          isShiftSlideOrigin: beat.notes?.some((n) => n.slideOutType === at.model.SlideOutType.Shift) ?? false,
-        });
-      }
-    }
-  }
-  return dispatchLyrics(chunks, beats);
+  return walkSyllablesFromRawLine(score, lyricsTrackIndex, rawLine, startBar);
 }
 
 /**
@@ -86,18 +59,11 @@ export function groupPlacedIntoLines<T extends Pick<PlacedSyllable, 'sourceIndex
   lyricLineBreaks: number[],
   passLineBreaks: Map<number, number[]> = new Map(),
 ): T[][] {
+  // 'clamp': a syllable past its line's last break stays on the last line
+  // rather than vanishing from the ticker.
   const lineOfIn = (breaks: number[]) => {
-    const lineStarts: number[] = [];
-    let cursor = 0;
-    for (const count of breaks) {
-      lineStarts.push(cursor);
-      cursor += count;
-    }
-    return (sourceIndex: number) => {
-      let line = 0;
-      for (let i = 0; i < lineStarts.length; i++) if (lineStarts[i] <= sourceIndex) line = i;
-      return line;
-    };
+    const lineOf = syllableLineMapper(breaks, { pastEnd: 'clamp' });
+    return (sourceIndex: number) => lineOf(sourceIndex)!;
   };
   const mainLineOf = lineOfIn(lyricLineBreaks);
   const passLineOf = new Map([...passLineBreaks].map(([line, breaks]) => [line, lineOfIn(breaks)]));
