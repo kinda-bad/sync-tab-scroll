@@ -473,6 +473,14 @@ rejected as an `error` message (ui.md States), the same pattern other
 rejected inputs already use here — not silently truncated/mutated
 server-side without telling the client what was sent back.
 
+Display names are the one exception to the HTML-character rule
+(feedback-prod-walkthrough-2026-11-28-4c03 F001): an apostrophe and an
+ampersand are allowed ("O'Brien", "Tom & Jerry"), because names are only
+ever rendered as text, never as markup (no `{@html}` or `innerHTML` takes
+one). `<`, `>` and `"` stay refused. The Landing view's inline message says
+which rule a name breaks (too long, or a refused character) rather than
+just "invalid".
+
 ## Song Catalog Delivery
 
 The catalog (`CatalogSong[]` grouped by `Catalogue`, loaded once at

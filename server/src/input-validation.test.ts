@@ -43,6 +43,21 @@ describe('validateDisplayName', () => {
     expect(validateDisplayName(long)).toEqual({ ok: false });
   });
 
+  it('accepts an apostrophe and an ampersand', () => {
+    expect(validateDisplayName("Dan O'Brien")).toEqual({ ok: true, value: "Dan O'Brien" });
+    expect(validateDisplayName('Tom & Jerry')).toEqual({ ok: true, value: 'Tom & Jerry' });
+  });
+
+  it('rejects angle brackets and double quotes', () => {
+    expect(validateDisplayName('a < b')).toEqual({ ok: false });
+    expect(validateDisplayName('The "Edge"')).toEqual({ ok: false });
+  });
+
+  it('accepts exactly the length cap', () => {
+    expect(validateDisplayName('a'.repeat(64)).ok).toBe(true);
+    expect(validateDisplayName('a'.repeat(65)).ok).toBe(false);
+  });
+
   it('accepts Unicode/emoji unchanged', () => {
     expect(validateDisplayName('Ada 😀 Ünïcode')).toEqual({ ok: true, value: 'Ada 😀 Ünïcode' });
   });
