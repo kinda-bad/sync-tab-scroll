@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { ReadinessStatus, ServerMessage } from '@sync-tab-scroll/shared';
 import type { HandlerContext } from '../context.js';
@@ -108,6 +108,32 @@ describe('ready-set', () => {
     expect(session.lobbyCursorTick).toBeNull();
     expect(session.spotlightMode).toBe(false);
     expect(ctx.sessionStore.getPendingStart(session.code)).toBeUndefined();
+  });
+
+  describe('the auto-resolved start stamps serverTimestamp (F008)', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('sets playbackState.serverTimestamp to the moment playback started', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(1_000_000);
+      const ctx = makeCtx();
+      const session = ctx.sessionStore.create('host-1');
+      session.participants.push({ id: 'host-1', displayName: 'Host', role: 'host', connectionStatus: 'connected', selectedPart: 0, readiness: 'ready', joinedAt: 0, userId: null });
+      session.participants.push({ id: 'member-1', displayName: 'Member', role: 'member', connectionStatus: 'connected', selectedPart: 0, readiness: 'loaded', joinedAt: 0, userId: null });
+      ctx.sessionStore.setPendingStart(session.code, ['member-1']);
+      const memberSocket = fakeSocket();
+      ctx.connections.attach(memberSocket, { sessionCode: session.code, participantId: 'member-1' });
+      ctx.connections.broadcast = () => {};
+      ctx.connections.sendToParticipant = () => {};
+
+      vi.setSystemTime(2_000_000);
+      handleReadySet(ctx, memberSocket, { type: 'ready-set', ready: true });
+
+      expect(session.playbackState.status).toBe('running');
+      expect(session.playbackState.serverTimestamp).toBe(2_000_000);
+    });
   });
 
   it('does not auto-resolve a pending start while other pending participants remain not-ready', () => {

@@ -1,5 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { CatalogueMembership } from '@sync-tab-scroll/shared';
+import { broadcastSessionState } from './session-broadcast.js';
 import type { HandlerContext } from '../context.js';
 import type { LoadedCatalogue } from '../song-catalog/catalog-loader.js';
 import { visibleCatalog } from '../song-catalog/visible-catalog.js';
@@ -64,7 +65,7 @@ export async function seedHostMembershipUnlocks(ctx: HandlerContext, code: strin
   }
   if (!grew) return;
 
-  ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
+  broadcastSessionState(ctx, session);
   ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) }));
 }
 
@@ -96,6 +97,6 @@ export async function rederiveHostMembershipUnlocks(ctx: HandlerContext, code: s
   if (before.length === after.length && before.every((id, i) => id === after[i])) return; // unchanged
 
   session.unlockedCatalogueIds = next;
-  ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
+  broadcastSessionState(ctx, session);
   ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) }));
 }

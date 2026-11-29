@@ -1,6 +1,7 @@
+import { broadcastSessionState } from './session-broadcast.js';
 import type { HandlerContext } from '../context.js';
 import { promoteNextHost } from './host-succession.js';
-import { resolvePendingStart } from '../handlers/playback-control.js';
+import { resolvePendingStart } from './playback-flow.js';
 
 /**
  * Handles a socket disconnect for a given session/participant: marks the
@@ -33,7 +34,7 @@ export function handleDisconnect(ctx: HandlerContext, sessionCode: string, parti
   }
 
   ctx.sessionStore.markPossiblyEmpty(sessionCode);
-  ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
+  broadcastSessionState(ctx, session);
 
   if (participantId === session.hostId) {
     ctx.sessionStore.scheduleHostReassignment(sessionCode, () => promoteNextHost(ctx, sessionCode));

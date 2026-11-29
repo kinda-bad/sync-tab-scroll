@@ -1,7 +1,9 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
 import { isRecordingCapable } from '@sync-tab-scroll/shared';
+import { broadcastSessionState } from '../session/session-broadcast.js';
 import type { HandlerContext } from '../context.js';
+import { withHostSession } from './with-session.js';
 
 /**
  * Host-only toggle for the session-wide audio source (datamodel.md
@@ -13,29 +15,21 @@ import type { HandlerContext } from '../context.js';
  * never offers the control otherwise, T017).
  */
 export function handlePlaybackSourceSet(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'playback-source-set' }>): void {
-  const conn = ctx.connections.get(socket);
-  if (!conn) return;
-  const session = ctx.sessionStore.get(conn.sessionCode);
-  if (!session) return;
-
-  if (session.hostId !== conn.participantId) {
-    ctx.connections.send(socket, { type: 'error', message: 'Only the host can control the audio source' });
-    return;
-  }
-
-  if (session.playbackState.status === 'running') {
-    ctx.connections.send(socket, { type: 'error', message: 'Cannot change the audio source while playback is running' });
-    return;
-  }
-
-  if (message.source === 'recording') {
-    const song = ctx.catalogStore.get().songs.find((s) => s.id === session.selectedSong);
-    if (!isRecordingCapable(song)) {
-      ctx.connections.send(socket, { type: 'error', message: 'This song has no recording to play' });
+  withHostSession(ctx, socket, 'Only the host can control the audio source', (session) => {
+    if (session.playbackState.status === 'running') {
+      ctx.connections.send(socket, { type: 'error', message: 'Cannot change the audio source while playback is running' });
       return;
     }
-  }
 
-  session.playbackSource = message.source;
-  ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
+    if (message.source === 'recording') {
+      const song = ctx.catalogStore.get().songs.find((s) => s.id === session.selectedSong);
+      if (!isRecordingCapable(song)) {
+        ctx.connections.send(socket, { type: 'error', message: 'This song has no recording to play' });
+        return;
+      }
+    }
+
+    session.playbackSource = message.source;
+    broadcastSessionState(ctx, session);
+  });
 }

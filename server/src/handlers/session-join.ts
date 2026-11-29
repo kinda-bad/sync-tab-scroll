@@ -1,6 +1,7 @@
 import * as crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
+import { broadcastSessionState } from '../session/session-broadcast.js';
 import type { HandlerContext } from '../context.js';
 import { visibleCatalog } from '../song-catalog/visible-catalog.js';
 import { seedHostMembershipUnlocks } from '../session/membership-unlock.js';
@@ -107,7 +108,7 @@ export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, messag
   if (host && host.connectionStatus === 'disconnected') {
     ctx.sessionStore.scheduleHostReassignment(session.code, () => promoteNextHost(ctx, session.code));
   }
-  ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
+  broadcastSessionState(ctx, session);
   ctx.connections.send(socket, { type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) });
 
   // Host-only membership auto-unlock (T014): fires only if this joiner IS the
