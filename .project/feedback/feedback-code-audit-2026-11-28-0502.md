@@ -231,7 +231,7 @@ Ordering (owner direction, 2026-11-28): land the constitution amendments
 
   (audit §2 VII/VIII)
   Done (#74, merged 2026-11-29).
-- [ ] F032 **Stale docs (Principle II).**
+- [x] F032 **Stale docs (Principle II).**
   - `README.md`: the "no upload mechanism" claim, the frozen test counts, the
     test table, and the ArDD badge version.
   - The `[owner]` links in `CLAUDE.md` and `WORKFLOW.md`.
@@ -239,7 +239,8 @@ Ordering (owner direction, 2026-11-28): land the constitution amendments
   - Re-run `/ardd-defects`, last verified 2026-07-23.
 
   (audit §2 II)
-  Mostly done (#74, merged 2026-11-29). Remaining: re-run `/ardd-defects`.
+  Done: the doc fixes in #74 (merged 2026-11-29), and `/ardd-defects` re-run
+  on branch docs/defects-rerun-2026-11-29 (52 open defects recorded).
 - [x] F033 **Repo hygiene.**
   - `.dockerignore` misses `catalog-originals/`, `tools/` and `docs/`.
   - Delete the stray root file `0`.
