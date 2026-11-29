@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import App from '../App.svelte';
   import { clientStore } from '../store';
-  import { __getEngineStateForTesting, beatWidgetState } from '../playback-engine';
+  import { __getEngineStateForTesting } from '../playback-engine';
+  import { beatWidgetState } from '../beat-widget-driver';
   import { visualMetronome } from '../preferences';
   import type { WsClient } from '../ws-client';
 

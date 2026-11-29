@@ -2,7 +2,8 @@
   import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
   import { clientStore } from './store';
-  import { ensurePlaybackEngine, renderNowVisible, dropEngineIfSongChanged, beatWidgetState } from './playback-engine';
+  import { ensurePlaybackEngine, renderNowVisible, dropEngineIfSongChanged } from './playback-engine';
+  import { beatWidgetState } from './beat-widget-driver';
   import { barsPerRow, effectiveBarsPerRow, horizontalView, lyricsVisible, visualMetronome } from './preferences';
   import BeatWidget from './components/BeatWidget.svelte';
   import Landing from './views/Landing.svelte';

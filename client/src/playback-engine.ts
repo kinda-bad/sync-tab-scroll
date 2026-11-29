@@ -1,49 +1,37 @@
 import type { AlphaTabApi } from '@coderline/alphatab';
 import type * as at from '@coderline/alphatab';
+import * as atLib from '@coderline/alphatab';
 import { PlayerMode } from '@coderline/alphatab';
-import { playbackOrderOf, unrollSyllables, type CatalogSong, type PassLyricLine, type PlacedSyllable, type PlaybackOrder, type Session } from '@sync-tab-scroll/shared';
+import { get } from 'svelte/store';
+import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 import { createTabRenderer, setTheme, switchTrack } from './tab-renderer';
 import { themePreference, type Theme } from './theme';
 import { audibleMetronome, trackMute } from './preferences';
 import { onChange } from './persisted';
 import { createHeadlessPlayer } from './headless-player';
-import { walkLyricBeats, walkLyricBeatsFromRawLine, groupIntoLines, groupPlacedIntoLines } from './lyrics-beat-walk';
-import { createLyricsOverlay, type LyricsOverlay } from './lyrics-overlay';
-import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
-import { parseLrc, type LrcLine } from './lrc-parser';
-import { findLyricGaps, playbackMeasureBoundaries, type LyricGap } from './lyrics-gap-timing';
-import { lrcToTabTime } from './lrc-time-base';
-import { lyricLineDisplayText } from './lyric-line-text';
-
-interface GapIndicatorHandle {
-  gap: LyricGap;
-  lineEl: HTMLElement;
-  dotEls: HTMLElement[];
-  drainEl: HTMLElement;
-}
-import { reportAssetReadiness, waitUntilReady, warmUpAudioOutput } from './readiness';
-import { correctDrift, applyPlaybackSettings, installCountInCursorGuard } from './playback-sync';
+import { reportAssetReadiness, warmUpAudioOutput } from './readiness';
+import { installCountInCursorGuard } from './playback-sync';
 import { clientStore } from './store';
 import type { WsClient } from './ws-client';
-import { debounce } from './debounce';
-import { get, writable } from 'svelte/store';
-import * as atLib from '@coderline/alphatab';
-import { beatAtTick, beatDurationMs } from './beat-clock';
-import { createDefaultStartSeeder, defaultStartTick } from './default-start';
 import { barTickMap, barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
+import { driveBeatWidget } from './beat-widget-driver';
+import { fitHorizontalView } from './horizontal-fit';
+import { mountEngineLyrics } from './engine-lyrics';
+import { bindSessionSync } from './session-sync-binding';
 
-/** Beat state feeding the Bar's beat widget (ui.md Count-In & Metronome Beat Widget) — real beat boundaries, never a fixed-interval timer. */
-export interface BeatWidgetState {
-  phase: 'count-in' | 'playing' | 'idle';
-  beatInBar: number;
-  beatCount: number;
-  barNumber: number;
-  beatDurationMs: number;
-}
-
-const IDLE_BEAT_STATE: BeatWidgetState = { phase: 'idle', beatInBar: 1, beatCount: 4, barNumber: 1, beatDurationMs: 500 };
-
-export const beatWidgetState = writable<BeatWidgetState>(IDLE_BEAT_STATE);
+/**
+ * The playback engine: one alphaTab instance (visible renderer or headless
+ * player) per participant, rebuilt on a song, part kind, audio source or
+ * layout change. This module builds it and owns its lifetime; each concern
+ * it runs is its own module returning a disposer, all run by
+ * `destroyEngine` (constitution Principle X):
+ *
+ * - session-sync-binding.ts: drift correction, seeks, the tick report;
+ * - engine-lyrics.ts: the lyrics ticker, band or full sheet;
+ * - beat-widget-driver.ts: the Bar's beat widget;
+ * - horizontal-fit.ts: the horizontal view's staff fit and cursor parking;
+ * - the personal preferences it follows (below).
+ */
 
 export interface EngineContainers {
   tabContainer: HTMLElement;
@@ -78,11 +66,12 @@ interface EngineState {
   horizontal: boolean;
   /** The horizontal view's tab band (EngineContainers.tabScrollEl), where the early-stop scrim goes. */
   tabScrollEl?: HTMLElement;
-  /** Stops the horizontal view's band observer. */
-  disposeHorizontal?: () => void;
-  /** Releases this engine's store subscription and timers (constitution Principle X), run by destroyEngine. */
+  /**
+   * Every disposer of this engine's parts — the session binding, the lyrics
+   * display, the beat widget driver, the horizontal fit, the preference
+   * subscriptions — run by destroyEngine (constitution Principle X).
+   */
   disposers: (() => void)[];
-  overlay?: LyricsOverlay;
   isLyricsPart: boolean;
   trackIndex: number;
   /** Only populated for the visible (non-lyrics-part) renderer, once its scoreLoaded fires — needed by switchTrack to re-render a different track without reloading the GP file. */
@@ -112,16 +101,6 @@ let state: EngineState | undefined;
  * paged view's scrim is App.svelte's own).
  */
 let earlyStopTick: number | null = null;
-
-/** How far a seek event's tick may sit from the tick this module just assigned and still count as that assignment's echo (see the seek-broadcast listener). */
-const PROGRAMMATIC_SEEK_TOLERANCE_TICKS = 10;
-
-/**
- * One start-marker seeder for the page, not per engine
- * (per-song-default-start-point): an engine rebuild for a part or audio-source
- * switch must not re-seek over a position the host already moved.
- */
-const seedDefaultStart = createDefaultStartSeeder();
 
 /**
  * Creates the alphaTab/headless instance the moment a participant's part is
@@ -218,62 +197,12 @@ export function ensurePlaybackEngine(
     if (e.state === atLib.synth.PlayerState.Playing) api.scrollToCursor();
   });
 
-  // The horizontal view keeps the cursor on the fixed playhead while stopped
-  // too: after each render, and after every seek that isn't playback's own
-  // (the start marker's park, Spotlight, the host's click-to-seek), the
-  // sheet scrolls so the parked beat sits under the playhead. alphaTab
-  // itself only scrolls while playing. Two frames later, so alphaTab has
-  // moved its cursor to the new beat first (it does so on its own frame).
-  let disposeHorizontal: (() => void) | undefined;
-  if (horizontal && !isLyricsPart) {
-    const scrollToCursorSoon = () => requestAnimationFrame(() => requestAnimationFrame(() => api.scrollToCursor()));
-    api.postRenderFinished.on(scrollToCursorSoon);
-    // Fit the staff to the tab band's height, both ways: on a phone in
-    // landscape the band is short, and a staff taller than it would need
-    // scrolling up and down; on a larger screen the staff grows to use the
-    // band instead of sitting small in the middle of it. Between 60% and
-    // 300% of the starting scale, re-fitted after each render and whenever
-    // the band resizes (a phone
-    // turned from portrait, where the engine is often built under the
-    // rotate prompt; alphaTab's horizontal layout doesn't re-render on a
-    // resize). A change under 0.02 is ignored, so a fit can't loop.
-    const tabScrollEl = containers.tabScrollEl!;
-    const baseScale = api.settings.display.scale;
-    const minScale = baseScale * 0.6;
-    const maxScale = baseScale * 3;
-    const fitStaffToBand = () => {
-      const staffHeight = api.canvasElement.height;
-      const room = tabScrollEl.clientHeight;
-      if (staffHeight <= 0 || room <= 0) return;
-      const current = api.settings.display.scale;
-      const scale = Math.min(maxScale, Math.max(minScale, current * (room / staffHeight) * 0.98));
-      if (Math.abs(scale - current) < 0.02) return;
-      api.settings.display.scale = scale;
-      api.updateSettings();
-      api.render();
-    };
-    api.postRenderFinished.on(fitStaffToBand);
-    const refitOnResize = debounce(() => {
-      if (state?.api === api) fitStaffToBand();
-    }, 150);
-    const bandObserver = new ResizeObserver(() => refitOnResize());
-    bandObserver.observe(tabScrollEl);
-    disposeHorizontal = () => bandObserver.disconnect();
-    api.postRenderFinished.on(() => placeEarlyStopScrim());
-    // The scrim needs the tick cache, which may arrive after the first render.
-    api.midiLoad.on(() => placeEarlyStopScrim());
-    api.playerPositionChanged.on((e) => {
-      if (e.isSeek && api.playerState !== atLib.synth.PlayerState.Playing) scrollToCursorSoon();
-    });
-  }
-
   const engineState: EngineState = {
     api,
     songId: song.id,
     playbackSource,
     horizontal,
     tabScrollEl: horizontal ? containers.tabScrollEl : undefined,
-    disposeHorizontal,
     disposers: [],
     isLyricsPart,
     trackIndex,
@@ -283,9 +212,16 @@ export function ensurePlaybackEngine(
   };
   state = engineState;
 
+  if (horizontal && !isLyricsPart) {
+    engineState.disposers.push(fitHorizontalView(api, containers.tabScrollEl!));
+    api.postRenderFinished.on(() => placeEarlyStopScrim());
+    // The scrim needs the tick cache, which may arrive after the first render.
+    api.midiLoad.on(() => placeEarlyStopScrim());
+  }
+
   // Personal preferences this engine follows live (preferences.ts, theme.ts;
   // constitution Principle I): the stores are the source, nothing pairs a
-  // save with an apply. Disposed with the engine (Principle X).
+  // save with an apply.
   engineState.disposers.push(
     onChange(audibleMetronome, (enabled) => {
       api.metronomeVolume = enabled ? 1 : 0;
@@ -326,12 +262,12 @@ export function ensurePlaybackEngine(
 
   let tracksMuteBound = false;
   api.scoreLoaded.on((score) => {
-    state!.scoreLoaded = true;
-    state!.score = score;
+    engineState.scoreLoaded = true;
+    engineState.score = score;
     // Bars for the Settings modal's bar inputs (bar-tick.ts): written bar
     // starts until the MIDI exists, then the playback order below.
     if (!api.tickCache) barTickMap.set(barTickMapFromScore(score));
-    if (!isLyricsPart) state!.renderedWhileVisible = containers.tabContainer.clientWidth > 0;
+    if (!isLyricsPart) engineState.renderedWhileVisible = containers.tabContainer.clientWidth > 0;
 
     // Personal "mute this part" preference (ui.md Settings › Audio,
     // preferences.ts `trackMute`), applied at load time so a participant's
@@ -352,582 +288,31 @@ export function ensurePlaybackEngine(
     markEngineReadyIfComplete();
   });
 
-  if (!isLyricsPart && song.lyricsTrackIndex !== null && song.lyricsLineIndex !== null && song.lyricLineBreaks) {
-    const lyricsTrackIndex = song.lyricsTrackIndex;
-    const lyricsLineIndex = song.lyricsLineIndex;
-    const lyricLineBreaks = song.lyricLineBreaks;
-    // Built on midiLoad, not scoreLoaded: syllables and measure markers go
-    // on the playback timeline (repeats expanded, infrastructure.md In-Tab
-    // Lyrics Overlay), and alphaTab's playback order (`api.tickCache`) only
-    // exists once the MIDI is generated. Once per engine: a later MIDI
-    // regeneration plays the same score in the same order.
-    api.midiLoad.on(() => {
-      const score = api.score;
-      const tickCache = api.tickCache;
-      if (state!.overlay || !score || !tickCache) return;
-      const { placed, order } = placeSongLyrics(song, score, tickCache, lyricsTrackIndex, lyricsLineIndex, lyricLineBreaks);
-      const measures = playbackMeasureBoundaries(order.plays);
-      // The horizontal view's lyrics band (above the tab) replaces the
-      // single-line ticker, from the same placed syllable stream; the
-      // ticker's scroll modes don't apply to it, its Show lyrics and font
-      // size do. No syllables, no band: the tab keeps the whole height.
-      if (horizontal && placed.length === 0) return;
-      // The song's own lines, one per pass (whole-line mode,
-      // lyrics-ticker-scroll-modes); the other modes read them flat.
-      state!.overlay = horizontal
-        ? createHorizontalLyricsBand(
-            api,
-            placed.map((s) => ({ text: s.text, at: s.tickPosition })),
-            containers.overlayContainer,
-            { unit: 'tick', measures, followTickerPreferences: true },
-          )
-        : createLyricsOverlay(api, groupPlacedIntoLines(placed, lyricLineBreaks, passLineBreaksOf(song)), containers.overlayContainer, { measures });
-    });
-  } else if (isLyricsPart && horizontal) {
-    // The Lyrics part in the horizontal view (feature horizontal-scroll-
-    // view): the same side-scrolling band, alone and vertically centered,
-    // in place of the stacked sheet. From the GP lyric track when the song
-    // has one (the in-tab band's syllables, on the playback timeline), else
-    // from the `.lrc` lines by time (converted to tab time, as the sheet
-    // does). The sheet's gap indicators don't carry over.
-    containers.fullLyricsEl.textContent = '';
-    if (song.lyricsTrackIndex !== null && song.lyricsLineIndex !== null && song.lyricLineBreaks) {
-      const lyricsTrackIndex = song.lyricsTrackIndex;
-      const lyricsLineIndex = song.lyricsLineIndex;
-      const lyricLineBreaks = song.lyricLineBreaks;
-      api.midiLoad.on(() => {
-        const score = api.score;
-        const tickCache = api.tickCache;
-        if (state!.overlay || !score || !tickCache) return;
-        const { placed, order } = placeSongLyrics(song, score, tickCache, lyricsTrackIndex, lyricsLineIndex, lyricLineBreaks);
-        state!.overlay = createHorizontalLyricsBand(
-          api,
-          placed.map((s) => ({ text: s.text, at: s.tickPosition })),
-          containers.fullLyricsEl,
-          { unit: 'tick', measures: playbackMeasureBoundaries(order.plays) },
-        );
-      });
-    } else if (song.lyricsLrc) {
-      let lrcScore: at.model.Score | undefined;
-      let lrcAll: LrcLine[] | undefined;
-      const build = () => {
-        if (!lrcScore || !lrcAll || state?.api !== api || state.overlay) return;
-        const toTabTime = lrcToTabTime(song, lrcScore);
-        const lines = lrcAll.filter((l) => l.text.length > 0).map((l) => ({ text: lyricLineDisplayText(song, l.text), at: toTabTime(l.timeMs) }));
-        state.overlay = createHorizontalLyricsBand(api, lines, containers.fullLyricsEl, { unit: 'ms' });
-      };
-      fetch(song.lyricsLrc)
-        .then((res) => res.text())
-        .then((content) => {
-          lrcAll = parseLrc(content);
-          build();
-        });
-      api.scoreLoaded.on((score) => {
-        lrcScore = score;
-        build();
-      });
-    }
-  } else if (isLyricsPart && song.lyricsLrc) {
-    let lrcLines: LrcLine[] = []; // rendered (real-line-only) list — DOM building + active-line matching, unchanged shape from before this feature.
-    let lineEls: HTMLElement[] = [];
-    let activeLineIndex = -1;
-    let gapScore: at.model.Score | undefined; // Set once the headless instance's scoreLoaded fires (may race the .lrc fetch below).
-    let pendingAllLines: LrcLine[] | undefined; // The full (blank-gap-marker-included) parsed list, set once the .lrc fetch resolves — times as written in the .lrc.
-    let gaps: LyricGap[] = [];
-    let gapIndicators: GapIndicatorHandle[] = [];
+  engineState.disposers.push(
+    mountEngineLyrics(api, song, containers, { isLyricsPart, horizontal }),
+    driveBeatWidget(api, { countIn: !isRecording }),
+    bindSessionSync(api, wsClient, song),
+  );
 
-    // Matches this codebase's existing prefers-reduced-motion convention
-    // (client/src/styles/motifs.css) of gating smooth/animated effects
-    // behind the media query rather than always animating.
-    const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    // Sets which line is marked active, moving the `.active` class rather
-    // than re-rendering all lines, and scrolls the newly-active line into
-    // view. Called both from the synchronous initial-mount population
-    // (index 0, "upcoming" line, ui.md) and from each playerPositionChanged
-    // tick below — same "one function, two call sites" shape as
-    // lyrics-overlay.ts's updateActiveSyllable/centerActiveSyllable split.
-    function setActiveLine(index: number): void {
-      if (index === activeLineIndex) return;
-      if (activeLineIndex >= 0) lineEls[activeLineIndex].classList.remove('active');
-      if (index >= 0) {
-        const el = lineEls[index];
-        el.classList.add('active');
-        el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
-      }
-      activeLineIndex = index;
-    }
-
-    // Gap detection (ui.md "Gap timing indicator") needs both the .lrc's
-    // full parsed line list (fetched below) and the headless instance's own
-    // loaded score (lyrics-gap-timing.ts's computeGapTiming reads the
-    // score's masterBars/tempo data) — these resolve independently and in
-    // no guaranteed order, so this is called from both completion points
-    // and only actually computes once both are available.
-    // Also where the .lrc's times move to tab time (infrastructure.md Lyrics
-    // time base): an lrclib .lrc is recording time, converted through the
-    // song's sync points, which needs the score. Both the active-line match
-    // and the gap indicators read the converted list, never the raw one.
-    function tryComputeGaps(): void {
-      if (!gapScore || !pendingAllLines) return;
-      const toTabTime = lrcToTabTime(song, gapScore);
-      const timedLines = pendingAllLines.map((line) => ({ ...line, timeMs: toTabTime(line.timeMs) }));
-      lrcLines = timedLines.filter((l) => l.text.length > 0);
-      gaps = findLyricGaps(gapScore, timedLines);
-      renderGapIndicators();
-    }
-
-    // T002 (feedback F006): the 4 count-in dots render as an inline prefix
-    // on the upcoming line's own `.lyric-line` text (e.g. "···· Hello
-    // there") rather than as a separate element positioned above it —
-    // inserted as the line's leading children, ahead of its existing text
-    // node, so removing them later (updateGapIndicators) leaves the
-    // original text intact. The drain bar stays a separate element,
-    // positioned directly above the upcoming line via insertBefore against
-    // the *rendered* line list's own DOM nodes (lineEls) — insertBeforeIndex
-    // === lineEls.length never occurs since this feature only covers a
-    // leading gap or a gap between two real lines (plan: a trailing gap
-    // after the last line is out of scope), so a reference node always
-    // exists. brand.md: the drain bar carries every theme's class
-    // unconditionally (`.gap-drain-tape`/`.gap-drain-led`/`.gap-drain-plain`) — CSS
-    // decides which one actually renders per data-theme, same convention as
-    // HazardBar's own `.hazard-stripes`/`.led-marquee` pair.
-    function renderGapIndicators(): void {
-      for (const handle of gapIndicators) {
-        handle.dotEls.forEach((dot) => dot.remove());
-        handle.drainEl.remove();
-      }
-      gapIndicators = gaps.map((gap) => {
-        const lineEl = lineEls[gap.insertBeforeIndex];
-
-        const dotFrag = document.createDocumentFragment();
-        const dotEls = Array.from({ length: 4 }, () => {
-          const dot = document.createElement('span');
-          dot.className = 'gap-dot';
-          dotFrag.appendChild(dot);
-          return dot;
-        });
-        lineEl.insertBefore(dotFrag, lineEl.firstChild);
-
-        const drainEl = document.createElement('div');
-        drainEl.className = 'gap-drain gap-drain-tape gap-drain-led gap-drain-plain';
-        drainEl.style.setProperty('--gap-fill', '1');
-        containers.fullLyricsEl.insertBefore(drainEl, lineEl);
-
-        return { gap, lineEl, dotEls, drainEl };
-      });
-    }
-
-    // Lights each gap's dots in turn as its beat timestamps are reached, and
-    // continuously shrinks its drain bar's --gap-fill from 1 (gap start) to
-    // 0 (gap end) — same custom-property mechanism as HazardBar's
-    // --hazard-fill, on this separate element (brand.md: not a second
-    // HazardBar instance).
-    // T001 (feedback F003/F004): a gap's indicator (drain bar + dots) is
-    // frozen in place forever once its gap fully elapses unless removed
-    // here — the DOM node otherwise just sits there, fully drained/dotted,
-    // for the rest of the song. Removed from both the DOM and the tracked
-    // `gapIndicators` array (not just hidden) once `currentTimeMs` passes
-    // `gap.endMs`, mirroring `renderGapIndicators`'s own removal shape.
-    function updateGapIndicators(currentTimeMs: number): void {
-      gapIndicators = gapIndicators.filter(({ gap, dotEls, drainEl }) => {
-        if (currentTimeMs > gap.endMs) {
-          dotEls.forEach((dot) => dot.remove());
-          drainEl.remove();
-          return false;
-        }
-        return true;
-      });
-
-      for (const { gap, dotEls, drainEl } of gapIndicators) {
-        const totalMs = gap.endMs - gap.startMs;
-        const fill = totalMs > 0 ? Math.max(0, Math.min(1, (gap.endMs - currentTimeMs) / totalMs)) : 0;
-        drainEl.style.setProperty('--gap-fill', String(fill));
-
-        let activeDot = -1;
-        for (let i = 0; i < gap.timing.beatTimestampsMs.length; i++) {
-          if (gap.timing.beatTimestampsMs[i] <= currentTimeMs) activeDot = i;
-        }
-        dotEls.forEach((dot, i) => dot.classList.toggle('active', i === activeDot));
-      }
-    }
-
-    fetch(song.lyricsLrc)
-      .then((res) => res.text())
-      .then((content) => {
-        const allLines = parseLrc(content);
-        lrcLines = allLines.filter((l) => l.text.length > 0);
-        containers.fullLyricsEl.textContent = '';
-        lineEls = lrcLines.map((line) => {
-          const el = document.createElement('div');
-          el.className = 'lyric-line';
-          el.textContent = lyricLineDisplayText(song, line.text);
-          containers.fullLyricsEl.appendChild(el);
-          return el;
-        });
-        // T003 (feedback F005): no line is marked active synchronously on
-        // load — a prior "upcoming" pre-highlight of line 0 here read as
-        // wrong for songs with a leading instrumental gap, since it claimed
-        // a line was active before any real playback position confirmed
-        // its timestamp had been reached. The sheet is still populated
-        // immediately (never blank during an instrumental intro), just
-        // with no line highlighted until a genuine playerPositionChanged
-        // event below clears one.
-        pendingAllLines = allLines;
-        tryComputeGaps();
-      });
-
-    api.scoreLoaded.on((score) => {
-      gapScore = score;
-      tryComputeGaps();
-    });
-
-    api.playerPositionChanged.on((e) => {
-      if (lineEls.length === 0) return;
-      // T003 (feedback F005): alphaTab fires an internal playerPositionChanged
-      // during setup, well before real playback, with currentTime near/at 0
-      // (same pattern as the isSeek internal-event guard elsewhere in this
-      // file) — that's not a "genuine" position update confirming a line's
-      // timestamp has been reached, so it's ignored here just like the seek
-      // listener already ignores its own internal pre-ready events.
-      if (!api.isReadyForPlayback) return;
-      // T003 (feedback F005): defaults to -1 (no active line) rather than
-      // the first line — a real playerPositionChanged event must actually
-      // confirm a line's timestamp has been reached before it's marked
-      // active. (A first line whose own timestamp is 0 still activates
-      // immediately once that genuine event arrives, e.g. `currentTime: 0`.)
-      let index = -1;
-      for (let i = 0; i < lrcLines.length; i++) {
-        if (lrcLines[i].timeMs <= e.currentTime) index = i;
-        else break;
-      }
-      setActiveLine(index);
-      updateGapIndicators(e.currentTime);
-    });
-  }
-
-  // Beat widget feed (ui.md Count-In & Metronome Beat Widget). Playback
-  // mode: each real playerPositionChanged tick maps through beat-clock.ts
-  // (masterBar numerators + localTempoAtTick) — the store only updates on a
-  // beat/bar change, so the widget animates exactly on beat boundaries.
-  // Count-in mode: alphaTab suppresses position events for the whole
-  // count-in bar (see installCountInCursorGuard's doc comment), so the
-  // countdown steps are self-scheduled from the bar's real beat duration
-  // (beatDurationMs at the start position) — beat-boundary-derived timing,
-  // not a naive fixed interval; the chain is cancelled by the first real
-  // position event or a state flip away from Playing.
-  let countInTimers: ReturnType<typeof setTimeout>[] = [];
-  const cancelCountIn = () => {
-    for (const t of countInTimers) clearTimeout(t);
-    countInTimers = [];
-  };
-  api.playerStateChanged.on((e) => {
-    // Count-in scheduling is bypassed in recording mode (T016) — the recording's
-    // own intro is the count-in, and countInVolume is forced to 0 there anyway.
-    if (!isRecording && e.state === atLib.synth.PlayerState.Playing && api.countInVolume > 0 && api.score) {
-      const startTick = api.tickPosition;
-      const pos = beatAtTick(api.score, startTick);
-      const stepMs = beatDurationMs(api.score, startTick);
-      beatWidgetState.set({ phase: 'count-in', beatInBar: 1, beatCount: pos.beatCount, barNumber: pos.barNumber, beatDurationMs: stepMs });
-      cancelCountIn();
-      for (let beat = 2; beat <= pos.beatCount; beat++) {
-        countInTimers.push(
-          setTimeout(() => {
-            beatWidgetState.update((s) => (s.phase === 'count-in' ? { ...s, beatInBar: beat } : s));
-          }, (beat - 1) * stepMs),
-        );
-      }
-    } else if (e.state !== atLib.synth.PlayerState.Playing) {
-      cancelCountIn();
-      beatWidgetState.set(IDLE_BEAT_STATE);
-    }
-  });
-  api.playerPositionChanged.on((e) => {
-    if (e.isSeek) return; // programmatic resets/seeks aren't beat boundaries
-    if (api.playerState !== atLib.synth.PlayerState.Playing || !api.score) return;
-    cancelCountIn();
-    const pos = beatAtTick(api.score, e.currentTick);
-    beatWidgetState.update((s) =>
-      s.phase === 'playing' && s.beatInBar === pos.beatInBar && s.barNumber === pos.barNumber
-        ? s
-        : { phase: 'playing', ...pos, beatDurationMs: beatDurationMs(api.score!, e.currentTick) },
-    );
-  });
-
-  // Hazard-bar real playback progress (plan-hazard-bar-progress): a third,
-  // narrowly-scoped playerPositionChanged subscription, distinct from the
-  // lrc-line-matching and seek-broadcast ones elsewhere in this function.
-  // Registered unconditionally (not gated on host/session role) since this
-  // is a purely local "how far along is my own view" readout, not a
-  // cross-participant sync concern — each participant's own instance
-  // already advances independently, consistent with how the cursor itself
-  // works.
+  // Hazard-bar real playback progress (plan-hazard-bar-progress): a purely
+  // local "how far along is my own view" readout, not gated on host/session
+  // role — each participant's own instance advances independently,
+  // consistent with how the cursor itself works.
   api.playerPositionChanged.on((e) => {
     const ratio = e.endTime > 0 ? e.currentTime / e.endTime : 0;
     clientStore.update((s) => ({ ...s, playbackProgress: ratio }));
   });
-
-  // Drift correction + metronome/count-in settings (infrastructure.md) — runs
-  // for the lifetime of the engine, not gated on which view is showing.
-  // Also gates host-only, paused-only seek (ui.md) and tracks the last tick
-  // this subscription applied itself, so the seek listener below can tell a
-  // real user seek apart from correctDrift's own programmatic assignment.
-  let lastAppliedInteraction: boolean | undefined;
-  let lastProgrammaticTick: number | null = null;
-  let lastAppliedSpotlightTick: number | null = null;
-  // The host's own click while stopped (per-song-default-start-point), held
-  // as its local park target until the server echoes it back as
-  // playbackState.tickPosition — otherwise correctDrift's stopped park would
-  // snap the cursor back to the old position for the length of the debounced
-  // seek's round trip. Cleared on the echo, or once the session leaves stopped.
-  let heldClickTick: number | null = null;
-  let latestSession: Session | null = null;
-  let latestSelfId: string | null = null;
-
-  // Song end (user feedback 2026-11-27: playback doesn't loop). alphaTab
-  // finishes and stops on its own, but the session is still 'running', so
-  // correctDrift would call play() and start the song over. The host sends
-  // the same Stop as the Stop button, and every participant holds still at
-  // the end until the session leaves 'running'.
-  let finishedWhileRunning = false;
-  api.playerFinished.on(() => {
-    if (latestSession?.playbackState.status !== 'running') return;
-    finishedWhileRunning = true;
-    if (latestSession.hostId === latestSelfId) wsClient.send({ type: 'playback-control', action: 'stop' });
-  });
-
-  engineState.disposers.push(clientStore.subscribe((s) => {
-    latestSession = s.session;
-    latestSelfId = s.selfParticipantId;
-    if (!s.session || !api.isReadyForPlayback) return;
-    if (s.session.playbackState.status !== 'running') finishedWhileRunning = false;
-
-    // alphaTab's native click-to-seek is already active by default
-    // (settings.player.enableUserInteraction) — restrict it to the host,
-    // and only while paused, rather than building custom seek UI
-    // (constitution Principle V).
-    const isHost = s.session.hostId === s.selfParticipantId;
-    const canSeek = isHost && s.session.playbackState.status !== 'running';
-    if (canSeek !== lastAppliedInteraction) {
-      api.settings.player.enableUserInteraction = canSeek;
-      api.updateSettings();
-      lastAppliedInteraction = canSeek;
-    }
-
-    // Key the backing-participant free-run off ENGINE TRUTH — the score the
-    // live api actually holds (T013's recording path sets score.backingTrack)
-    // — not session.playbackSource. This reflects what the engine IS, killing
-    // the "a caller forgot the flag / session-vs-engine disagreement during
-    // the rebuild window" class (the T019-surfaced wiring gap).
-    const isBackingParticipant = api.score?.backingTrack != null;
-    // Spotlight-exempt (T002 finding, plan-f841-2026-07-24-bdce.md):
-    // correctDrift's own stopped-state reset (playbackState.status ===
-    // 'stopped' — the pre-playback Lobby state Spotlight mode targets) isn't
-    // edge-triggered on the Stop transition; it re-checks on every single
-    // subscribe callback while stopped. Left unguarded, it stomps the
-    // Spotlight-follow assignment below back to 0 on the very next store
-    // update after it's applied — confirmed via instrumented diagnostic
-    // (applied tick, then immediately reset before ever being read back).
-    // A *boolean* exemption, not an exact-tick one: alphaTab's tickPosition
-    // setter doesn't round-trip exactly (the async worker settles a set of
-    // 200 to 201, same non-exact-equality quantization
-    // STOPPED_RESET_TOLERANCE_TICKS already exists for below) — an
-    // exact-tick exempt comparison fails against that quantized readback and
-    // still resets. Exempting on spotlightMode alone (whenever a tick is
-    // actively held) lets a real Stop, unrelated to Spotlight, still reset
-    // normally in every other case — including once spotlightMode or
-    // lobbyCursorTick clears again.
-    const spotlightHoldingTick = s.session.spotlightMode && s.session.lobbyCursorTick !== null;
-    const serverState = s.session.playbackState;
-    if (
-      heldClickTick !== null &&
-      (!isHost || serverState.status !== 'stopped' || Math.abs(serverState.tickPosition - heldClickTick) <= PROGRAMMATIC_SEEK_TOLERANCE_TICKS)
-    ) {
-      heldClickTick = null;
-    }
-    const parkState = heldClickTick !== null ? { ...serverState, tickPosition: heldClickTick } : serverState;
-    if (!finishedWhileRunning) {
-      correctDrift(api, parkState, {
-        isHost,
-        onApply: (tick) => {
-          lastProgrammaticTick = tick;
-        },
-        isBackingParticipant,
-        spotlightHoldingTick,
-      });
-    }
-    applyPlaybackSettings(api, s.session);
-
-    // Start marker (per-song-default-start-point, ui.md): the server holds
-    // Session.startMarkerBar as a bar, and the host's client is the only one
-    // that can map it to a tick (the server never parses the .gp), so it
-    // moves playbackState.tickPosition there through the ordinary seek relay.
-    // The broadcast echo then parks every client there (correctDrift's
-    // stopped branch), and Start plays from it, in recording mode too: the
-    // running branch assigns api.tickPosition and alphaTab maps it through
-    // the sync points to the recording's time.
-    if (s.session.selectedSong === song.id) {
-      const markerBar = s.session.startMarkerBar ?? null;
-      const seekTo = seedDefaultStart({
-        status: s.session.playbackState.status,
-        songId: song.id,
-        markerBar,
-        serverTick: s.session.playbackState.tickPosition,
-        isHost,
-        startTick: defaultStartTick(api.score, api.tickCache, markerBar ?? undefined),
-      });
-      if (seekTo !== null) wsClient.send({ type: 'playback-control', action: 'seek', tickPosition: seekTo });
-    }
-
-    // Spotlight mode (ui.md "lobby cursor"): force this participant's view
-    // to follow the host's lobbyCursorTick only while the host-only toggle
-    // is on. Guarded on the tick actually changing, not just re-applied
-    // every store tick, and tracked via lastProgrammaticTick so the seek
-    // listener below doesn't mistake this for a real user seek.
-    if (s.session.spotlightMode && s.session.lobbyCursorTick !== null && s.session.lobbyCursorTick !== lastAppliedSpotlightTick) {
-      lastAppliedSpotlightTick = s.session.lobbyCursorTick;
-      api.tickPosition = s.session.lobbyCursorTick;
-      lastProgrammaticTick = s.session.lobbyCursorTick;
-    }
-  }));
-
-  // Broadcasts a host's seek to the rest of the session. Guarded against a
-  // feedback loop: correctDrift's own `api.tickPosition = ...` assignment
-  // above fires this same event with `isSeek: true` — ignore any seek that
-  // matches the tick we just applied ourselves rather than one the host
-  // actually clicked. Also guarded on `isReadyForPlayback`: alphaTab fires
-  // its own internal `isSeek: true` position-reset while the sequencer is
-  // still preparing MIDI (confirmed empirically — `currentTick` lands near
-  // the start with `isReadyForPlayback` still false), well before the host
-  // could have clicked anything; without this guard that spurious internal
-  // event gets broadcast as a real seek. The actual network send is
-  // debounced (plan-lobby-cursor-race-2026-07-04.md) so a rapid burst of
-  // clicks collapses to one broadcast after the host stops clicking,
-  // instead of every intermediate click force-resetting every other
-  // participant's view — the guards above still run synchronously per raw
-  // event (same-tick-sensitive against lastProgrammaticTick), only the send
-  // itself is coalesced.
-  const debouncedSendSeek = debounce((tickPosition: number) => {
-    wsClient.send({ type: 'playback-control', action: 'seek', tickPosition });
-  }, 150);
-  //
-  // Only a seek that follows a real click on the tab is broadcast
-  // (per-song-default-start-point): alphaTab's beatMouseDown fires on the
-  // press, and click-to-seek assigns the tick on the release. Without this
-  // gate, alphaTab's own late seek event after a Stop's pause() — landing on
-  // some earlier position, not the park target — went out as a host seek,
-  // moving the session's stopped position (and so where Start plays from,
-  // and where the start marker's seek had just put everyone) to a stray tick.
-  let clickSeekArmed = false;
-  api.beatMouseDown.on(() => {
-    clickSeekArmed = true;
-  });
-  api.playerPositionChanged.on((e) => {
-    if (!e.isSeek) return;
-    if (!api.isReadyForPlayback) return;
-    // Within a few ticks, not exact: alphaTab's worker settles an assigned
-    // tickPosition near, not on, the value (set 1920, reads back 1921), so
-    // an exact match re-broadcast the host's own stopped-state park
-    // (per-song-default-start-point) as a fresh seek. A real click lands on
-    // a beat, never this close to the tick just applied.
-    if (lastProgrammaticTick !== null && Math.abs(e.currentTick - lastProgrammaticTick) <= PROGRAMMATIC_SEEK_TOLERANCE_TICKS) return;
-    if (!latestSession || latestSession.hostId !== latestSelfId) return;
-    if (!clickSeekArmed) return;
-    clickSeekArmed = false;
-    if (latestSession.playbackState.status === 'stopped') heldClickTick = e.currentTick;
-    debouncedSendSeek(e.currentTick);
-  });
-
-  // Host-only periodic tick-report (infrastructure.md Session & Real-Time
-  // Sync): the server can't compute tickPosition itself (it never parses
-  // the GP file), so the host's client periodically self-reports its own
-  // real, continuously-advancing api.tickPosition while playback is
-  // running. Checked fresh each tick against latestSession/latestSelfId
-  // (set above, before the isReadyForPlayback gate) — deliberately NOT
-  // folded into the clientStore.subscribe block above, since that block
-  // early-returns whenever !api.isReadyForPlayback, which never becomes
-  // true under browser automation (per this file's CT test's scope note);
-  // gating the reporter on it too would make it untestable in CT for the
-  // same reason. Also deliberately not gated on isReadyForPlayback for the
-  // same reason — in real production the host has already passed the
-  // readiness flow by the time status is 'running', so this is a
-  // non-issue in practice.
-  const tickReporter = setInterval(() => {
-    if (!latestSession || latestSession.hostId !== latestSelfId) return;
-    if (latestSession.playbackState.status !== 'running') return;
-    wsClient.send({ type: 'playback-tick-report', tickPosition: api.tickPosition });
-  }, 1000);
-  engineState.disposers.push(() => clearInterval(tickReporter));
 }
 
-/**
- * Forces a real alphaTab render once the tab container is actually shown
- * (App.svelte calls this once, right after the container becomes visible).
- * No-op for a lyrics-part participant (no visible tab canvas). If the score
- * hasn't loaded yet, this is a no-op too — but only because the engine's own
- * `scoreLoaded` handler will still fire later and, per its own
- * `renderedWhileVisible` check, render for real at that point (the
- * container is already visible by then). If the score *has* already loaded
- * — including the narrow-window case where `scoreLoaded` fired while the
- * container was still hidden, silently no-opping its own render — this is
- * the one remaining place that owes the engine a real render, so it forces
- * one whenever `renderedWhileVisible` is false, not only when `scoreLoaded`
- * itself hasn't fired yet (self-healing rather than order-dependent).
- */
 /** Destroys the live engine (stopping any playback) and resets the store's engineReady flag so the loading indicator reappears for the next engine. */
-/**
- * The song's lyrics placed on the playback timeline, for the in-tab ticker and
- * both horizontal lyrics bands: GP-semantics dispatch from the published raw
- * line when present (feedback F001; per-beat walkSyllables stays the legacy
- * fallback), regrouped into the song's lines, then unrolled over alphaTab's
- * playback order (`api.tickCache`). The song's per-pass lyric lines
- * (`lyricsPassLines`, feature per-pass-lyrics) are dispatched the same way,
- * each from its own start bar, so a repeated bar's later pass shows its own
- * words — the same `unrollSyllables` call the pipeline's `.lrc` makes.
- */
-function placeSongLyrics(
-  song: CatalogSong,
-  score: at.model.Score,
-  tickCache: Parameters<typeof playbackOrderOf>[1],
-  lyricsTrackIndex: number,
-  lyricsLineIndex: number,
-  lyricLineBreaks: number[],
-): { placed: PlacedSyllable[]; order: PlaybackOrder } {
-  const rawLine = song.lyricsRawLine;
-  const syllables = rawLine
-    ? walkLyricBeatsFromRawLine(score, lyricsTrackIndex, rawLine, song.lyricsRawLineStartBar ?? 0)
-    : walkLyricBeats(score, lyricsTrackIndex, lyricsLineIndex);
-  const written = groupIntoLines(syllables, lyricLineBreaks).flat();
-  const passLines: PassLyricLine[] = rawLine
-    ? (song.lyricsPassLines ?? []).map((pass) => ({
-        line: pass.line,
-        syllables: walkLyricBeatsFromRawLine(score, lyricsTrackIndex, pass.rawLine, pass.startBar),
-      }))
-    : [];
-  const order = playbackOrderOf(score, tickCache);
-  return { placed: unrollSyllables(written, order.masterBarStarts, order.plays, passLines), order };
-}
-
-/** Each per-pass lyric line's own display-line breaks, keyed by its GP line index (`groupPlacedIntoLines`). */
-function passLineBreaksOf(song: CatalogSong): Map<number, number[]> {
-  return new Map((song.lyricsPassLines ?? []).map((pass) => [pass.line, pass.lineBreaks]));
-}
-
 function destroyEngine(): void {
   if (!state) return;
-  // api.destroy() only tears down alphaTab's own DOM/synth — the lyrics
-  // ticker overlay is this module's DOM (createLyricsOverlay) and would
-  // otherwise keep scrolling the OLD song's lyrics under the new engine
-  // (observed live during the F001 fix verification).
-  state.overlay?.destroy();
   state.tabScrollEl?.querySelector('.hview-early-stop')?.remove();
-  state.disposeHorizontal?.();
   for (const dispose of state.disposers) dispose();
   state.api.destroy();
   state = undefined;
   barTickMap.set(null);
   clientStore.update((s) => (s.engineReady ? { ...s, engineReady: false } : s));
-  beatWidgetState.set(IDLE_BEAT_STATE);
 }
 
 /**
@@ -944,6 +329,20 @@ export function dropEngineIfSongChanged(songId: string): void {
   if (state && state.songId !== songId) destroyEngine();
 }
 
+/**
+ * Forces a real alphaTab render once the tab container is actually shown
+ * (App.svelte calls this once, right after the container becomes visible).
+ * No-op for a lyrics-part participant (no visible tab canvas). If the score
+ * hasn't loaded yet, this is a no-op too — but only because the engine's own
+ * `scoreLoaded` handler will still fire later and, per its own
+ * `renderedWhileVisible` check, render for real at that point (the
+ * container is already visible by then). If the score *has* already loaded
+ * — including the narrow-window case where `scoreLoaded` fired while the
+ * container was still hidden, silently no-opping its own render — this is
+ * the one remaining place that owes the engine a real render, so it forces
+ * one whenever `renderedWhileVisible` is false, not only when `scoreLoaded`
+ * itself hasn't fired yet (self-healing rather than order-dependent).
+ */
 export function renderNowVisible(): void {
   if (!state || state.isLyricsPart) return;
   if (state.scoreLoaded && !state.renderedWhileVisible) {
