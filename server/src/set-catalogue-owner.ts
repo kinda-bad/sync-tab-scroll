@@ -1,6 +1,8 @@
 import type { CatalogueMembership, OAuthProvider } from '@sync-tab-scroll/shared';
 import type { AccountStore } from './accounts/store.js';
 import { createAccountStore } from './accounts/factory.js';
+import { loadConfig } from './config.js';
+import { runCli } from '@sync-tab-scroll/shared/cli';
 
 /**
  * Ownership-bootstrap (design §12.2; datamodel.md CatalogueOwnership, Phase 2
@@ -48,7 +50,8 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const databaseUrl = process.env.DATABASE_URL;
+  // Config comes through the config module, like the server's (constitution Principle VIII).
+  const { databaseUrl } = loadConfig().account;
   if (!databaseUrl) {
     console.error('DATABASE_URL must be set — the account store is where owner memberships live.');
     process.exit(1);
@@ -64,10 +67,4 @@ async function main(): Promise<void> {
   }
 }
 
-const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
-if (isMain) {
-  main().catch((err) => {
-    console.error(err instanceof Error ? err.message : err);
-    process.exit(1);
-  });
-}
+runCli(import.meta.url, main);

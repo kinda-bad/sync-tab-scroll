@@ -3,7 +3,6 @@
 
 Usage: python3 -I gp-replace-raw-line.py <in.gp> <track-index> <expected-old.txt> <new.txt> <out.gp>
 
-Generalization of sweetness-patch-gp.py for lines that already have text:
 - <track-index> picks the Nth <Track ...> inside <Tracks> (0-based).
 - The current CDATA must equal <expected-old.txt> exactly (byte for byte, after
   UTF-8 decoding), so the script refuses to run on an already-patched or

@@ -1,6 +1,8 @@
+#!/usr/bin/env node
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
+import { runCli } from '@sync-tab-scroll/shared/cli';
 import { SLUG_MAX_LENGTH, isValidCatalogueSlug } from '@sync-tab-scroll/shared';
 import { resolveUnder } from './safe-path.js';
 
@@ -96,10 +98,4 @@ async function main(): Promise<void> {
   console.log(`Created ${visibilityArg} catalogue ${slug} (${catalogRoot})`);
 }
 
-const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
-if (isMain) {
-  main().catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
-}
+runCli(import.meta.url, main);

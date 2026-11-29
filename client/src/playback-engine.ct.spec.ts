@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
 import { lightTabColors, monoDarkTabColors, monoLightTabColors } from './brand-colors';
+import type { PlaybackStatus } from '@sync-tab-scroll/shared';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GP_PATH = path.resolve(__dirname, '../test-fixtures/synthetic-song.gp');
@@ -154,7 +155,7 @@ for (const [theme, colors] of [['mono-dark', monoDarkTabColors], ['mono-light', 
  * harness as `window.__clientStore` for this purpose) rather than the real
  * WS server.
  */
-function makeSession(overrides: { hostId: string; status: 'stopped' | 'running' | 'paused' }) {
+function makeSession(overrides: { hostId: string; status: PlaybackStatus }) {
   return {
     code: 'ABCD',
     selectedSong: 'creep',

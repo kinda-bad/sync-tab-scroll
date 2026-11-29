@@ -404,8 +404,9 @@ it can't be run against the regenerated file. Then:
 ```sh
 node tools/catalog-patches/sweetness-build-raw-line.mjs \
   catalog-originals/kinda-bad-ii/jimmy-eat-world-sweetness/lyrics.lrc raw-line.txt
-python3 -I tools/catalog-patches/sweetness-patch-gp.py \
-  "catalog-originals/kinda-bad-ii/jimmy-eat-world-sweetness/Jimmy Eat World-Sweetness-09-20-2026.gp" raw-line.txt "<out dir>/Jimmy Eat World-Sweetness-09-20-2026.gp"
+# track 0's line is empty in the source file, hence /dev/null as the expected old text
+python3 -I tools/catalog-patches/gp-replace-raw-line.py \
+  "catalog-originals/kinda-bad-ii/jimmy-eat-world-sweetness/Jimmy Eat World-Sweetness-09-20-2026.gp" 0 /dev/null raw-line.txt "<out dir>/Jimmy Eat World-Sweetness-09-20-2026.gp"
 # publishSong copies the .gp into the song folder, so run from a copy outside it
 # (copying a file onto itself can truncate it):
 pnpm --filter @sync-tab-scroll/pipeline extract-lyrics \
@@ -1688,11 +1689,9 @@ for l in open(p, encoding="utf-8").read().split("\n"):   # keep only the first `
 open(p, "w", encoding="utf-8").write("\n".join(out))
 PY
 fi
-# rebuild-lrc on the patched copy; passes the playback order if the repo's copy predates the 5-argument buildLrc
+# rebuild-lrc on the patched copy (needs `pnpm build` first: it imports the built pipeline)
 mkdir -p "$W/song"; cp "$W/$G" "$W/meta.json" "$W/song/"; cp "$W/lyrics.in.lrc" "$W/song/lyrics.lrc"
-sed -e "s#'../../packages/pipeline/src/#'$R/packages/pipeline/src/#g" "$R/tools/catalog-patches/rebuild-lrc.ts" > "$W/rebuild.ts"
-grep -q buildPlaybackOrder "$W/rebuild.ts" || sed -i.bak -e "s/buildTickToMs } from/buildTickToMs, buildPlaybackOrder } from/" -e "s/buildLrc(lines, breaks, syllables, tickToMs)/buildLrc(lines, breaks, syllables, buildPlaybackOrder(score), tickToMs)/" "$W/rebuild.ts"
-(cd "$R/packages/pipeline" && ./node_modules/.bin/tsx "$W/rebuild.ts" "$W/song" - "$W/lyrics.lrc" >/dev/null)
+(cd "$R/packages/pipeline" && ./node_modules/.bin/tsx "$R/tools/catalog-patches/rebuild-lrc.ts" "$W/song" - "$W/lyrics.lrc" >/dev/null)
 chk "$W/lyrics.lrc" 33cb0d1a0502ca2b6eef6e2ee82a2972e8943602ce828296097e6f7d17ac4d1a "new lyrics.lrc"
 cp "$W/$G" "$D/$G"; cp "$W/meta.json" "$D/meta.json"; cp "$W/lyrics.lrc" "$D/lyrics.lrc"
 echo "patched catalog/kinda-bad-ii/arctic-monkeys-do-i-wanna-know"
@@ -1805,11 +1804,9 @@ for l in open(p, encoding="utf-8").read().split("\n"):   # keep only the first `
 open(p, "w", encoding="utf-8").write("\n".join(out))
 PY
 fi
-# rebuild-lrc on the patched copy; passes the playback order if the repo's copy predates the 5-argument buildLrc
+# rebuild-lrc on the patched copy (needs `pnpm build` first: it imports the built pipeline)
 mkdir -p "$W/song"; cp "$W/$G" "$W/meta.json" "$W/song/"; cp "$W/lyrics.in.lrc" "$W/song/lyrics.lrc"
-sed -e "s#'../../packages/pipeline/src/#'$R/packages/pipeline/src/#g" "$R/tools/catalog-patches/rebuild-lrc.ts" > "$W/rebuild.ts"
-grep -q buildPlaybackOrder "$W/rebuild.ts" || sed -i.bak -e "s/buildTickToMs } from/buildTickToMs, buildPlaybackOrder } from/" -e "s/buildLrc(lines, breaks, syllables, tickToMs)/buildLrc(lines, breaks, syllables, buildPlaybackOrder(score), tickToMs)/" "$W/rebuild.ts"
-(cd "$R/packages/pipeline" && ./node_modules/.bin/tsx "$W/rebuild.ts" "$W/song" - "$W/lyrics.lrc" >/dev/null)
+(cd "$R/packages/pipeline" && ./node_modules/.bin/tsx "$R/tools/catalog-patches/rebuild-lrc.ts" "$W/song" - "$W/lyrics.lrc" >/dev/null)
 chk "$W/lyrics.lrc" b6f9f935685908050fcce89162ce2e12c398d66aecc1aab869a4ad28c4a8a796 "new lyrics.lrc"
 cp "$W/$G" "$D/$G"; cp "$W/meta.json" "$D/meta.json"; cp "$W/lyrics.lrc" "$D/lyrics.lrc"
 echo "patched catalog/kinda-bad-ii/the-all-american-rejects-dirty-little-secret"
@@ -1897,11 +1894,9 @@ for l in open(p, encoding="utf-8").read().split("\n"):   # keep only the first `
 open(p, "w", encoding="utf-8").write("\n".join(out))
 PY
 fi
-# rebuild-lrc on the patched copy; passes the playback order if the repo's copy predates the 5-argument buildLrc
+# rebuild-lrc on the patched copy (needs `pnpm build` first: it imports the built pipeline)
 mkdir -p "$W/song"; cp "$W/$G" "$W/meta.json" "$W/song/"; cp "$W/lyrics.in.lrc" "$W/song/lyrics.lrc"
-sed -e "s#'../../packages/pipeline/src/#'$R/packages/pipeline/src/#g" "$R/tools/catalog-patches/rebuild-lrc.ts" > "$W/rebuild.ts"
-grep -q buildPlaybackOrder "$W/rebuild.ts" || sed -i.bak -e "s/buildTickToMs } from/buildTickToMs, buildPlaybackOrder } from/" -e "s/buildLrc(lines, breaks, syllables, tickToMs)/buildLrc(lines, breaks, syllables, buildPlaybackOrder(score), tickToMs)/" "$W/rebuild.ts"
-(cd "$R/packages/pipeline" && ./node_modules/.bin/tsx "$W/rebuild.ts" "$W/song" - "$W/lyrics.lrc" >/dev/null)
+(cd "$R/packages/pipeline" && ./node_modules/.bin/tsx "$R/tools/catalog-patches/rebuild-lrc.ts" "$W/song" - "$W/lyrics.lrc" >/dev/null)
 chk "$W/lyrics.lrc" c32d2ecc09ae45d10a5542289dba56a24299b3fa855506eb9e99e6f14c5fe5b6 "new lyrics.lrc"
 cp "$W/$G" "$D/$G"; cp "$W/meta.json" "$D/meta.json"; cp "$W/lyrics.lrc" "$D/lyrics.lrc"
 echo "patched catalog/kinda-bad/my-chemical-romance-teenagers"

@@ -99,18 +99,6 @@ export function createTabRenderer({
   const settings = new at.Settings();
   settings.core.engine = 'svg';
   settings.core.fontDirectory = '/font/';
-  // NOT the mechanism that keeps the audio player worker alive (defect
-  // bf07f912 — a previous version of this comment claimed it was; corrected
-  // per infrastructure.md's Font & Worker Setup section). alphaTab's ESM
-  // build always attempts `new Worker(new URL('./alphaTab.worker.mjs',
-  // import.meta.url), {type: 'module'})` first, in every environment; that
-  // request resolves via Vite's dev-time `/@fs/` passthrough or, in a
-  // production build, the chunk emitted by alphaTab's Vite plugin (see
-  // vite.config.ts). This `core.scriptFile` line is only a
-  // fallback reached inside a `catch` for a *synchronous* Worker-construction
-  // error — a Worker pointed at a hanging or 404ing URL never throws
-  // synchronously, so this line does nothing to rescue that failure mode.
-  settings.core.scriptFile = new URL('/alphaTab.worker.js', location.origin).href;
   // Web workers fail to initialize under Vite's ESM dev/build output
   // (alphaTab's worker-script auto-detection assumes a single bundled
   // script file, not ES modules) — verified empirically: render() was a

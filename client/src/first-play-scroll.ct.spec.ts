@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as at from '@coderline/alphatab';
 import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
+import type { PlaybackSource } from '@sync-tab-scroll/shared';
 
 /**
  * First Start after loading a part scrolls the tab to the cursor
@@ -51,7 +52,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function mountReady(mount: any, page: Page, source: 'synth' | 'recording') {
+async function mountReady(mount: any, page: Page, source: PlaybackSource) {
   await mount(PlaybackEngineHarness, {
     props: {
       gpFilePath: '/long.gp',
