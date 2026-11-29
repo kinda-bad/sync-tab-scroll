@@ -84,6 +84,8 @@ interface EngineState {
   tabScrollEl?: HTMLElement;
   /** Stops the horizontal view's band observer. */
   disposeHorizontal?: () => void;
+  /** Releases this engine's store subscription and timers (constitution Principle X), run by destroyEngine. */
+  disposers: (() => void)[];
   overlay?: LyricsOverlay;
   isLyricsPart: boolean;
   trackIndex: number;
@@ -280,6 +282,7 @@ export function ensurePlaybackEngine(
     horizontal,
     tabScrollEl: horizontal ? containers.tabScrollEl : undefined,
     disposeHorizontal,
+    disposers: [],
     isLyricsPart,
     trackIndex,
     theme,
@@ -688,7 +691,8 @@ export function ensurePlaybackEngine(
     if (latestSession.hostId === latestSelfId) wsClient.send({ type: 'playback-control', action: 'stop' });
   });
 
-  clientStore.subscribe((s) => {
+  const engineState = state;
+  engineState.disposers.push(clientStore.subscribe((s) => {
     latestSession = s.session;
     latestSelfId = s.selfParticipantId;
     if (!s.session || !api.isReadyForPlayback) return;
@@ -779,7 +783,7 @@ export function ensurePlaybackEngine(
       api.tickPosition = s.session.lobbyCursorTick;
       lastProgrammaticTick = s.session.lobbyCursorTick;
     }
-  });
+  }));
 
   // Broadcasts a host's seek to the rest of the session. Guarded against a
   // feedback loop: correctDrift's own `api.tickPosition = ...` assignment
@@ -842,11 +846,12 @@ export function ensurePlaybackEngine(
   // same reason — in real production the host has already passed the
   // readiness flow by the time status is 'running', so this is a
   // non-issue in practice.
-  setInterval(() => {
+  const tickReporter = setInterval(() => {
     if (!latestSession || latestSession.hostId !== latestSelfId) return;
     if (latestSession.playbackState.status !== 'running') return;
     wsClient.send({ type: 'playback-tick-report', tickPosition: api.tickPosition });
   }, 1000);
+  engineState.disposers.push(() => clearInterval(tickReporter));
 }
 
 /**
@@ -911,6 +916,7 @@ function destroyEngine(): void {
   state.overlay?.destroy();
   state.tabScrollEl?.querySelector('.hview-early-stop')?.remove();
   state.disposeHorizontal?.();
+  for (const dispose of state.disposers) dispose();
   state.api.destroy();
   state = undefined;
   barTickMap.set(null);

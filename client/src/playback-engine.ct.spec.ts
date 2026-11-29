@@ -330,6 +330,44 @@ test('does not report tickPosition when status is not running', async ({ mount, 
 });
 
 /**
+ * Constitution Principle X (feedback-code-audit-2026-11-28 F004): every
+ * engine rebuild used to leave the old engine's clientStore subscription
+ * and its 1 s tick-report interval running, so each rebuild added another
+ * reporter. After two rebuilds only the live engine may report: about one
+ * report a second, not three.
+ */
+test('a rebuilt engine stops the old instance sending playback-tick-report', async ({ mount, page }) => {
+  const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+
+  await page.evaluate((session) => {
+    (window as unknown as { __clientStore: { update: (fn: (s: unknown) => unknown) => void } }).__clientStore.update((s) => ({
+      ...(s as object),
+      selfParticipantId: 'host-1',
+      session,
+    }));
+  }, makeSession({ hostId: 'host-1', status: 'running' }));
+
+  // Two rebuilds (a song change tears the engine down and builds a new one).
+  await page.evaluate(() => {
+    const w = window as unknown as { __switchSong: (id: string, gp: string, trackIndex: number) => void };
+    w.__switchSong('rebuild-1', '/fixture.gp', 0);
+    w.__switchSong('rebuild-2', '/fixture.gp', 0);
+  });
+
+  await page.evaluate(() => {
+    (window as unknown as { __sentMessages: unknown[] }).__sentMessages.length = 0;
+  });
+  await page.waitForTimeout(3_200);
+  const reports = await page.evaluate(
+    () => (window as unknown as { __sentMessages: { type: string }[] }).__sentMessages.filter((m) => m.type === 'playback-tick-report').length,
+  );
+  // One live reporter gives 3 in 3.2 s; three leaked ones would give 9.
+  expect(reports).toBeGreaterThan(0);
+  expect(reports).toBeLessThanOrEqual(4);
+});
+
+/**
  * Regression test: switching parts previously changed which row showed the
  * pink "selected" state in the Song & part modal, but never re-rendered the
  * tab, because `ensurePlaybackEngine` short-circuited unconditionally
