@@ -1,8 +1,8 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
-import { transferHost } from '../host-succession.js';
-import { rederiveHostMembershipUnlocks } from '../membership-unlock.js';
+import type { HandlerContext } from '../context.js';
+import { transferHost } from '../session/host-succession.js';
+import { rederiveHostMembershipUnlocks } from '../session/membership-unlock.js';
 
 export function handleHostDelegate(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'host-delegate' }>): void {
   const conn = ctx.connections.get(socket);

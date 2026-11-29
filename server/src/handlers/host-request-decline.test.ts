@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { NullAccountStore } from '../accounts/null-store.js';
 import type { WebSocket } from 'ws';
-import { SessionStore } from '../session-store.js';
+import { SessionStore } from '../session/session-store.js';
 import { ConnectionRegistry } from '../connections.js';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 import { handleHostRequestDecline } from './host-request-decline.js';
 
 function fakeSocket(): WebSocket {

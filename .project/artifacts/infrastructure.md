@@ -361,7 +361,7 @@ each reimplementing it:
   (`Session.hostId` moves to the new host, their `role` becomes `'host'`,
   the outgoing host's `role` becomes `'member'`, seat/`joinedAt` otherwise
   unchanged) through one function (`transferHost(session, toParticipantId)`
-  in `server/src/host-succession.ts`, exported and reused by
+  in `server/src/session/host-succession.ts`, exported and reused by
   `host-delegate`'s and Host Succession's own promotion handler alike) —
   not three independently hand-written copies of the same swap.
   `host-request-decline` never calls it, since declining performs no
@@ -1198,7 +1198,7 @@ participant's `userId` has a `CatalogueOwnership` row for it — checked via
 the index on `CatalogueOwnership.ownerId` (datamodel.md).
 
 **Shared route plumbing.** The authoring, upload and auth routes share one
-`server/src/http-util.ts` (feedback-code-audit-2026-11-28-0502 F009): `json`
+`server/src/routes/http-util.ts` (feedback-code-audit-2026-11-28-0502 F009): `json`
 for replies, `fail` for the 500 fallback, `requireOwner` for the owner gate
 (401 for anonymous, 403 for a non-owner, any request body drained), and
 `readJsonBody`, which caps a JSON body at `DEFAULT_MAX_JSON_BODY_BYTES`

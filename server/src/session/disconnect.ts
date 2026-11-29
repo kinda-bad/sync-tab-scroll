@@ -1,6 +1,6 @@
-import type { HandlerContext } from './handlers/context.js';
+import type { HandlerContext } from '../context.js';
 import { promoteNextHost } from './host-succession.js';
-import { resolvePendingStart } from './handlers/playback-control.js';
+import { resolvePendingStart } from '../handlers/playback-control.js';
 
 /**
  * Handles a socket disconnect for a given session/participant: marks the

@@ -1,5 +1,5 @@
 import type { Session } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './handlers/context.js';
+import type { HandlerContext } from '../context.js';
 import { rederiveHostMembershipUnlocks } from './membership-unlock.js';
 
 /**

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AccountStore } from './accounts/store.js';
-import { resolveUserIdFromCookie } from './auth/session.js';
+import type { AccountStore } from '../accounts/store.js';
+import { resolveUserIdFromCookie } from '../auth/session.js';
 
 // Shared HTTP route plumbing (feedback-code-audit-2026-11-28-0502 F009):
 // one copy of the JSON reply, the 500 fallback, the size-capped JSON body

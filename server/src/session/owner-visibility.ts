@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import type { Session } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './handlers/context.js';
-import { visibleCatalog } from './catalog-loader.js';
+import type { HandlerContext } from '../context.js';
+import { visibleCatalog } from '../song-catalog/catalog-loader.js';
 
 /**
  * The owned-catalogue-ids slice `visibleCatalog`'s third parameter needs

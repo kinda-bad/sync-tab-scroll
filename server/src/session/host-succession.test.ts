@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { NullAccountStore } from './accounts/null-store.js';
+import { NullAccountStore } from '../accounts/null-store.js';
 import { SessionStore } from './session-store.js';
-import { ConnectionRegistry } from './connections.js';
-import type { HandlerContext } from './handlers/context.js';
+import { ConnectionRegistry } from '../connections.js';
+import type { HandlerContext } from '../context.js';
 import { promoteNextHost, transferHost } from './host-succession.js';
 
 function makeCtx() {

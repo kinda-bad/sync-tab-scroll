@@ -1,8 +1,8 @@
 import * as crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
-import { visibleCatalog } from '../catalog-loader.js';
+import type { HandlerContext } from '../context.js';
+import { visibleCatalog } from '../song-catalog/catalog-loader.js';
 import { validateActivationKey } from '../input-validation.js';
 
 /**

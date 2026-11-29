@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
 import { isRecordingCapable } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 
 /**
  * Host-only toggle for the session-wide audio source (datamodel.md

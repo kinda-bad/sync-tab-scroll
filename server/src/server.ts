@@ -1,19 +1,19 @@
 import * as http from 'node:http';
 import { WebSocketServer } from 'ws';
 import type { ServerConfig } from './config.js';
-import { SessionStore } from './session-store.js';
+import { SessionStore } from './session/session-store.js';
 import { ConnectionRegistry } from './connections.js';
-import { loadCatalog } from './catalog-loader.js';
-import { createCatalogRequestHandler } from './catalog-static.js';
-import { createClientStaticRequestHandler } from './client-static.js';
+import { loadCatalog } from './song-catalog/catalog-loader.js';
+import { createCatalogRequestHandler } from './routes/catalog-static.js';
+import { createClientStaticRequestHandler } from './routes/client-static.js';
 import { dispatch } from './dispatch.js';
-import { handleDisconnect } from './disconnect.js';
-import type { HandlerContext } from './handlers/context.js';
+import { handleDisconnect } from './session/disconnect.js';
+import type { HandlerContext } from './context.js';
 import { createAccountStore } from './accounts/factory.js';
 import { createProviderRegistry } from './auth/providers.js';
 import { createAuthRequestHandler } from './auth/auth-routes.js';
-import { createSongUploadRequestHandler } from './song-upload-route.js';
-import { createCatalogueAuthoringRequestHandler } from './catalogue-authoring-routes.js';
+import { createSongUploadRequestHandler } from './routes/song-upload-route.js';
+import { createCatalogueAuthoringRequestHandler } from './routes/catalogue-authoring-routes.js';
 import { isOriginAllowed } from './auth/origin.js';
 import { resolveUserIdFromCookie } from './auth/session.js';
 

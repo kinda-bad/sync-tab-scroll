@@ -4,8 +4,8 @@ import * as path from 'node:path';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NullAccountStore } from './accounts/null-store.js';
-import type { AccountStore } from './accounts/store.js';
+import { NullAccountStore } from '../accounts/null-store.js';
+import type { AccountStore } from '../accounts/store.js';
 import { createCatalogueAuthoringRequestHandler, type CatalogueAuthoringRouteOptions } from './catalogue-authoring-routes.js';
 
 function startServer(overrides: Partial<CatalogueAuthoringRouteOptions> & { store: AccountStore; catalogRoot: string }) {

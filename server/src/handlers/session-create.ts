@@ -1,12 +1,12 @@
 import * as crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
-import { visibleCatalog } from '../catalog-loader.js';
-import { seedHostMembershipUnlocks } from '../membership-unlock.js';
-import { sendOwnerVisibleCatalog } from '../owner-visibility.js';
+import type { HandlerContext } from '../context.js';
+import { visibleCatalog } from '../song-catalog/catalog-loader.js';
+import { seedHostMembershipUnlocks } from '../session/membership-unlock.js';
+import { sendOwnerVisibleCatalog } from '../session/owner-visibility.js';
 import { validateDisplayName } from '../input-validation.js';
-import { isBlankDisplayName, nextDefaultDisplayName } from '../default-display-name.js';
+import { isBlankDisplayName, nextDefaultDisplayName } from '../session/default-display-name.js';
 
 export function handleSessionCreate(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'session-create' }>): void {
   const displayNameResult = validateDisplayName(message.displayName);

@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { CatalogueMembership, ServerMessage } from '@sync-tab-scroll/shared';
 import { SessionStore } from './session-store.js';
-import { ConnectionRegistry } from './connections.js';
-import { NullAccountStore } from './accounts/null-store.js';
-import type { HandlerContext } from './handlers/context.js';
-import type { LoadedCatalog, LoadedCatalogue } from './catalog-loader.js';
+import { ConnectionRegistry } from '../connections.js';
+import { NullAccountStore } from '../accounts/null-store.js';
+import type { HandlerContext } from '../context.js';
+import type { LoadedCatalog, LoadedCatalogue } from '../song-catalog/catalog-loader.js';
 import { membershipDerivedUnlocks, rederiveHostMembershipUnlocks, seedHostMembershipUnlocks } from './membership-unlock.js';
 
 const CATALOGUES: LoadedCatalogue[] = [

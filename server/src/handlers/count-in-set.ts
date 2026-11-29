@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 
 /** Host-only toggle for the session's pre-playback count-in (ui.md, datamodel.md Session.countInEnabled). */
 export function handleCountInSet(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'count-in-set' }>): void {

@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 
 /** Host points at a position in the score pre-playback (ui.md "lobby cursor") — visible to all participants via the same broadcast mechanism as PlaybackState. */
 export function handleLobbyCursorSet(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'lobby-cursor-set' }>): void {

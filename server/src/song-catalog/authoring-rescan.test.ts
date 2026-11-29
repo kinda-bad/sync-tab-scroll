@@ -3,10 +3,10 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ServerMessage } from '@sync-tab-scroll/shared';
-import { SessionStore } from './session-store.js';
-import { ConnectionRegistry } from './connections.js';
-import { NullAccountStore } from './accounts/null-store.js';
-import type { HandlerContext } from './handlers/context.js';
+import { SessionStore } from '../session/session-store.js';
+import { ConnectionRegistry } from '../connections.js';
+import { NullAccountStore } from '../accounts/null-store.js';
+import type { HandlerContext } from '../context.js';
 import { loadCatalog } from './catalog-loader.js';
 import { rescanAndBroadcastCatalog } from './authoring-rescan.js';
 

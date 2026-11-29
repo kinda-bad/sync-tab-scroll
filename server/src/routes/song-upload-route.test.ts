@@ -4,12 +4,12 @@ import * as path from 'node:path';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NullAccountStore } from './accounts/null-store.js';
-import type { AccountStore } from './accounts/store.js';
-import { SessionStore } from './session-store.js';
-import { ConnectionRegistry } from './connections.js';
-import type { HandlerContext } from './handlers/context.js';
-import { loadCatalog } from './catalog-loader.js';
+import { NullAccountStore } from '../accounts/null-store.js';
+import type { AccountStore } from '../accounts/store.js';
+import { SessionStore } from '../session/session-store.js';
+import { ConnectionRegistry } from '../connections.js';
+import type { HandlerContext } from '../context.js';
+import { loadCatalog } from '../song-catalog/catalog-loader.js';
 import { createSongUploadRequestHandler, type SongUploadRouteOptions } from './song-upload-route.js';
 
 const extractLyricsMock = vi.hoisted(() => vi.fn());

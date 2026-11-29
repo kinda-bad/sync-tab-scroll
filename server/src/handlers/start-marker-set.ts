@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 
 /**
  * Host-only start marker (ui.md "Start marker", per-song-default-start-point) —

@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 
 export function handleHostRemoveParticipant(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'host-remove-participant' }>): void {
   const conn = ctx.connections.get(socket);

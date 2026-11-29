@@ -1,7 +1,7 @@
-import type { SessionStore } from '../session-store.js';
-import type { ConnectionRegistry } from '../connections.js';
-import type { LoadedCatalog } from '../catalog-loader.js';
-import type { AccountStore } from '../accounts/store.js';
+import type { SessionStore } from './session/session-store.js';
+import type { ConnectionRegistry } from './connections.js';
+import type { LoadedCatalog } from './song-catalog/catalog-loader.js';
+import type { AccountStore } from './accounts/store.js';
 
 export interface HandlerContext {
   sessionStore: SessionStore;

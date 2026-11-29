@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 
 export function handleHostRequestDecline(ctx: HandlerContext, socket: WebSocket, _message: Extract<ClientMessage, { type: 'host-request-decline' }>): void {
   const conn = ctx.connections.get(socket);

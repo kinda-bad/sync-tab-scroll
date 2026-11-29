@@ -13,7 +13,7 @@ import {
 import { constantTimeEqual, createAuthorizationParams } from './oauth-helpers.js';
 import { SESSION_TTL_MS, resolveAuth } from './session.js';
 import type { OAuthProviderName, OAuthProviderRegistry } from './providers.js';
-import { fail as failRoute, json } from '../http-util.js';
+import { fail as failRoute, json } from '../routes/http-util.js';
 
 export interface AuthRouterOptions {
   store: AccountStore;

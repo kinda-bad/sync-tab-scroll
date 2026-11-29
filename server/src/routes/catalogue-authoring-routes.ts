@@ -2,13 +2,13 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createCatalogue, resolveUnder } from '@sync-tab-scroll/pipeline';
-import type { AccountStore } from './accounts/store.js';
-import { resolveUserIdFromCookie } from './auth/session.js';
-import { signValue, verifySignedValue } from './auth/cookies.js';
-import { rescanAndBroadcastCatalog } from './authoring-rescan.js';
-import type { HandlerContext } from './handlers/context.js';
+import type { AccountStore } from '../accounts/store.js';
+import { resolveUserIdFromCookie } from '../auth/session.js';
+import { signValue, verifySignedValue } from '../auth/cookies.js';
+import { rescanAndBroadcastCatalog } from '../song-catalog/authoring-rescan.js';
+import type { HandlerContext } from '../context.js';
 import { fail as failRoute, json, readJsonBody, requireOwner } from './http-util.js';
-import { validateField, validateSlug } from './input-validation.js';
+import { validateField, validateSlug } from '../input-validation.js';
 
 // T008/T010: Phase 2 authoring field caps (implementation-time judgment,
 // following input-validation.ts's 64/256-char precedent — plan's Open

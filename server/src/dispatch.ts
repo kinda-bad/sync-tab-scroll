@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
 import { parseClientMessage } from './client-message-guard.js';
-import type { HandlerContext } from './handlers/context.js';
+import type { HandlerContext } from './context.js';
 import { handleSessionCreate } from './handlers/session-create.js';
 import { handleSessionJoin } from './handlers/session-join.js';
 import { handlePartSelect } from './handlers/part-select.js';

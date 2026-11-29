@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 
 export function handleRequestHost(ctx: HandlerContext, socket: WebSocket, _message: Extract<ClientMessage, { type: 'request-host' }>): void {
   const conn = ctx.connections.get(socket);

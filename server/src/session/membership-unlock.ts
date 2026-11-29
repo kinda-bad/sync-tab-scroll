@@ -1,8 +1,8 @@
 import type { WebSocket } from 'ws';
 import type { CatalogueMembership } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './handlers/context.js';
-import type { LoadedCatalogue } from './catalog-loader.js';
-import { visibleCatalog } from './catalog-loader.js';
+import type { HandlerContext } from '../context.js';
+import type { LoadedCatalogue } from '../song-catalog/catalog-loader.js';
+import { visibleCatalog } from '../song-catalog/catalog-loader.js';
 
 /**
  * Whether a membership still grants access to a loaded catalogue. A

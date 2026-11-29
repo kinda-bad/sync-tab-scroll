@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage, Session } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 
 /**
  * The normal start flow, shared verbatim between the happy path and the

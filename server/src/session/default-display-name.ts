@@ -14,7 +14,7 @@
 // The server picks the name (not the client) because only it sees the whole
 // session, so two people joining at once can't end up with the same name.
 
-import { DISPLAY_NAME_MAX_LENGTH } from './input-validation.js';
+import { DISPLAY_NAME_MAX_LENGTH } from '../input-validation.js';
 
 export const DEFAULT_DISPLAY_NAME = 'Bill';
 

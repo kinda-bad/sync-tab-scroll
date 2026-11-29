@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { NullAccountStore } from '../accounts/null-store.js';
 import type { WebSocket } from 'ws';
 import type { CatalogSong, ServerMessage } from '@sync-tab-scroll/shared';
-import { SessionStore } from '../session-store.js';
+import { SessionStore } from '../session/session-store.js';
 import { ConnectionRegistry } from '../connections.js';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 import { handlePlaybackSourceSet } from './playback-source-set.js';
 import { handleSongSelect } from './song-select.js';
 

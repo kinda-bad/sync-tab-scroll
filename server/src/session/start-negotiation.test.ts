@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { ReadinessStatus, ServerMessage } from '@sync-tab-scroll/shared';
-import { NullAccountStore } from './accounts/null-store.js';
+import { NullAccountStore } from '../accounts/null-store.js';
 import { SessionStore } from './session-store.js';
-import { ConnectionRegistry } from './connections.js';
-import type { HandlerContext } from './handlers/context.js';
-import { handlePlaybackControl } from './handlers/playback-control.js';
-import { handleStartConfirmationAnswer } from './handlers/start-confirmation-answer.js';
-import { handleReadySet } from './handlers/ready-set.js';
+import { ConnectionRegistry } from '../connections.js';
+import type { HandlerContext } from '../context.js';
+import { handlePlaybackControl } from '../handlers/playback-control.js';
+import { handleStartConfirmationAnswer } from '../handlers/start-confirmation-answer.js';
+import { handleReadySet } from '../handlers/ready-set.js';
 import { handleDisconnect } from './disconnect.js';
 
 // Start negotiation (T004, infrastructure.md Start Negotiation): a host

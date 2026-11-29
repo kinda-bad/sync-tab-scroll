@@ -1,4 +1,4 @@
-import type { HandlerContext } from './handlers/context.js';
+import type { HandlerContext } from '../context.js';
 import { rescanCatalog, visibleCatalog } from './catalog-loader.js';
 
 /**

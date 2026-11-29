@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 
 /** Host-only toggle gating whether lobbyCursorTick force-follows every participant's view (ui.md "Spotlight mode"). */
 export function handleSpotlightModeSet(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'spotlight-mode-set' }>): void {

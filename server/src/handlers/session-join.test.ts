@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NullAccountStore } from '../accounts/null-store.js';
 import type { WebSocket } from 'ws';
-import { SessionStore } from '../session-store.js';
+import { SessionStore } from '../session/session-store.js';
 import { ConnectionRegistry } from '../connections.js';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 import { handleSessionJoin } from './session-join.js';
 
 function fakeSocket(): WebSocket {

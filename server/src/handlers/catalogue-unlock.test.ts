@@ -3,10 +3,10 @@ import { NullAccountStore } from '../accounts/null-store.js';
 import * as crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import type { CatalogSong, ServerMessage } from '@sync-tab-scroll/shared';
-import { SessionStore } from '../session-store.js';
+import { SessionStore } from '../session/session-store.js';
 import { ConnectionRegistry } from '../connections.js';
-import type { HandlerContext } from './context.js';
-import type { LoadedCatalog } from '../catalog-loader.js';
+import type { HandlerContext } from '../context.js';
+import type { LoadedCatalog } from '../song-catalog/catalog-loader.js';
 import { handleCatalogueUnlock } from './catalogue-unlock.js';
 
 function fakeSocket(): WebSocket {

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { NullAccountStore } from '../accounts/null-store.js';
 import type { WebSocket } from 'ws';
 import type { ServerMessage } from '@sync-tab-scroll/shared';
-import { SessionStore } from '../session-store.js';
+import { SessionStore } from '../session/session-store.js';
 import { ConnectionRegistry } from '../connections.js';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 import { handlePlaybackTickReport } from './playback-tick-report.js';
 
 function fakeSocket(): WebSocket {

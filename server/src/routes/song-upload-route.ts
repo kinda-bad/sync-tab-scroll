@@ -3,12 +3,12 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extractLyrics, recordConsent, resolveUnder } from '@sync-tab-scroll/pipeline';
-import type { AccountStore } from './accounts/store.js';
-import { rescanAndBroadcastCatalog } from './authoring-rescan.js';
-import type { HandlerContext } from './handlers/context.js';
+import type { AccountStore } from '../accounts/store.js';
+import { rescanAndBroadcastCatalog } from '../song-catalog/authoring-rescan.js';
+import type { HandlerContext } from '../context.js';
 import { fail, json, requireOwner } from './http-util.js';
 import { isValidSlug } from '@sync-tab-scroll/shared';
-import { validateField, validateSlug, validateSongTextField } from './input-validation.js';
+import { validateField, validateSlug, validateSongTextField } from '../input-validation.js';
 
 // T010: artist/title/submitterName field cap (implementation-time judgment,
 // following input-validation.ts's precedent — plan's Open Questions). These
