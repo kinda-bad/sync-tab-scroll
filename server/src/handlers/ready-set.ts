@@ -1,7 +1,9 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
-import { resolvePendingStart, runStartFlow } from './playback-control.js';
+import { broadcastSessionState } from '../session/session-broadcast.js';
+import type { HandlerContext } from '../context.js';
+import { withSession } from './with-session.js';
+import { resolvePendingStart, runStartFlow } from '../session/playback-flow.js';
 
 /**
  * Human ready confirmation (`explicit-participant-readiness`,
@@ -18,32 +20,29 @@ import { resolvePendingStart, runStartFlow } from './playback-control.js';
  * there's nothing left to confirm.
  */
 export function handleReadySet(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'ready-set' }>): void {
-  const conn = ctx.connections.get(socket);
-  if (!conn) return;
-  const session = ctx.sessionStore.get(conn.sessionCode);
-  if (!session) return;
+  withSession(ctx, socket, (session, conn) => {
+    const participant = session.participants.find((p) => p.id === conn.participantId);
+    if (!participant) return;
 
-  const participant = session.participants.find((p) => p.id === conn.participantId);
-  if (!participant) return;
-
-  if (participant.readiness === 'no-part' || participant.readiness === 'loading') {
-    ctx.connections.send(socket, { type: 'error', message: 'Cannot confirm readiness before loading finishes' });
-    return;
-  }
-
-  participant.readiness = message.ready ? 'ready' : 'loaded';
-
-  const pending = ctx.sessionStore.getPendingStart(session.code);
-  if (pending) {
-    const stillNotReady = pending.filter((id) => {
-      const p = session.participants.find((sp) => sp.id === id);
-      return p && p.connectionStatus === 'connected' && p.readiness !== 'ready';
-    });
-    if (stillNotReady.length === 0) {
-      resolvePendingStart(ctx, session, true);
-      runStartFlow(session);
+    if (participant.readiness === 'no-part' || participant.readiness === 'loading') {
+      ctx.connections.send(socket, { type: 'error', message: 'Cannot confirm readiness before loading finishes' });
+      return;
     }
-  }
 
-  ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
+    participant.readiness = message.ready ? 'ready' : 'loaded';
+
+    const pending = ctx.sessionStore.getPendingStart(session.code);
+    if (pending) {
+      const stillNotReady = pending.filter((id) => {
+        const p = session.participants.find((sp) => sp.id === id);
+        return p && p.connectionStatus === 'connected' && p.readiness !== 'ready';
+      });
+      if (stillNotReady.length === 0) {
+        resolvePendingStart(ctx, session, true);
+        runStartFlow(session);
+      }
+    }
+
+    broadcastSessionState(ctx, session);
+  });
 }

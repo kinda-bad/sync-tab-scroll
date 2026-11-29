@@ -392,7 +392,7 @@ graph TD
         SPA["client SPA fallback (client/dist)"]
         OAUTH["OAuth routes<br/>/auth/*/login /callback /logout /me"]
         AUTHOR["catalogue-authoring-routes.ts + song-upload-route.ts<br/>owner-only create-catalogue / add-song"]
-        LOADER["catalog-loader.ts<br/>scan + re-scan, visibleCatalog()"]
+        LOADER["CatalogStore (catalog-store.ts)<br/>scan via catalog-loader.ts, re-scan, visibleCatalog()"]
         SUCC["host succession + transfer<br/>grace timer, tenure promote"]
         TTL["empty-session idle TTL (12h)"]
         WSS --> VALIDATE

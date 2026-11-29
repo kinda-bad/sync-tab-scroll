@@ -33,8 +33,8 @@
   let createError = $state<string | null>(null);
   let creating = $state(false);
 
-  // T009: non-authoritative inline feedback mirroring server/src/catalogue-
-  // authoring-routes.ts's validateField caps — UX only, the actual
+  // T009: non-authoritative inline feedback mirroring server/src/routes/
+  // catalogue-authoring-routes.ts's validateField caps — UX only, the actual
   // enforcement is server-side.
   let slugError = $state<string | null>(null);
   let nameError = $state<string | null>(null);
@@ -80,8 +80,8 @@
   let songUploadState = $state<SongUploadState>('idle');
   let songUploadError = $state<string | null>(null);
 
-  // T011: non-authoritative inline feedback mirroring server/src/song-
-  // upload-route.ts's validateField caps — UX only.
+  // T011: non-authoritative inline feedback mirroring server/src/routes/
+  // song-upload-route.ts's validateField caps — UX only.
   let artistError = $state<string | null>(null);
   let titleError = $state<string | null>(null);
   let submitterNameError = $state<string | null>(null);

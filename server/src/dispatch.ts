@@ -1,6 +1,7 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './handlers/context.js';
+import { parseClientMessage } from './client-message-guard.js';
+import type { HandlerContext } from './context.js';
 import { handleSessionCreate } from './handlers/session-create.js';
 import { handleSessionJoin } from './handlers/session-join.js';
 import { handlePartSelect } from './handlers/part-select.js';
@@ -26,8 +27,17 @@ import { handleHostRequestDecline } from './handlers/host-request-decline.js';
 /**
  * Routes each incoming message to its own named handler (Principle IV) —
  * this switch only dispatches, it doesn't contain business logic itself.
+ *
+ * It is also the WS trust boundary (constitution IX, F006): `raw` is the
+ * parsed but unchecked frame, and only a message that passes
+ * `parseClientMessage` reaches a handler. Anything else gets an `error`.
  */
-export function dispatch(ctx: HandlerContext, socket: WebSocket, message: ClientMessage): void {
+export function dispatch(ctx: HandlerContext, socket: WebSocket, raw: unknown): void {
+  const message: ClientMessage | null = parseClientMessage(raw);
+  if (!message) {
+    ctx.connections.send(socket, { type: 'error', message: 'Malformed message' });
+    return;
+  }
   switch (message.type) {
     case 'session-create':
       return handleSessionCreate(ctx, socket, message);
@@ -71,5 +81,11 @@ export function dispatch(ctx: HandlerContext, socket: WebSocket, message: Client
       return handleRequestHost(ctx, socket, message);
     case 'host-request-decline':
       return handleHostRequestDecline(ctx, socket, message);
+    default: {
+      // Compile-time exhaustiveness: a new ClientMessage type that has no
+      // case above fails to typecheck here instead of being dropped.
+      const unhandled: never = message;
+      return unhandled;
+    }
   }
 }

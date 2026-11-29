@@ -35,7 +35,9 @@ test('song/part selection sync between host and member', async ({ page, browser 
   await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // host: the (only) instrument part
   await memberPage.getByRole('button', { name: 'Guitar', exact: true }).click(); // member: same part, auto-closes their own modal
   await memberPage.getByRole('button', { name: 'Menu', exact: true }).click();
-  await expect(memberPage.locator('.badge').first()).toHaveText('LOADING', { timeout: 10_000 });
+  // Under load the host can finish loading before the member opens the Menu,
+  // so either badge proves the host's part choice reached the member.
+  await expect(memberPage.locator('.badge').first()).toHaveText(/^\s*LOAD(ING|ED)$/, { timeout: 10_000 });
 
   await memberContext.close();
 });

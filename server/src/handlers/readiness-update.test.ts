@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { NullAccountStore } from '../accounts/null-store.js';
 import type { WebSocket } from 'ws';
-import { SessionStore } from '../session-store.js';
-import { ConnectionRegistry } from '../connections.js';
-import type { HandlerContext } from './context.js';
+import type { HandlerContext } from '../context.js';
 import { handleReadinessUpdate } from './readiness-update.js';
+import { makeTestContext } from '../test-context.js';
 
 function fakeSocket(): WebSocket {
   return { send: () => {} } as unknown as WebSocket;
@@ -12,7 +10,7 @@ function fakeSocket(): WebSocket {
 
 describe('readiness-update', () => {
   it('sets the requesting participant readiness and broadcasts session-state', () => {
-    const ctx: HandlerContext = { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues: [], songs: [] } };
+    const ctx: HandlerContext = makeTestContext();
     const session = ctx.sessionStore.create('host-1');
     session.participants.push({ id: 'host-1', displayName: 'Host', role: 'host', connectionStatus: 'connected', selectedPart: 0, readiness: 'loading', joinedAt: 0 , userId: null});
     const socket = fakeSocket();

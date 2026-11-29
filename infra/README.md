@@ -83,7 +83,8 @@ railway variables --set "PUBLIC_BASE_URL=https://sync-tab-scroll.up.railway.app"
 
 (Exact 1Password item/field paths per the project's OAuth-credentials memory;
 `SESSION_COOKIE_SECRET` is a long random string — generate once and store it in
-the vault.) Also register the production OAuth redirect URIs with each provider:
+the vault. The server refuses to boot with `DATABASE_URL` set unless this is at
+least 32 characters and not the `.env.example` placeholder.) Also register the production OAuth redirect URIs with each provider:
 `https://sync-tab-scroll.up.railway.app/auth/google/callback` and
 `…/auth/github/callback`.
 

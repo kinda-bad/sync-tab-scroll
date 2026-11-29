@@ -1,8 +1,10 @@
 import * as crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
-import { visibleCatalog } from '../catalog-loader.js';
+import { broadcastSessionState } from '../session/session-broadcast.js';
+import type { HandlerContext } from '../context.js';
+import { withHostSession } from './with-session.js';
+import { visibleCatalog } from '../song-catalog/visible-catalog.js';
 import { validateActivationKey } from '../input-validation.js';
 
 /**
@@ -39,60 +41,52 @@ function verifyKey(key: string, salt: string, storedHashHex: string): boolean {
  * deployment gating genuinely valuable content should revisit this.
  */
 export function handleCatalogueUnlock(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'catalogue-unlock' }>): void {
-  const conn = ctx.connections.get(socket);
-  if (!conn) return;
-  const session = ctx.sessionStore.get(conn.sessionCode);
-  if (!session) return;
-
-  if (session.hostId !== conn.participantId) {
-    ctx.connections.send(socket, { type: 'error', message: 'Only the host can unlock a catalogue' });
-    return;
-  }
-
-  const keyResult = validateActivationKey(message.key);
-  if (!keyResult.ok) {
-    ctx.connections.send(socket, { type: 'error', message: 'Activation key is invalid' });
-    return;
-  }
-  const key = keyResult.value;
-
-  // Try the key against every locked, not-yet-unlocked catalogue and take
-  // every match. Public catalogues (no salt/hash) and already-unlocked ones are
-  // excluded from the set, so there's no per-id early-return that could leak
-  // which catalogues exist.
-  const unlocked = new Set(session.unlockedCatalogueIds);
-  const matched = ctx.catalog.catalogues.filter(
-    (c) => !c.public && !!c.salt && !!c.hash && !unlocked.has(c.id) && verifyKey(key, c.salt, c.hash),
-  );
-  if (matched.length === 0) {
-    ctx.connections.send(socket, { type: 'error', message: 'Incorrect activation key' });
-    return;
-  }
-
-  for (const catalogue of matched) {
-    session.unlockedCatalogueIds.push(catalogue.id);
-    // Record this as the key-typed slice (a sticky session fact that survives
-    // host change, §13 S4) — distinct from the membership-derived slice
-    // re-derived on host change (membership-unlock.ts).
-    ctx.sessionStore.recordKeyUnlock(session.code, catalogue.id);
-  }
-  ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
-  ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalog, session) }));
-
-  // Persist the unlock for a logged-in host (infrastructure.md "Persisting the
-  // unlock"). The connection already carries the resolved userId from the WS
-  // upgrade (T011) — read it from the registry, never re-resolve the cookie. An
-  // anonymous host (userId null) persists nothing, exactly as before accounts.
-  // The write is BEST-EFFORT (§13 S7): the live-session unlock above already
-  // succeeded and broadcast; if the store is unavailable/errors the membership
-  // just isn't remembered for next time — never a crash. It records the
-  // catalogue's CURRENT epoch (§13 S5) keyed on the stable catalogue id (§13 S8).
-  if (conn.userId) {
-    for (const catalogue of matched) {
-      const keyEpoch = catalogue.epoch ?? 1;
-      void ctx.accountStore
-        .upsertMembership({ userId: conn.userId, catalogueId: catalogue.id, grantedVia: 'key', keyEpoch })
-        .catch((err) => console.error('[catalogue-unlock] best-effort membership write failed:', err instanceof Error ? err.message : err));
+  withHostSession(ctx, socket, 'Only the host can unlock a catalogue', (session, conn) => {
+    const keyResult = validateActivationKey(message.key);
+    if (!keyResult.ok) {
+      ctx.connections.send(socket, { type: 'error', message: 'Activation key is invalid' });
+      return;
     }
-  }
+    const key = keyResult.value;
+
+    // Try the key against every locked, not-yet-unlocked catalogue and take
+    // every match. Public catalogues (no salt/hash) and already-unlocked ones are
+    // excluded from the set, so there's no per-id early-return that could leak
+    // which catalogues exist.
+    const unlocked = new Set(session.unlockedCatalogueIds);
+    const matched = ctx.catalogStore.get().catalogues.filter(
+      (c) => !c.public && !!c.salt && !!c.hash && !unlocked.has(c.id) && verifyKey(key, c.salt, c.hash),
+    );
+    if (matched.length === 0) {
+      ctx.connections.send(socket, { type: 'error', message: 'Incorrect activation key' });
+      return;
+    }
+
+    for (const catalogue of matched) {
+      session.unlockedCatalogueIds.push(catalogue.id);
+      // Record this as the key-typed slice (a sticky session fact that survives
+      // host change, §13 S4) — distinct from the membership-derived slice
+      // re-derived on host change (membership-unlock.ts).
+      ctx.sessionStore.recordKeyUnlock(session.code, catalogue.id);
+    }
+    broadcastSessionState(ctx, session);
+    ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) }));
+
+    // Persist the unlock for a logged-in host (infrastructure.md "Persisting the
+    // unlock"). The connection already carries the resolved userId from the WS
+    // upgrade (T011) — read it from the registry, never re-resolve the cookie. An
+    // anonymous host (userId null) persists nothing, exactly as before accounts.
+    // The write is BEST-EFFORT (§13 S7): the live-session unlock above already
+    // succeeded and broadcast; if the store is unavailable/errors the membership
+    // just isn't remembered for next time — never a crash. It records the
+    // catalogue's CURRENT epoch (§13 S5) keyed on the stable catalogue id (§13 S8).
+    if (conn.userId) {
+      for (const catalogue of matched) {
+        const keyEpoch = catalogue.epoch ?? 1;
+        void ctx.accountStore
+          .upsertMembership({ userId: conn.userId, catalogueId: catalogue.id, grantedVia: 'key', keyEpoch })
+          .catch((err) => console.error('[catalogue-unlock] best-effort membership write failed:', err instanceof Error ? err.message : err));
+      }
+    }
+  });
 }

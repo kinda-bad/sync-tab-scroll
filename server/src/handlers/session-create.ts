@@ -1,12 +1,12 @@
 import * as crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
-import { visibleCatalog } from '../catalog-loader.js';
-import { seedHostMembershipUnlocks } from '../membership-unlock.js';
-import { sendOwnerVisibleCatalog } from '../owner-visibility.js';
+import type { HandlerContext } from '../context.js';
+import { visibleCatalog } from '../song-catalog/visible-catalog.js';
+import { seedHostMembershipUnlocks } from '../session/membership-unlock.js';
+import { sendOwnerVisibleCatalog } from '../session/owner-visibility.js';
 import { validateDisplayName } from '../input-validation.js';
-import { isBlankDisplayName, nextDefaultDisplayName } from '../default-display-name.js';
+import { isBlankDisplayName, nextDefaultDisplayName } from '../session/default-display-name.js';
 
 export function handleSessionCreate(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'session-create' }>): void {
   const displayNameResult = validateDisplayName(message.displayName);
@@ -23,7 +23,7 @@ export function handleSessionCreate(ctx: HandlerContext, socket: WebSocket, mess
   // Dev convenience only (ServerConfig.devUnlockAllCatalogues) — skips the
   // activation-key prompt entirely for local development.
   if (ctx.devUnlockAllCatalogues) {
-    session.unlockedCatalogueIds = ctx.catalog.catalogues.filter((c) => !c.public).map((c) => c.id);
+    session.unlockedCatalogueIds = ctx.catalogStore.get().catalogues.filter((c) => !c.public).map((c) => c.id);
   }
 
   session.participants.push({
@@ -41,7 +41,7 @@ export function handleSessionCreate(ctx: HandlerContext, socket: WebSocket, mess
 
   ctx.connections.attach(socket, { sessionCode: session.code, participantId: hostId });
   ctx.connections.send(socket, { type: 'session-state', session, selfParticipantId: hostId });
-  ctx.connections.send(socket, { type: 'catalog', ...visibleCatalog(ctx.catalog, session) });
+  ctx.connections.send(socket, { type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) });
 
   // Host-only membership auto-unlock (T014): if the creator is a logged-in user,
   // seed their epoch-current catalogue memberships and re-broadcast the pair.
