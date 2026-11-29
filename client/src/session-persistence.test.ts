@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clientStore } from './store';
+import { clientStore, initialClientState } from './store';
 import { loadStoredSession, startSessionPersistence, STORAGE_KEY, type StoredSession } from './session-persistence';
 
 function fakeLocalStorage() {
@@ -14,17 +14,7 @@ function fakeLocalStorage() {
 
 beforeEach(() => {
   (globalThis as unknown as { localStorage: ReturnType<typeof fakeLocalStorage> }).localStorage = fakeLocalStorage();
-  clientStore.set({
-    view: 'landing',
-    session: null,
-    selfParticipantId: null,
-    catalog: [], catalogues: [],
-    wsClient: null,
-    engineReady: false,
-    startConfirmationOpen: false,
-    hostStartPendingOpen: false,
-    connectionStatus: 'connected',
-  });
+  clientStore.set({ ...initialClientState(), connectionStatus: 'connected' });
 });
 
 describe('loadStoredSession', () => {

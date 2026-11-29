@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clientStore } from './store';
+import { clientStore, initialClientState } from './store';
 import { STORAGE_KEY } from './session-persistence';
 import { leaveSession } from './leave-session';
 import type { WsClient } from './ws-client';
@@ -61,31 +61,11 @@ describe('leaveSession', () => {
 
     let state: unknown;
     clientStore.subscribe((s) => (state = s))();
-    expect(state).toEqual({
-      view: 'landing',
-      session: null,
-      selfParticipantId: null,
-      catalog: [], catalogues: [],
-      wsClient: null,
-      engineReady: false,
-    startConfirmationOpen: false,
-    hostStartPendingOpen: false,
-      connectionStatus: 'connecting',
-    });
+    expect(state).toEqual(initialClientState());
   });
 
   it('is a no-op-safe call when there is no active wsClient', () => {
-    clientStore.set({
-      view: 'landing',
-      session: null,
-      selfParticipantId: null,
-      catalog: [], catalogues: [],
-      wsClient: null,
-      engineReady: false,
-    startConfirmationOpen: false,
-    hostStartPendingOpen: false,
-      connectionStatus: 'connecting',
-    });
+    clientStore.set(initialClientState());
     expect(() => leaveSession()).not.toThrow();
   });
 });

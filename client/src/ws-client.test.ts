@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@sync-tab-scroll/shared';
-import { clientStore } from './store';
+import { get } from 'svelte/store';
+import { clientStore, initialClientState } from './store';
 import { STORAGE_KEY } from './session-persistence';
 import { toastStore } from './toast-store';
 import { createWsClient, buildWsUrl } from './ws-client';
@@ -161,17 +162,7 @@ describe('ws-client self-removal detection', () => {
 
     let state: unknown;
     clientStore.subscribe((s) => (state = s))();
-    expect(state).toEqual({
-      view: 'landing',
-      session: null,
-      selfParticipantId: null,
-      catalog: [], catalogues: [],
-      wsClient: null,
-      engineReady: false,
-    startConfirmationOpen: false,
-    hostStartPendingOpen: false,
-      connectionStatus: 'connecting',
-    });
+    expect(state).toEqual(initialClientState());
 
     expect(socket.closeCalls).toBe(1);
     // No reconnect scheduled: closing this fake synchronously invoked the
@@ -252,5 +243,24 @@ describe('ws-client start negotiation messages', () => {
 
     expect(currentState().hostStartPendingOpen).toBe(false);
     expect(currentState().startConfirmationOpen).toBe(false);
+  });
+});
+
+describe('ws-client dispatch', () => {
+  it('ignores a message type it does not know (a newer server), leaving the store as it was', () => {
+    clientStore.set(initialClientState());
+    createWsClient('ws://test');
+    const socket = FakeWebSocket.instances[0];
+    const before = get(clientStore);
+    expect(() => socket.dispatch('message', { data: JSON.stringify({ type: 'from-the-future', x: 1 }) })).not.toThrow();
+    expect(get(clientStore)).toBe(before);
+  });
+
+  it('a catalog message replaces the songs and catalogues', () => {
+    clientStore.set(initialClientState());
+    createWsClient('ws://test');
+    const socket = FakeWebSocket.instances[0];
+    socket.dispatch('message', { data: JSON.stringify({ type: 'catalog', songs: [], catalogues: [{ id: 'default', name: 'Default', public: true }] }) });
+    expect(get(clientStore).catalogues).toEqual([{ id: 'default', name: 'Default', public: true }]);
   });
 });

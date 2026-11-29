@@ -416,8 +416,8 @@ whether the broadcast's `selfParticipantId` matches the store's current
 `selfParticipantId` (an idempotency guard, so this only fires once) and is
 now absent from `session.participants`. On a match, it pushes a toast,
 clears the persisted session identity (`clearStoredSession()`), resets
-`clientStore` to the same shape `leaveSession()` uses, and closes its own
-socket — while also setting a `suppressReconnect` flag so the socket's
+the client with store.ts's `resetToLanding()` (the same reset
+`leaveSession()` uses), and closes its own socket — while also setting a `suppressReconnect` flag so the socket's
 `'close'` listener does not schedule its usual reconnect-and-rejoin
 attempt (which would otherwise just rejoin the session this participant
 was just removed from). See ui.md's Participants tab and "Removed from

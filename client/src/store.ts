@@ -1,6 +1,7 @@
 import { writable } from 'svelte/store';
 import type { CatalogSong, Catalogue, Session } from '@sync-tab-scroll/shared';
 import type { WsClient, ConnectionStatus } from './ws-client';
+import { resetPlaybackProgress } from './playback-progress';
 
 export type ViewState = 'landing' | 'lobby' | 'playback';
 
@@ -44,19 +45,32 @@ export interface ClientState {
   hostStartPendingOpen: boolean;
 }
 
-function createClientStore() {
-  const { subscribe, set, update } = writable<ClientState>({
+/** The store's state at page load: the Landing view, no session. A fresh object each call. */
+export function initialClientState(): ClientState {
+  return {
     view: 'landing',
     session: null,
     selfParticipantId: null,
-    catalog: [], catalogues: [],
+    catalog: [],
+    catalogues: [],
     wsClient: null,
     engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,
     connectionStatus: 'connecting',
-  });
-  return { subscribe, set, update };
+  };
 }
 
-export const clientStore = createClientStore();
+export const clientStore = writable<ClientState>(initialClientState());
+
+/**
+ * Back to Landing with no session: the store at its initial state and the
+ * hazard strip's progress at 0. Closing the socket and clearing the stored
+ * session identity stay with the callers (leaveSession, and ws-client's
+ * terminal removal and session-not-found handlers), which each do those
+ * their own way.
+ */
+export function resetToLanding(): void {
+  resetPlaybackProgress();
+  clientStore.set(initialClientState());
+}
