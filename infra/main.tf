@@ -55,6 +55,10 @@ locals {
   base_variables = {
     CATALOG_ROOT         = local.catalog_root
     REQUIRE_SONG_CONSENT = "true"
+    # In-app song upload stays off on the public deployment until real ToS
+    # text exists (constitution, consent gate). Unset means enabled, so this
+    # has to be explicit.
+    SONG_UPLOAD_ENABLED = "false"
 
     # DATABASE_URL reaches the app as a Railway REFERENCE variable to the
     # hand-created Postgres service (design §12.4 — the community provider has
