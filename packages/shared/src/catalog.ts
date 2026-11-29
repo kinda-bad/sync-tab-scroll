@@ -109,3 +109,10 @@ export interface CatalogSong {
 export function isRecordingCapable(song: Pick<CatalogSong, 'recordingPath' | 'syncPoints'> | null | undefined): boolean {
   return !!song && song.recordingPath !== null && song.syncPoints !== null;
 }
+
+/**
+ * Byte length of a catalogue's stored activation-key hash, `scrypt(key, salt,
+ * CATALOGUE_KEY_HASH_BYTES)`. The pipeline writes hashes this long and the
+ * server refuses any other length: a truncated hash is guessable.
+ */
+export const CATALOGUE_KEY_HASH_BYTES = 64;

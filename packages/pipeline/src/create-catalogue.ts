@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { runCli } from '@sync-tab-scroll/shared/cli';
-import { SLUG_MAX_LENGTH, isValidCatalogueSlug } from '@sync-tab-scroll/shared';
+import { CATALOGUE_KEY_HASH_BYTES, SLUG_MAX_LENGTH, isValidCatalogueSlug } from '@sync-tab-scroll/shared';
 import { resolveUnder } from './safe-path.js';
 
 export type CatalogueVisibility = 'public' | 'private';
@@ -60,7 +60,7 @@ export async function createCatalogue(catalogRoot: string, slug: string, name: s
   if (visibility === 'public' || !key) return;
 
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = (await scrypt(key, salt, 64)).toString('hex');
+  const hash = (await scrypt(key, salt, CATALOGUE_KEY_HASH_BYTES)).toString('hex');
 
   // epoch starts at 1 (datamodel.md Catalogue Activation Key); rotating the key
   // bumps it, stranding memberships redeemed under an older epoch (§13 S5).
@@ -87,7 +87,7 @@ export function rotateCatalogueKey(catalogRoot: string, slug: string, newKey: st
 
   // Sync scrypt is fine here: rotation runs only from the operator CLI.
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(newKey, salt, 64).toString('hex');
+  const hash = crypto.scryptSync(newKey, salt, CATALOGUE_KEY_HASH_BYTES).toString('hex');
   const record: CatalogueRecord = { name: existing.name, salt, hash, epoch: (existing.epoch ?? 1) + 1 };
   fs.writeFileSync(catalogueJsonPath, serializeRecord(record), 'utf8');
 }

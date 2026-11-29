@@ -1,7 +1,7 @@
 import * as crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import type { WebSocket } from 'ws';
-import type { ClientMessage } from '@sync-tab-scroll/shared';
+import { CATALOGUE_KEY_HASH_BYTES, type ClientMessage } from '@sync-tab-scroll/shared';
 import { broadcastSessionState } from '../session/session-broadcast.js';
 import type { HandlerContext } from '../context.js';
 import { withHostSession } from './with-session.js';
@@ -15,16 +15,17 @@ const scrypt = promisify(crypto.scrypt) as (password: string, salt: string, keyl
  * `crypto.scrypt`, since this runs in the WS request path and a sync hash
  * would stall every other client (F013), and `crypto.timingSafeEqual`
  * (never a plain `===`, to avoid a timing side-channel — datamodel.md
- * Catalogue Activation Key). A stored hash that decodes to no bytes (not
- * hex) is corrupt and never matches: scrypt of length 0 is also empty, and
- * two empty buffers compare equal, so it would otherwise accept any key. A
- * length mismatch can't be a correct key either.
+ * Catalogue Activation Key). A stored hash of any length other than
+ * `CATALOGUE_KEY_HASH_BYTES` is corrupt and never matches. Hashing to the
+ * stored length instead would let a truncated hash accept guessable keys
+ * (1 byte: about 1 in 256), and a non-hex hash decodes to no bytes, which
+ * would match any key.
  */
 async function verifyKey(key: string, salt: string, storedHashHex: string): Promise<boolean> {
   const storedHash = Buffer.from(storedHashHex, 'hex');
-  if (storedHash.length === 0) return false;
-  const computed = await scrypt(key, salt, storedHash.length);
-  return storedHash.length === computed.length && crypto.timingSafeEqual(storedHash, computed);
+  if (storedHash.length !== CATALOGUE_KEY_HASH_BYTES) return false;
+  const computed = await scrypt(key, salt, CATALOGUE_KEY_HASH_BYTES);
+  return crypto.timingSafeEqual(storedHash, computed);
 }
 
 /**

@@ -45,6 +45,8 @@ function fakeSong(id: string, catalogueId: string): CatalogSong {
 const KEY = 's3cr3t';
 const SALT = crypto.randomBytes(16).toString('hex');
 const HASH = crypto.scryptSync(KEY, SALT, 64).toString('hex');
+/** The correct hash for KEY, truncated to 1 byte. */
+const SHORT_HASH = crypto.scryptSync(KEY, SALT, 1).toString('hex');
 
 function defaultCatalog(): LoadedCatalog {
   return {
@@ -113,6 +115,22 @@ describe('catalogue-unlock', () => {
     });
 
     await handleCatalogueUnlock(ctx, hostSocket, { type: 'catalogue-unlock', key: 'anything' });
+
+    expect(session.unlockedCatalogueIds).toEqual([]);
+    expect(sent).toEqual([{ type: 'error', message: 'Incorrect activation key' }]);
+  });
+
+  // A truncated hash is guessable: a 1-byte hash matches about 1 key in 256.
+  // Catalogues are created with a 64-byte hash, so nothing shorter verifies,
+  // even when it is exactly the right prefix for the key.
+  it('never unlocks a catalogue whose stored hash is shorter than 64 bytes', async () => {
+    const catalog = defaultCatalog();
+    const { ctx, session, hostSocket, sent } = withHostSession({
+      ...catalog,
+      catalogues: catalog.catalogues.map((c) => (c.id === 'premium-pack' ? { ...c, hash: SHORT_HASH } : c)),
+    });
+
+    await handleCatalogueUnlock(ctx, hostSocket, { type: 'catalogue-unlock', key: KEY });
 
     expect(session.unlockedCatalogueIds).toEqual([]);
     expect(sent).toEqual([{ type: 'error', message: 'Incorrect activation key' }]);
