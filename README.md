@@ -169,7 +169,8 @@ Run `pnpm build` first (see above). Every command runs from the repo root.
 The client's `check` also runs `svelte-check --tsgo` over its `.svelte`
 files. svelte-check needs TypeScript 6 installed as `typescript` next to
 TypeScript 7, so the client installs TypeScript 7 under the alias
-`@typescript/native`; its `tsc` is still TypeScript 7.
+`@typescript/native`, and `check` runs that package's `tsc` by path, so
+the typecheck stays TypeScript 7.
 
 The server's account-layer tests start a throwaway Postgres in a
 container (podman or docker) and skip if neither is available. The e2e
