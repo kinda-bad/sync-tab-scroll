@@ -281,6 +281,36 @@ describe('session-join default display name (default-display-name)', () => {
     expect(session.participants[0].displayName).toBe('Bill II');
   });
 
+  it('numbers a typed name someone already has (unique-display-names)', () => {
+    const { ctx, session } = sessionWithHost('Ann');
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: 'Ann' });
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: 'ann' });
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: 'Ann II' });
+    expect(session.participants.map((p) => p.displayName)).toEqual(['Ann', 'Ann II', 'ann III', 'Ann IV']);
+  });
+
+  it('numbers a typed default name that is taken', () => {
+    const { ctx, session } = sessionWithHost('Ann');
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: '' });
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: '' });
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: 'Bill II' });
+    expect(session.participants.map((p) => p.displayName)).toEqual(['Ann', 'Bill', 'Bill II', 'Bill III']);
+  });
+
+  it('lets a returning participant keep their own name', () => {
+    const { ctx, session } = sessionWithHost('Ann');
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: 'Ann', participantId: 'host-1' });
+    expect(session.participants).toHaveLength(1);
+    expect(session.participants[0].displayName).toBe('Ann');
+  });
+
+  it('numbers a returning participant who asks for someone else\'s name', () => {
+    const { ctx, session } = sessionWithHost('Ann');
+    session.participants.push({ id: 'p-2', displayName: 'Cam', role: 'member', connectionStatus: 'disconnected', selectedPart: null, readiness: 'no-part', joinedAt: 1, userId: null });
+    handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: 'Ann', participantId: 'p-2' });
+    expect(session.participants.map((p) => p.displayName)).toEqual(['Ann', 'Ann II']);
+  });
+
   it('still uses a typed name as given', () => {
     const { ctx, session } = sessionWithHost('Ann');
     handleSessionJoin(ctx, fakeSocket(), { type: 'session-join', code: session.code, displayName: 'Cam' });

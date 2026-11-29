@@ -29,7 +29,7 @@ export function validateField(input: string, maxLength: number): ValidationResul
   return { ok: true, value: input };
 }
 
-const DISPLAY_NAME_MAX_LENGTH = 64;
+export const DISPLAY_NAME_MAX_LENGTH = 64;
 const ACTIVATION_KEY_MAX_LENGTH = 256;
 
 export function validateDisplayName(input: string): ValidationResult {

@@ -7,7 +7,7 @@ import { seedHostMembershipUnlocks } from '../membership-unlock.js';
 import { promoteNextHost } from '../host-succession.js';
 import { sendOwnerVisibleCatalog } from '../owner-visibility.js';
 import { validateDisplayName } from '../input-validation.js';
-import { isBlankDisplayName, nextDefaultDisplayName } from '../default-display-name.js';
+import { isBlankDisplayName, nextDefaultDisplayName, uniqueDisplayName } from '../default-display-name.js';
 import { isValidJoinCodeFormat } from '../session-store.js';
 
 export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'session-join' }>): void {
@@ -53,10 +53,15 @@ export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, messag
   // that seeds ConnectionInfo.userId (T007: peer-visible identity on the wire).
   const userId = ctx.connections.peekPendingUserId(socket);
 
+  // No two participants share a name (unique-display-names): a typed name
+  // someone else already has gets the next Roman numeral. A returning
+  // participant's own seat doesn't count against them.
+  const otherNames = session.participants.filter((p) => p !== existing).map((p) => p.displayName);
+
   let participantId: string;
   if (existing) {
     participantId = existing.id;
-    if (typedName !== null) existing.displayName = typedName;
+    if (typedName !== null) existing.displayName = uniqueDisplayName(typedName, otherNames);
     existing.connectionStatus = 'connected';
     // The participant's own renderer/headless instance is gone after a
     // refresh (fresh page load) — their part choice is kept, but readiness
@@ -77,7 +82,7 @@ export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, messag
     participantId = crypto.randomUUID();
     session.participants.push({
       id: participantId,
-      displayName: typedName ?? nextDefaultDisplayName(session.participants.map((p) => p.displayName)),
+      displayName: typedName !== null ? uniqueDisplayName(typedName, otherNames) : nextDefaultDisplayName(otherNames),
       role: 'member',
       connectionStatus: 'connected',
       selectedPart: null,
