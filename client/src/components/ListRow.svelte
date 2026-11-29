@@ -62,7 +62,7 @@
 
   .row-label {
     font-family: var(--font-mono);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--ink);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -74,7 +74,7 @@
     align-items: center;
     gap: 0.25rem;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     color: var(--ink-dim);
   }
 

@@ -123,12 +123,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    /* Must exceed alphaTab's own internal .at-cursors z-index: 1000 (and
-       this app's lyrics-overlay z-index: 1001, see motifs.css) — a modal
-       has to stay on top of the persistent tab/lyrics engine regardless.
-       It stays below the Bar (1100), which remains usable (e.g. copying the
-       join code while Song & part is open). */
-    z-index: 1010;
+    /* Over the tab and the lyrics ticker, under the Bar, which stays
+       usable (e.g. copying the join code while Song & part is open;
+       tokens.css stacking order). */
+    z-index: var(--z-overlay);
     padding: var(--space-4);
     /* The panel ends above the Bar's real height (Bar.svelte's
        --bar-height-live): at phone widths the Bar wraps onto several rows,
@@ -149,11 +147,8 @@
     border: 1px solid var(--border);
     width: 100%;
     max-width: 32rem;
-    /* dvh, not vh: on phones vh includes the collapsed URL-bar area, so a
-       vh-sized panel can extend under the browser chrome. Fallback first
-       for engines without dvh. */
-    max-height: 80vh;
-    max-height: 85dvh;
+    /* The backdrop's padding box: the viewport less the backdrop's own
+       padding, which ends above the Bar's real height. */
     max-height: 100%;
     display: flex;
     flex-direction: column;
@@ -167,7 +162,7 @@
   }
   .modal-title {
     font-family: var(--font-display);
-    font-size: 1.25rem;
+    font-size: var(--text-xl);
     letter-spacing: 0.02em;
     margin: 0;
   }
@@ -175,7 +170,7 @@
     background: none;
     border: none;
     color: var(--ink);
-    font-size: 1.5rem;
+    font-size: var(--text-2xl);
     line-height: 1;
     cursor: pointer;
     padding: var(--space-1);

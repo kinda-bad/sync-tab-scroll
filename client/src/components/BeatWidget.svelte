@@ -150,7 +150,7 @@
 
   .measure-number {
     color: var(--ink-dim);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     font-weight: 700;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;

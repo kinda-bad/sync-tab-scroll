@@ -107,7 +107,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    font-size: 0.8125rem;
+    font-size: var(--text-md);
     padding: var(--space-2) var(--space-4);
     border: 1px solid var(--border);
     background: transparent;

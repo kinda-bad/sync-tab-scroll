@@ -113,14 +113,14 @@
 
   .track-instrument {
     font-family: var(--font-mono);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--ink);
   }
 
   /* De-emphasized detail — kept, not dropped (ui.md part-name rule). */
   .track-detail {
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     color: var(--ink-dim);
     margin-left: var(--space-2);
   }

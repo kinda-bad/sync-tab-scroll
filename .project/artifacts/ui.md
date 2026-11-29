@@ -1474,8 +1474,7 @@ every rule below assumes):
   screen), and stacked lyric lines are 8 apart
   (`display.lyricLinesPaddingBetween`, alphaTab's default is 5).
 - **Modals**: the shell clamps to viewport width (backdrop padding +
-  `width: 100%`), caps height at `85dvh` (`dvh`, not `vh`, so mobile
-  URL-bar chrome doesn't eat the panel) and at the space above the Bar
+  `width: 100%`), caps height at the space above the Bar
   (the backdrop's bottom padding is the Bar's real height,
   `--bar-height-live`; the Bar stays on top and usable, e.g. to copy the
   join code), and scrolls vertically inside `.modal-body` (which may

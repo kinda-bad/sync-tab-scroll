@@ -379,7 +379,7 @@
     position: relative;
   }
   .tab-container {
-    background: var(--canvas-bg, #0a0a0a);
+    background: var(--canvas-bg);
     min-height: 400px;
   }
 
@@ -394,7 +394,7 @@
     bottom: 0;
     height: 33%;
     pointer-events: none;
-    background: linear-gradient(to bottom, transparent, var(--bg, #0a0a0a) 90%);
+    background: linear-gradient(to bottom, transparent, var(--bg) 90%);
     opacity: 0.85;
   }
 
@@ -404,7 +404,7 @@
   }
   .bar-artist {
     color: var(--ink-dim);
-    font-size: 0.8125rem;
+    font-size: var(--text-md);
   }
   /* Identity text truncates on one line each instead of wrapping mid-word
      and being clipped by .bar-identity's overflow:hidden on phone widths. */
@@ -425,7 +425,7 @@
   .bar-status-line {
     flex: 0 1 auto;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     color: var(--ink);
   }
   .bar-status-line::before {

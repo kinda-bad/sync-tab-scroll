@@ -212,6 +212,33 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
 
+  /* Type sizes: the UI's recurring steps (one-off sizes, such as the
+     lyrics ticker's own font steps, stay where they're used). */
+  --text-2xs: 0.625rem;
+  --text-xs: 0.6875rem;
+  --text-sm: 0.75rem;
+  --text-md: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 0.9375rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+
+  /* Stacking order, lowest first. alphaTab wraps its cursor and selection
+     in `.at-cursors` with an inline z-index of 1000, so everything that
+     must paint over the tab starts above it. Modals, toasts and the
+     connection banner share one layer; the Bar stays above them so it is
+     always usable; the phone Menu is a full page over the Bar; the
+     Tooltip is over everything interactive; cyberpunk's CRT scanline
+     overlay (motifs.css) is over everything, and takes no clicks. */
+  --z-lyrics: 1001;
+  --z-hview-prompt: 1002;
+  --z-menu: 1005;
+  --z-overlay: 1010;
+  --z-bar: 1100;
+  --z-menu-phone: 1150;
+  --z-tooltip: 1200;
+  --z-scanline: 9999;
+
   --bar-height: 3.5rem;
   /* Covers .lyrics-overlay's single-line ticker strip: two lots of
      --space-2 vertical padding (0.5rem each) plus one line of its

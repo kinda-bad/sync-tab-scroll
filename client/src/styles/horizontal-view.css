@@ -56,7 +56,7 @@
   overflow-y: auto;
   display: flex;
   align-items: safe center;
-  background: var(--canvas-bg, #0a0a0a);
+  background: var(--canvas-bg);
 }
 .engine-containers.horizontal .tab-container {
   flex: none;
@@ -79,7 +79,7 @@
   background: var(--live);
   opacity: 0.8;
   pointer-events: none;
-  z-index: 1001;
+  z-index: var(--z-lyrics);
 }
 
 /* The lyrics band. */
@@ -88,7 +88,7 @@
   height: 100%;
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: var(--lyrics-ticker-font-size, 1.425rem);
+  font-size: var(--lyrics-ticker-font-size);
   color: var(--lyric-base);
   background: color-mix(in srgb, var(--surface-raised) 85%, transparent);
   pointer-events: none;
@@ -118,7 +118,7 @@
 /* Bar numbers ride in a rail above the words, smaller than them, so they
    never sit on a syllable (user feedback 2026-11-28): the words move down
    by half the rail while numbers are shown. In the paged view's Smooth
-   ticker the strip grows by the same rail (motifs.css
+   ticker the strip grows by the same rail (lyrics.css
    .lyrics-overlay--bar-numbers), so the words stay centered below it. */
 .hview-lyrics--bar-numbers .hview-lyrics-item {
   top: calc(50% + 0.45em);
@@ -178,7 +178,7 @@
   .hview-rotate-prompt {
     position: fixed;
     inset: var(--space-6) 0 var(--bar-height-live, var(--bar-height)) 0;
-    z-index: 1002;
+    z-index: var(--z-hview-prompt);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -201,7 +201,7 @@
   top: 0;
   bottom: 0;
   pointer-events: none;
-  background: var(--bg, #0a0a0a);
+  background: var(--bg);
   opacity: 0.6;
 }
 
@@ -229,4 +229,34 @@
   background: var(--live);
   opacity: 0.8;
   pointer-events: none;
+}
+
+/* The band's font-size steps: the same four as the in-tab ticker's
+   (lyrics.css), keyed by the data-lyrics-size attribute
+   horizontal-lyrics-band.ts sets, scaled up the same way on desktop. */
+.hview-lyrics[data-lyrics-size='small'] {
+  --lyrics-ticker-font-size: 0.85rem;
+}
+.hview-lyrics[data-lyrics-size='medium'] {
+  --lyrics-ticker-font-size: 1.425rem;
+}
+.hview-lyrics[data-lyrics-size='large'] {
+  --lyrics-ticker-font-size: 2.385rem;
+}
+.hview-lyrics[data-lyrics-size='huge'] {
+  --lyrics-ticker-font-size: 4rem;
+}
+@media (min-width: 1024px) {
+  .hview-lyrics[data-lyrics-size='small'] {
+    --lyrics-ticker-font-size: 1.5rem;
+  }
+  .hview-lyrics[data-lyrics-size='medium'] {
+    --lyrics-ticker-font-size: 2.505rem;
+  }
+  .hview-lyrics[data-lyrics-size='large'] {
+    --lyrics-ticker-font-size: 4.19rem;
+  }
+  .hview-lyrics[data-lyrics-size='huge'] {
+    --lyrics-ticker-font-size: 7rem;
+  }
 }

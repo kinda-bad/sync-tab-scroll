@@ -66,7 +66,7 @@
 
   .field-label {
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: var(--text-xs);
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -75,7 +75,7 @@
 
   .field-input {
     font-family: var(--font-mono);
-    font-size: 0.9375rem;
+    font-size: var(--text-lg);
     padding: var(--space-2) var(--space-3);
     background: var(--surface);
     border: 1px solid var(--border);
@@ -102,7 +102,7 @@
 
   .field-error {
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     color: var(--riot);
   }
 </style>

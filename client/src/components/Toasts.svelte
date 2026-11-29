@@ -22,10 +22,8 @@
     display: flex;
     flex-direction: column-reverse;
     gap: var(--space-2);
-    /* Must exceed alphaTab's own internal .at-cursors z-index: 1000 (and
-       this app's lyrics-overlay z-index: 1001, see motifs.css) — toasts
-       have to stay on top of the persistent tab/lyrics engine regardless. */
-    z-index: 1010;
+    /* Over the tab and the lyrics ticker (tokens.css stacking order). */
+    z-index: var(--z-overlay);
     max-width: min(20rem, calc(100vw - 2 * var(--space-4)));
   }
 
@@ -36,6 +34,6 @@
     border-left: 3px solid var(--riot);
     padding: var(--space-3) var(--space-4);
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
+    font-size: var(--text-md);
   }
 </style>

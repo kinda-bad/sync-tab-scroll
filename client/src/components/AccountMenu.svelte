@@ -53,7 +53,7 @@
 <style>
   .account-name {
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     color: var(--ink-dim);
     max-width: 8rem;
     overflow: hidden;
@@ -69,7 +69,7 @@
     border: none;
     padding: 0;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     text-transform: uppercase;
     letter-spacing: 0.1em;
     color: var(--ink-dim);

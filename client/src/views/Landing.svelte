@@ -134,7 +134,7 @@
 
   .landing-tagline {
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     text-transform: uppercase;
     letter-spacing: 0.15em;
     color: var(--riot);
@@ -167,7 +167,7 @@
     border: none;
     padding: 0;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     text-transform: uppercase;
     letter-spacing: 0.1em;
     color: var(--ink-dim);

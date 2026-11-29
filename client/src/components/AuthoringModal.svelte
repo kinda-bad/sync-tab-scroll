@@ -266,7 +266,7 @@
 <style>
   .empty-state {
     color: var(--ink-dim);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
   }
 
   .catalogue-list {
@@ -294,7 +294,7 @@
   /* Same look as TextInput's own label. */
   .file-label {
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: var(--text-xs);
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -314,7 +314,7 @@
 
   .form-error {
     color: var(--hazard);
-    font-size: 0.8125rem;
+    font-size: var(--text-md);
   }
 
   .form-actions {
@@ -339,7 +339,7 @@
 
   .song-status {
     color: var(--ink-dim);
-    font-size: 0.8125rem;
+    font-size: var(--text-md);
   }
 
   .owners-list {
@@ -347,13 +347,13 @@
     margin: 0;
     padding: 0;
     font-family: var(--font-mono);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
     color: var(--ink);
   }
 
   .invite-link {
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     background: var(--surface);
     border: 1px solid var(--border);
     color: var(--ink);

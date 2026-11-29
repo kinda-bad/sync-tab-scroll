@@ -263,7 +263,7 @@
   .section-label {
     display: block;
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: var(--text-xs);
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -290,7 +290,7 @@
 
   .song-name {
     font-family: var(--font-display);
-    font-size: 1.25rem;
+    font-size: var(--text-xl);
     margin: 0;
   }
 
@@ -315,7 +315,7 @@
   .match-count {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     color: var(--ink-dim);
   }
 

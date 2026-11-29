@@ -63,7 +63,7 @@
     transform: translate(-50%, -100%);
     white-space: nowrap;
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: var(--text-xs);
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -72,8 +72,7 @@
     background: var(--bg);
     color: var(--ink);
     pointer-events: none;
-    /* Above alphaTab's .at-cursors (inline z-index: 1000) and the lyrics
-       ticker (1001, motifs.css). */
-    z-index: 1200;
+    /* Over everything interactive, the Bar included (tokens.css). */
+    z-index: var(--z-tooltip);
   }
 </style>

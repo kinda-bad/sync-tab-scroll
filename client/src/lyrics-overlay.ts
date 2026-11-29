@@ -70,12 +70,12 @@ export function createLyricsOverlay(
   overlay.className = 'lyrics-overlay';
   // T006 (feedback F007): the step's rem value is no longer set inline
   // (an inline custom property would beat any media query) — the step is
-  // carried as a data attribute and motifs.css maps it to a rem value,
+  // carried as a data attribute and lyrics.css maps it to a rem value,
   // with a >=1024px desktop override scaling the four steps up ~1.75x.
   overlay.dataset.lyricsSize = get(lyricsTickerFontSize);
   // T005 (lyrics-ticker-position-preference): the ticker fixes to the top
   // or bottom of the viewport per the personal preference — a class toggle
-  // (motifs.css `.lyrics-overlay--top`), bottom being the class-less default.
+  // (lyrics.css `.lyrics-overlay--top`), bottom being the class-less default.
   overlay.classList.toggle('lyrics-overlay--top', get(lyricsTickerPosition) === 'top');
   // Show lyrics (Settings › Lyrics): hidden from the first paint when off.
   if (!get(lyricsVisible)) overlay.style.display = 'none';
@@ -213,7 +213,7 @@ export function createLyricsOverlay(
       (el.querySelector('.lyrics-measure-marker-number') as HTMLElement).style.display = measureMarkers.barNumber ? '' : 'none';
     });
     placeholder.style.display = sung ? 'none' : '';
-    // Bar numbers sit in their own rail above the words (motifs.css), which
+    // Bar numbers sit in their own rail above the words (lyrics.css), which
     // the strip only makes room for while they're shown.
     overlay.classList.toggle('lyrics-overlay--bar-numbers', measureMarkers.barNumber);
   }

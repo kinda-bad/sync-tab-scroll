@@ -6,6 +6,7 @@ import { loadAccount } from './account';
 import { __getPlaybackPositionForE2E } from './playback-engine';
 import './styles/tokens.css';
 import './styles/motifs.css';
+import './styles/alphatab.css';
 import './lyrics.css';
 import './styles/horizontal-view.css';
 

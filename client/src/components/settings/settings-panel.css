@@ -7,7 +7,7 @@
 .settings-panel .section-label {
   display: block;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -22,7 +22,7 @@
 .settings-panel .sub-label {
   display: block;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-dim);
@@ -37,14 +37,14 @@
   padding: 0 var(--space-1);
   border: 1px solid var(--border);
   border-radius: 2px;
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   vertical-align: middle;
 }
 
 .settings-panel .hint {
   color: var(--ink-dim);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .settings-panel .control-row {
@@ -71,7 +71,7 @@
 /* A small visible field label in front of an input ("Measure"). */
 .settings-panel .field-label {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-dim);

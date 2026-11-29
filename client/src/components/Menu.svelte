@@ -238,16 +238,16 @@
 <style>
   /* Desktop: a side panel from just under the hazard strip down to the
      Bar's real top (--bar-height-live), so the Bar's transport is never
-     under it. z-index 1005: above the lyrics strip (1001), below modals,
-     toasts and the connection banner (1010), so a start-negotiation modal
-     or a toast is never hidden behind it. */
+     under it. Above the lyrics strip, below modals, toasts and the
+     connection banner, so a start-negotiation modal or a toast is never
+     hidden behind it (tokens.css stacking order). */
   .menu {
     position: fixed;
     top: 0.75rem;
     right: 0;
     bottom: var(--bar-height-live, var(--bar-height));
     width: min(38rem, calc(100vw - 4rem));
-    z-index: 1005;
+    z-index: var(--z-menu);
     display: flex;
     flex-direction: column;
     background: var(--surface);
@@ -255,12 +255,12 @@
     box-shadow: -0.5rem 0 1.5rem rgba(0, 0, 0, 0.35);
   }
 
-  /* Phone: a full page over everything, the Bar (1100) included; below
-     the Tooltip (1200). */
+  /* Phone: a full page over everything, the Bar included; below the
+     Tooltip. */
   .menu.phone {
     inset: 0;
     width: auto;
-    z-index: 1150;
+    z-index: var(--z-menu-phone);
     border-left: none;
     box-shadow: none;
   }
@@ -281,7 +281,7 @@
     flex: 1;
     margin: 0;
     font-family: var(--font-display);
-    font-size: 1.25rem;
+    font-size: var(--text-xl);
     font-weight: 400;
     letter-spacing: 0.02em;
   }
@@ -303,7 +303,7 @@
   }
 
   .menu-close {
-    font-size: 1.5rem;
+    font-size: var(--text-2xl);
     line-height: 1;
   }
 
@@ -361,7 +361,7 @@
     border-left: 3px solid transparent;
     color: var(--ink);
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
+    font-size: var(--text-md);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -380,7 +380,7 @@
 
   .menu.phone .section-button {
     min-height: 3.25rem;
-    font-size: 0.9375rem;
+    font-size: var(--text-lg);
     border-bottom: 1px solid var(--border);
   }
 
@@ -414,7 +414,7 @@
     border: 1px solid var(--border);
     color: var(--ink);
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
