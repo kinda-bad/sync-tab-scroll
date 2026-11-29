@@ -701,7 +701,7 @@ test('a session audio-source switch rebuilds the engine as a backing-track playe
 /**
  * T022 (regression guard for the T019-surfaced wiring gap): the recording-
  * mode free-run in `correctDrift` (T004) is reached from production only if
- * `ensurePlaybackEngine`'s real clientStore subscription passes
+ * the engine's real clientStore subscription (now `bindSessionSync`) passes
  * `isBackingParticipant`. Before the fix, `playback-engine.ts` called
  * `correctDrift` with 4 args, so `isBackingParticipant` was always undefined
  * in production and a recording-mode participant seek-chased the notated-tempo

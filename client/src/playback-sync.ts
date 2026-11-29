@@ -197,7 +197,7 @@ export function correctDrift(
   // alphaTab emits a late seek event after a Stop's pause() that lands the
   // cursor somewhere else, and only re-checking puts it back. The host's own
   // click is kept from snapping back by the caller passing its clicked tick
-  // as the target until the server echoes it (playback-engine.ts).
+  // as the target until the server echoes it (session-sync-binding.ts).
   if (
     playbackState.status === 'stopped' &&
     !spotlightHoldingTick &&

@@ -166,7 +166,7 @@
   $: ({ ready: readyNow, total: totalCount } = session ? readyCount(session) : { ready: 0, total: 0 });
   // Aggregate readiness in the Lobby; once actually playing the hazard
   // strip tracks real song position via playbackProgress (playback-progress.ts)
-  // (playback-engine.ts's playerPositionChanged subscription).
+  // (written by playback-engine.ts on each playerPositionChanged).
   $: barProgress = $clientStore.view === 'playback' ? $playbackProgress : totalCount > 0 ? readyNow / totalCount : 0;
 
   // The Lobby's status line beside the join code (feedback-lobby-info-

@@ -45,7 +45,7 @@
     (window as unknown as { __getEngineState: () => unknown }).__getEngineState = () => __getEngineStateForTesting();
     // Test-only: exposes the real clientStore so a CT test can drive
     // isHost/playbackState.status without a real WS server — the reporter
-    // timer under test (playback-engine.ts) reads this store directly.
+    // timer under test (session-sync-binding.ts) reads this store directly.
     (window as unknown as { __clientStore: typeof clientStore }).__clientStore = clientStore;
     (window as unknown as { __playbackProgress: typeof playbackProgress }).__playbackProgress = playbackProgress;
     // Test-only hook for T007's render-race repro (tasks-session-lifecycle-836f.md):

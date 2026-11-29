@@ -112,7 +112,7 @@ export function createLyricsOverlay(
 
   // Measure markers (T003, ui.md "Measure markers" preference): inserted
   // into `track`'s child sequence at the correct tick-sorted position
-  // relative to the syllable spans — mirroring playback-engine.ts's
+  // relative to the syllable spans — mirroring full-lyrics-sheet.ts's
   // gap-dot/gap-drain insertion pattern for the full lyric sheet, applied
   // here to the ticker. Deliberately NOT added to `flat`/`spans`: those
   // arrays stay syllable-only so activeIndex/updateActiveSyllable/
