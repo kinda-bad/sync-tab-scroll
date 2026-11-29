@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { applyTheme, loadStoredTheme, persistTheme } from '../theme';
+  import { applyTheme, startDocumentTheme, themePreference } from '../theme';
 
   onMount(() => {
     (
       window as unknown as {
-        __theme: { applyTheme: typeof applyTheme; loadStoredTheme: typeof loadStoredTheme; persistTheme: typeof persistTheme };
+        __theme: { applyTheme: typeof applyTheme; startDocumentTheme: typeof startDocumentTheme; themePreference: typeof themePreference };
       }
-    ).__theme = { applyTheme, loadStoredTheme, persistTheme };
+    ).__theme = { applyTheme, startDocumentTheme, themePreference };
   });
 </script>
 

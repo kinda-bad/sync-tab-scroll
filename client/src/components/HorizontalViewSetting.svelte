@@ -2,17 +2,17 @@
   // Personal, this-device-only (ui.md Settings View tab, feature
   // horizontal-scroll-view). One self-contained row so the Settings modal
   // only has to place it. Flipping it rebuilds this participant's engine in
-  // the other layout (App.svelte reacts to horizontalViewStore).
+  // the other layout (App.svelte reacts to the horizontalView preference).
   import Button from './Button.svelte';
-  import { horizontalViewStore, persistHorizontalView } from '../horizontal-view-preference';
+  import { horizontalView } from '../preferences';
 </script>
 
 <span class="section-label">Horizontal view</span>
 <div class="control-row">
   <Button
-    variant={$horizontalViewStore ? 'riot' : 'ghost'}
-    label={$horizontalViewStore ? 'Horizontal view: On' : 'Horizontal view: Off'}
-    onclick={() => persistHorizontalView(!$horizontalViewStore)}
+    variant={$horizontalView ? 'riot' : 'ghost'}
+    label={$horizontalView ? 'Horizontal view: On' : 'Horizontal view: Off'}
+    onclick={() => horizontalView.set(!$horizontalView)}
   />
 </div>
 <p class="hint">One long line of tab scrolling past a fixed playhead, with the lyrics above it. Only your view changes.</p>

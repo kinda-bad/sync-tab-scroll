@@ -6,29 +6,26 @@
   import { clientStore } from '../../store';
   import Button from '../Button.svelte';
   import HorizontalViewSetting from '../HorizontalViewSetting.svelte';
-  import { applyTheme, loadStoredTheme, persistTheme, type StoredTheme } from '../../theme';
-  import { barsPerRowStore, persistBarsPerRow } from '../../bars-per-row-preference';
+  import { themePreference, type Theme } from '../../theme';
+  import { barsPerRow } from '../../preferences';
 
   $: session = $clientStore.session;
   $: wsClient = $clientStore.wsClient;
   $: isHost = session?.hostId === $clientStore.selfParticipantId;
 
-  let theme: StoredTheme = loadStoredTheme() ?? 'dark';
   const THEME_FAMILIES = ['riot', 'cyberpunk', 'mono'] as const;
   type ThemeFamily = (typeof THEME_FAMILIES)[number];
   const THEME_FAMILY_LABELS: Record<ThemeFamily, string> = { riot: 'Riot', cyberpunk: 'Cyberpunk', mono: 'Mono' };
 
   // Two orthogonal controls (ui.md Preferences, brand.md Themes) combine
-  // into the one flat `StoredTheme`/`data-theme` value `theme.ts` actually
-  // persists and `applyTheme()` consumes — derived from it on mount/every
-  // change, never a second source of truth (constitution Principle I).
-  $: themeFamily = (theme.startsWith('cyberpunk') ? 'cyberpunk' : theme.startsWith('mono') ? 'mono' : 'riot') as ThemeFamily;
-  $: themeMode = (theme.endsWith('dark') ? 'dark' : 'light') as 'dark' | 'light';
+  // into the one flat `Theme`/`data-theme` value, the theme preference
+  // (theme.ts) — derived from it, never a second source of truth
+  // (constitution Principle I). The document and the live tab follow it.
+  $: themeFamily = ($themePreference.startsWith('cyberpunk') ? 'cyberpunk' : $themePreference.startsWith('mono') ? 'mono' : 'riot') as ThemeFamily;
+  $: themeMode = ($themePreference.endsWith('dark') ? 'dark' : 'light') as 'dark' | 'light';
 
   function setTheme(family: ThemeFamily, mode: 'dark' | 'light'): void {
-    theme = family === 'riot' ? mode : (`${family}-${mode}` as StoredTheme);
-    applyTheme(theme);
-    persistTheme(theme);
+    themePreference.set(family === 'riot' ? mode : (`${family}-${mode}` as Theme));
   }
 
   // A dropdown listing every theme (feedback-settings-playback-and-view-
@@ -51,15 +48,15 @@
   const BARS_PER_ROW_OPTIONS = [3, 4, 5, 6];
   $: following = session?.hostBarsPerRow ?? null;
   $: followingHost = !isHost && following !== null;
-  $: shownBarsPerRow = followingHost ? following!.barsPerRow : $barsPerRowStore;
+  $: shownBarsPerRow = followingHost ? following!.barsPerRow : $barsPerRow;
 
   function setBarsPerRow(n: number | null) {
-    persistBarsPerRow(n);
+    barsPerRow.set(n);
     if (isHost && following !== null) wsClient?.send({ type: 'bars-per-row-set', hostBarsPerRow: { barsPerRow: n } });
   }
 
   function toggleEveryoneFollows() {
-    wsClient?.send({ type: 'bars-per-row-set', hostBarsPerRow: following === null ? { barsPerRow: $barsPerRowStore } : null });
+    wsClient?.send({ type: 'bars-per-row-set', hostBarsPerRow: following === null ? { barsPerRow: $barsPerRow } : null });
   }
 
   const barsLabel = (n: number | null) => (n === null ? 'Auto' : `${n} bars per row`);

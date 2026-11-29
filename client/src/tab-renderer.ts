@@ -4,15 +4,8 @@ import { darkTabColors, lightTabColors, cyberpunkDarkTabColors, cyberpunkLightTa
 import { tabScaleForViewportWidth } from './tab-scale';
 import { createHorizontalScrollHandler } from './horizontal-scroll-handler';
 import { createVerticalScrollHandler } from './vertical-scroll-handler';
+import type { Theme } from './theme';
 
-/** Every `data-theme` value (brand.md, Themes): riot keeps the bare `dark`/`light`. */
-export const THEMES = ['dark', 'light', 'cyberpunk-dark', 'cyberpunk-light', 'mono-dark', 'mono-light'] as const;
-export type Theme = (typeof THEMES)[number];
-
-/** The one validity check for a stored or document `data-theme` value, shared by theme.ts and playback-engine.ts. */
-export function isTheme(value: unknown): value is Theme {
-  return (THEMES as readonly unknown[]).includes(value);
-}
 
 export interface TabRendererOptions {
   container: HTMLElement;
@@ -32,7 +25,7 @@ export interface TabRendererOptions {
   /** Tick↔recording-time anchors applied via `Score.applyFlatSyncPoints()`; used only in backing-track mode. */
   syncPoints?: FlatSyncPoint[];
   /**
-   * Effective bars per row at construction (bars-per-row-preference.ts's
+   * Effective bars per row at construction (preferences.ts's
    * `effectiveBarsPerRow`): the host's own value while everyone follows the
    * host (`Session.hostBarsPerRow`), the participant's own otherwise;
    * `null`/omitted means alphaTab's native auto-wrap. Later changes apply

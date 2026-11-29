@@ -24,7 +24,6 @@ beforeEach(() => {
     engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,
-    lyricsOverlayVisible: true,
     connectionStatus: 'connected',
   });
 });
@@ -76,7 +75,6 @@ describe('startSessionPersistence', () => {
       engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,
-      lyricsOverlayVisible: true,
       connectionStatus: 'connected',
     });
 

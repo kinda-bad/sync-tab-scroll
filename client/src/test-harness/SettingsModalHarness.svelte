@@ -5,6 +5,7 @@
   import Menu from '../components/Menu.svelte';
   import { clientStore } from '../store';
   import { barTickMap, type BarTickMap } from '../bar-tick';
+  import { startDocumentTheme } from '../theme';
   import type { WsClient } from '../ws-client';
   import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 
@@ -32,6 +33,9 @@
       engineReady: false,
       connectionStatus: 'connected',
     });
+
+    // main.ts's bootstrap: the document palette follows the theme preference.
+    return startDocumentTheme();
   });
 </script>
 

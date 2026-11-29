@@ -139,7 +139,6 @@ describe('ws-client self-removal detection', () => {
       engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,
-      lyricsOverlayVisible: true,
       connectionStatus: 'connected',
     });
 
@@ -173,7 +172,6 @@ describe('ws-client self-removal detection', () => {
       engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,
-      lyricsOverlayVisible: true,
       connectionStatus: 'connecting',
     });
 
@@ -195,7 +193,6 @@ describe('ws-client self-removal detection', () => {
       engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,
-      lyricsOverlayVisible: true,
       connectionStatus: 'connected',
     });
 

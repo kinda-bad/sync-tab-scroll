@@ -7,7 +7,7 @@
   import { partDisplayNames } from '../part-display-name';
   import { activationKeyError } from '../input-validation';
   import { filterSongs, normalizeForSearch } from '../song-search';
-  import { loadCollapsedCatalogues, persistCollapsedCatalogues } from '../collapsed-catalogues-preference';
+  import { collapsedCatalogues } from '../preferences';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
   export let open: boolean;
@@ -85,15 +85,14 @@
 
   // Collapsed catalogue sections (F002), remembered per browser. Every
   // section starts expanded until the user collapses it.
-  let collapsed = loadCollapsedCatalogues();
   function handleSectionToggle(catalogueId: string, open: boolean) {
     // A search force-opens sections; that isn't the user's choice.
     if (searching) return;
-    if (open === !collapsed.has(catalogueId)) return;
-    collapsed = new Set(collapsed);
-    if (open) collapsed.delete(catalogueId);
-    else collapsed.add(catalogueId);
-    persistCollapsedCatalogues(collapsed);
+    if (open === !$collapsedCatalogues.has(catalogueId)) return;
+    const next = new Set($collapsedCatalogues);
+    if (open) next.delete(catalogueId);
+    else next.add(catalogueId);
+    collapsedCatalogues.set(next);
   }
 
   $: playbackActive = session?.playbackState.status !== undefined && session.playbackState.status !== 'stopped';
@@ -191,7 +190,7 @@
               <details
                 class="catalog-section"
                 data-testid="catalog-section"
-                open={searching || !collapsed.has(group.catalogue.id)}
+                open={searching || !$collapsedCatalogues.has(group.catalogue.id)}
                 on:toggle={(e) => handleSectionToggle(group.catalogue.id, e.currentTarget.open)}
               >
                 <summary class="section-label catalog-heading" data-testid="catalog-heading">

@@ -97,8 +97,7 @@ test('the View tab holds two orthogonal theme controls, for any participant', as
 // tabs-5d21 F003) and the light/dark toggle, computing one of 6 flat
 // `data-theme` values. Each control must act independently of the other,
 // and the combined value must persist across a simulated reload
-// (re-reading localStorage, same as theme.ts's own
-// loadStoredTheme/persistTheme round-trip).
+// (re-reading localStorage, through theme.ts's own themePreference).
 // ---------------------------------------------------------------------------
 
 const THEME_COMBINATIONS: Array<{ family: 'Riot' | 'Cyberpunk' | 'Mono'; mode: 'Dark' | 'Light'; expected: string }> = [
@@ -113,10 +112,8 @@ const THEME_COMBINATIONS: Array<{ family: 'Riot' | 'Cyberpunk' | 'Mono'; mode: '
 for (const { family, mode, expected } of THEME_COMBINATIONS) {
   test(`selecting theme=${family} + mode=${mode} produces data-theme='${expected}' and persists it`, async ({ mount, page }) => {
     // Start from a known baseline (riot/dark). Also set `data-theme`
-    // directly, mirroring main.ts's own bootstrap (`applyTheme(
-    // loadStoredTheme() ?? 'dark')` runs before any view mounts in the real
-    // app) — the modal itself never calls `applyTheme` on mount, only in
-    // response to a change.
+    // directly, as main.ts's own bootstrap (`startDocumentTheme()`) does
+    // before any view mounts in the real app.
     await page.evaluate(() => {
       localStorage.setItem('sync-tab-scroll:theme', 'dark');
       document.documentElement.dataset.theme = 'dark';
@@ -313,9 +310,10 @@ test('Audio tab: any participant sees separate visual and audible metronome togg
   await group.getByRole('button', { name: 'Visual: Off' }).click();
   await expect(group.getByRole('button', { name: 'Visual: On' })).toBeVisible();
   await expect(group.getByRole('button', { name: 'Audible: Off' })).toBeVisible();
+  // Only the changed setting is written; the other keeps reading its default.
   expect(await page.evaluate(() => [localStorage.getItem('sync-tab-scroll:metronome-visual'), localStorage.getItem('sync-tab-scroll:metronome-audible')])).toEqual([
     'on',
-    'off',
+    null,
   ]);
 
   await group.getByRole('button', { name: 'Audible: Off' }).click();
@@ -382,7 +380,8 @@ test('Lyrics tab: Measure markers has separate bar line and bar number toggles, 
     localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-line'),
     localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-number'),
   ]);
-  expect(stored).toEqual(['on', 'off']);
+  // Only the changed setting is written; the other keeps reading its default.
+  expect(stored).toEqual(['on', null]);
 
   await component.getByRole('button', { name: 'Bar numbers: Off' }).click();
   await expect(component.getByRole('button', { name: 'Bar numbers: On' })).toBeVisible();
@@ -466,10 +465,10 @@ test('Tracks tab: a mute toggle renders per available part, reflecting stored mu
 
 /**
  * T005 (tasks-part-mute-toggle-f0d4.md): confirms the click handler
- * actually calls persistTrackMute (not just local component state) —
- * loadStoredTrackMute must reflect the new value after a toggle click.
+ * actually persists the mute (not just local component state) — the stored
+ * key must reflect the new value after a toggle click.
  */
-test('Tracks tab: clicking a mute toggle persists via track-mute-preference (round-trips through loadStoredTrackMute)', async ({ mount, page }) => {
+test('Tracks tab: clicking a mute toggle persists the mute preference', async ({ mount, page }) => {
   const session = baseSession({
     selectedSong: 'creep',
     availableParts: [{ trackIndex: 0, instrumentName: 'Lead Guitar' }],
@@ -551,10 +550,10 @@ test('Tracks tab: each part renders in its own row', async ({ mount, page }) => 
 /**
  * T005 (tasks-settings-personal-prefs-bundle-ed57): a "Solo" button per
  * part row — clicking it mutes every other part while leaving the soloed
- * one unmuted, via the same track-mute-preference.ts persistence as the
+ * one unmuted, via the same per-song+track mute preference as the
  * ordinary mute toggles (no separate "solo" concept).
  */
-test('Tracks tab: clicking "Solo" on a part mutes every other part, leaves it unmuted, and persists via track-mute-preference', async ({
+test('Tracks tab: clicking "Solo" on a part mutes every other part, leaves it unmuted, and persists the mute preference', async ({
   mount,
   page,
 }) => {

@@ -1,34 +1,35 @@
 import type { AlphaTabApi } from '@coderline/alphatab';
+import type * as at from '@coderline/alphatab';
 import type { Syllable } from './lyrics-beat-walk';
 import type { MeasureBoundary } from './lyrics-gap-timing';
-import { loadStoredLyricsTickerFontSize, type LyricsTickerFontSize } from './lyrics-ticker-font-size-preference';
-import { loadStoredLyricsTickerPosition, type LyricsTickerPosition } from './lyrics-ticker-position-preference';
-import { anyMeasureMarker, loadStoredMeasureMarkers, type MeasureMarkers } from './lyrics-measure-markers-preference';
+import { get } from 'svelte/store';
 import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
+import { lastIndexAtOrBefore } from './last-index-at-or-before';
+import { onChange } from './persisted';
 import {
-  loadStoredLyricsTickerAnchor,
-  loadStoredLyricsTickerScroll,
+  anyMeasureMarker,
+  lyricsTickerAnchor,
+  lyricsTickerFontSize,
+  lyricsTickerPosition,
+  lyricsTickerScroll,
+  lyricsVisible,
+  measureMarkers as measureMarkersPreference,
   type LyricsTickerAnchor,
   type LyricsTickerScroll,
-} from './lyrics-ticker-motion-preference';
+} from './preferences';
 
+/**
+ * A lyrics display the engine mounted: the in-tab ticker, or either
+ * horizontal lyrics band. Each follows its own preferences (preferences.ts)
+ * by subscribing to them, so the only thing its owner does is tear it down.
+ */
 export interface LyricsOverlay {
-  setVisible(visible: boolean): void;
-  setFontSize(size: LyricsTickerFontSize): void;
-  setPosition(position: LyricsTickerPosition): void;
-  /** Which parts of each measure marker are drawn: the bar line and the bar number (ui.md "Measure markers"). */
-  setMeasureMarkers(markers: MeasureMarkers): void;
-  setAnchor(anchor: LyricsTickerAnchor): void;
-  setScroll(scroll: LyricsTickerScroll): void;
   destroy(): void;
 }
 
 export interface LyricsOverlayOptions {
   /** Measure-boundary tick data (lyrics-gap-timing.ts's playbackMeasureBoundaries), for the "Measure markers" preference (T003/T004). Omitted/empty means no markers ever render. */
   measures?: MeasureBoundary[];
-  /** Initial anchor / scroll style (lyrics-ticker-scroll-modes); omitted means the stored personal preference. */
-  anchor?: LyricsTickerAnchor;
-  scroll?: LyricsTickerScroll;
 }
 
 /**
@@ -60,8 +61,8 @@ export function createLyricsOverlay(
   // The song's own lines (lyrics-ticker-scroll-modes whole-line mode):
   // line index of each syllable in `flat`.
   const lineOf: number[] = lines.flatMap((line, li) => line.map(() => li));
-  let anchor: LyricsTickerAnchor = options.anchor ?? loadStoredLyricsTickerAnchor();
-  let scroll: LyricsTickerScroll = options.scroll ?? loadStoredLyricsTickerScroll();
+  let anchor: LyricsTickerAnchor = get(lyricsTickerAnchor);
+  let scroll: LyricsTickerScroll = get(lyricsTickerScroll);
   // The line whole-line mode shows: the active syllable's, or the next one's
   // from the start of an empty bar.
   let shownLine = 0;
@@ -71,11 +72,13 @@ export function createLyricsOverlay(
   // (an inline custom property would beat any media query) — the step is
   // carried as a data attribute and motifs.css maps it to a rem value,
   // with a >=1024px desktop override scaling the four steps up ~1.75x.
-  overlay.dataset.lyricsSize = loadStoredLyricsTickerFontSize();
+  overlay.dataset.lyricsSize = get(lyricsTickerFontSize);
   // T005 (lyrics-ticker-position-preference): the ticker fixes to the top
   // or bottom of the viewport per the personal preference — a class toggle
   // (motifs.css `.lyrics-overlay--top`), bottom being the class-less default.
-  overlay.classList.toggle('lyrics-overlay--top', loadStoredLyricsTickerPosition() === 'top');
+  overlay.classList.toggle('lyrics-overlay--top', get(lyricsTickerPosition) === 'top');
+  // Show lyrics (Settings › Lyrics): hidden from the first paint when off.
+  if (!get(lyricsVisible)) overlay.style.display = 'none';
   function applyModeClasses(): void {
     overlay.classList.toggle('lyrics-overlay--glide', scroll === 'glide');
     overlay.classList.toggle('lyrics-overlay--line', scroll === 'line');
@@ -157,7 +160,7 @@ export function createLyricsOverlay(
     return flat.some((s) => s.tickPosition >= measure.tick && s.tickPosition < end);
   });
 
-  let measureMarkers = loadStoredMeasureMarkers();
+  let measureMarkers = get(measureMarkersPreference);
 
   // Smooth (glide) mode, the default (lyrics-ticker-scroll-modes, user
   // 2026-11-28: "make the lyrics ticker on the original view use the same
@@ -180,7 +183,6 @@ export function createLyricsOverlay(
         overlay,
         { unit: 'tick', measures },
       );
-      glideBand.setMeasureMarkers(measureMarkers);
       glidePlayhead = document.createElement('div');
       glidePlayhead.className = 'lyrics-glide-playhead';
       overlay.appendChild(glidePlayhead);
@@ -324,11 +326,7 @@ export function createLyricsOverlay(
   // the shared walk's tie/dedup logic — see T003's task note for where
   // the investigation was left off.
   function updateActiveSyllable(tickPosition: number): void {
-    let index = -1;
-    for (let i = 0; i < flat.length; i++) {
-      if (flat[i].tickPosition <= tickPosition) index = i;
-      else break;
-    }
+    const index = lastIndexAtOrBefore(flat, (s) => s.tickPosition, tickPosition);
     updateCurrentMeasure(tickPosition);
     if (index !== activeIndex) {
       if (activeIndex < 0 && index >= 0) {
@@ -362,11 +360,7 @@ export function createLyricsOverlay(
   // (ui.md "Measure markers"). Measures are in playback order, so a
   // repeated measure's own marker for this pass is the one marked.
   function updateCurrentMeasure(tickPosition: number): void {
-    let index = -1;
-    for (let i = 0; i < measures.length; i++) {
-      if (measures[i].tick <= tickPosition) index = i;
-      else break;
-    }
+    const index = lastIndexAtOrBefore(measures, (m) => m.tick, tickPosition);
     if (index === currentMeasure) return;
     if (currentMeasure >= 0) markerEls[currentMeasure].classList.remove('lyrics-measure-marker--current');
     if (index >= 0) markerEls[index].classList.add('lyrics-measure-marker--current');
@@ -383,7 +377,7 @@ export function createLyricsOverlay(
   // Idle in glide mode: the band follows playback on its own. On leaving
   // glide mode the strip catches up from the player's current tick.
   let lastTick: number | null = null;
-  const handler = (e: { currentTick: number }) => {
+  const handler = (e: at.synth.PositionChangedEventArgs) => {
     lastTick = e.currentTick;
     if (scroll !== 'glide') updateActiveSyllable(e.currentTick);
   };
@@ -436,42 +430,46 @@ export function createLyricsOverlay(
   reserveObserver.observe(overlay);
   applyReserve();
 
-  return {
-    setVisible(visible: boolean) {
+  // Each preference this strip follows (Settings › Lyrics), applied live.
+  const unsubscribers = [
+    onChange(lyricsVisible, (visible) => {
       overlay.style.display = visible ? '' : 'none';
       applyReserve();
-    },
-    setFontSize(size: LyricsTickerFontSize) {
+    }),
+    onChange(lyricsTickerFontSize, (size) => {
       overlay.dataset.lyricsSize = size;
-    },
-    setPosition(position: LyricsTickerPosition) {
+    }),
+    onChange(lyricsTickerPosition, (position) => {
       overlay.classList.toggle('lyrics-overlay--top', position === 'top');
       // The strip's pixel geometry moved — recenter against the new rect.
       centerActiveSyllable();
       applyReserve();
-    },
-    setAnchor(value: LyricsTickerAnchor) {
+    }),
+    onChange(lyricsTickerAnchor, (value) => {
       anchor = value;
       applyModeClasses();
       centerActiveSyllable();
-    },
-    setScroll(value: LyricsTickerScroll) {
+    }),
+    onChange(lyricsTickerScroll, (value) => {
       scroll = value;
       applyModeClasses();
       applyGlide();
       if (scroll !== 'glide' && lastTick !== null) updateActiveSyllable(lastTick);
       applyVisibility();
       centerActiveSyllable();
-    },
-    setMeasureMarkers(markers: MeasureMarkers) {
+    }),
+    onChange(measureMarkersPreference, (markers) => {
       measureMarkers = markers;
-      glideBand?.setMeasureMarkers(markers);
       applyVisibility();
       // Markers change the track's widths, and an empty bar centers on its
       // marker only while markers are shown.
       centerActiveSyllable();
-    },
+    }),
+  ];
+
+  return {
     destroy() {
+      for (const unsubscribe of unsubscribers) unsubscribe();
       glideBand?.destroy();
       api.playerPositionChanged.off(handler);
       window.removeEventListener('resize', resizeHandler);

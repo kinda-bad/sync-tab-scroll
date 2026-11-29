@@ -312,8 +312,8 @@ F001–F003):
   and screen reader support come with it) with a chevron and a visible
   focus ring. Sections start expanded. Which ones this browser has
   collapsed is remembered per device in localStorage
-  (`client/src/collapsed-catalogues-preference.ts`, same pattern as the
-  other client-local preferences); the server doesn't know about it. A
+  (`client/src/preferences.ts` `collapsedCatalogues`, a persisted
+  preference like the others); the server doesn't know about it. A
   lone, ungrouped catalog has a plain "Catalog" heading and no toggle.
 - **Search (F003).** A "Search songs" box above the list, for everyone
   (non-hosts can browse too). A song stays visible when its title or
@@ -508,6 +508,19 @@ view — the theme toggle in particular needs to be reachable regardless of
 whether playback has started. `SettingsModal.svelte` now renders just the
 one section the Menu asks for (its name predates the Menu; renaming it
 waits on the parallel settings tidy-up).
+
+**Personal settings are persisted-preference stores.** Every personal,
+this-device-only setting below (theme, bars per row, horizontal view, the
+lyrics ticker's settings, the metronome, part mutes, and the song list's
+collapsed sections) is one `persisted()` store (`client/src/persisted.ts`;
+the stores themselves are in `client/src/preferences.ts`, the theme in
+`client/src/theme.ts`), per constitution Principle I. The store is the
+value's only source: a control sets it, which saves it, and whatever
+depends on it (the live engine, the lyrics ticker and band, the document
+palette, App.svelte) subscribes and follows, so nothing pairs a save with
+an apply. Each keeps the storage key and format it has always had, so
+stored settings carry over, and storage access is guarded the same way
+for all of them (blocked or full storage keeps the value for the visit).
 
 **Organized by what you're trying to do** (`settings-menu-reorganization`,
 user 2026-11-27: "pick categories and tabs that actually make sense and
@@ -717,14 +730,15 @@ The tabs in detail:
     feedback-settings-playback-and-view-tabs-5d21 F003 replaced the old
     button that cycled through them) and the separate dark/light toggle, combining into one of six `data-theme`
     values (`dark`, `light`, `cyberpunk-dark`, `cyberpunk-light`,
-    `mono-dark`, `mono-light`). Changing either control
-    switches the app's CSS palette and the tab notation's colors
-    together, and both choices persist across a refresh.
+    `mono-dark`, `mono-light`). Changing either control sets the theme
+    preference (`themePreference`), which the app's CSS palette
+    (`startDocumentTheme`) and the live tab notation both follow, so they
+    switch together, and both choices persist across a refresh.
   - **Bars per row** (feedback-settings-playback-and-view-tabs-5d21 F004;
     replaced the "Just you" / "For everyone" pair): **one** labeled
     `role="group"` ("Bars per row") of "Auto" plus a small set of fixed
     counts (3–6), visible to **every** participant, setting your own
-    layout: persisted client-side (`client/src/bars-per-row-preference.ts`,
+    layout: persisted client-side (`preferences.ts` `barsPerRow`,
     default **Auto**, stored meaning unchanged so no migration) and applied
     to the live tab at once (alphaTab's `settings.display.barsPerRow`,
     infrastructure.md Tab Rendering). Hint: "Only your tab layout changes."
@@ -745,7 +759,7 @@ The tabs in detail:
       change and turns off when someone else becomes host.
   - **Horizontal view** (`horizontal-scroll-view`): a personal toggle,
     visible to **every** participant, below Bars per row: persisted
-    client-side (`client/src/horizontal-view-preference.ts`, default
+    client-side (`preferences.ts` `horizontalView`, default
     **off**), its own self-contained row (`HorizontalViewSetting.svelte`).
     On, this participant's Playback View switches to the side-scrolling
     layout (Playback View, "Horizontal view" below) at once, rebuilding the
@@ -757,9 +771,10 @@ The tabs in detail:
   - **Show lyrics** (menu-consolidation): the in-tab lyrics ticker on or
     off, "Lyrics: On" / "Lyrics: Off", first in the section. Was the Bar's
     lyrics toggle. Personal, this device only, as before; now persisted
-    (`client/src/lyrics-visible-preference.ts`, key
-    `sync-tab-scroll:lyrics-visible`, default on), and applied when an
-    engine is built. Before this the toggle lived only in the engine and
+    (`preferences.ts` `lyricsVisible`, key
+    `sync-tab-scroll:lyrics-visible`, default on), which the in-tab ticker
+    and the horizontal view's in-tab band follow from the moment they're
+    built (the Lyrics part's own lyrics always show). Before this the toggle lived only in the engine and
     reset to shown on every new engine, so there was no stored
     preference to carry over. Disabled, never absent, when this
     participant has no ticker, with the reason as the hint under it
@@ -778,7 +793,7 @@ The tabs in detail:
   - **Font size**: a personal lyrics ticker font size control, visible to **every**
     participant (not host-gated): four steps — small / medium / large /
     huge — persisted client-side like the theme/Metronome choices
-    (`client/src/lyrics-ticker-font-size-preference.ts`, default
+    (`preferences.ts` `lyricsTickerFontSize`, default
     **medium**, matching the in-tab lyrics overlay's existing fixed size).
     Each step is a clearly noticeable jump from its neighbor, not a subtle
     scale. The steps run in even ratios (about 1.68× each) from small to
@@ -789,7 +804,7 @@ The tabs in detail:
     View, below) — has no effect on the tab-less Lyrics part's full lyric
     sheet, which uses its own fixed reading size.
   - **Position**: a personal lyrics ticker position toggle
-    (`lyrics-ticker-position-preference`), visible to **every**
+    (`preferences.ts` `lyricsTickerPosition`), visible to **every**
     participant (not host-gated): top or bottom of the viewport,
     persisted client-side like the theme/Metronome choices (default
     **bottom**, today's behavior). Applies to the in-tab lyrics overlay
@@ -814,8 +829,8 @@ The tabs in detail:
     since 2026-11-28), "Every syllable", "At the edges" or "One line at a
     time"; Anchor: "Center" (default) or "Left", shown only when Scrolling
     isn't Smooth — each in a labeled `role="group"`, persisted
-    client-side (`client/src/lyrics-ticker-motion-preference.ts`) and
-    applied to the live ticker at once. Hints describe the chosen
+    client-side (`preferences.ts` `lyricsTickerScroll`,
+    `lyricsTickerAnchor`), which the live ticker follows at once. Hints describe the chosen
     scrolling and say Left shows more of what's coming. Behavior:
     Playback View, "Scroll modes", below.
   - **Measure markers**: two personal toggles in one labeled
@@ -824,8 +839,8 @@ The tabs in detail:
     **"Bar numbers"** (the measure's number), each on or off on its own
     (feedback-settings-playback-and-view-tabs-5d21 F005; until then one
     toggle drew both). Persisted client-side
-    (`client/src/lyrics-measure-markers-preference.ts`, both default
-    **off**) and applied to the live ticker at once. They apply wherever
+    (`preferences.ts` `measureBarLine`, `measureBarNumber`, both default
+    **off**), which the live ticker and band follow at once. They apply wherever
     markers are drawn: the in-tab lyrics ticker in every scrolling style
     (the step-by-step strip and Smooth's band) and the horizontal view's
     band (Playback View, below). Bar numbers are drawn smaller than the
@@ -836,7 +851,8 @@ The tabs in detail:
     the lyrics: a line, the bar's number, or both." **Migration**: a part
     with no stored value of its own falls back to the old single toggle,
     so an old "on" shows both and an old "off" shows neither; the next
-    change writes both new values and retires the old key. Has no effect
+    change retires the old key, first writing the other part's migrated
+    value into its own key (`persisted()`'s `legacyKey`). Has no effect
     on the tab-less Lyrics part's full lyric sheet.
 - **Audio**: what you hear. The session's sound first (host), then your
   own mix (personal):
@@ -851,7 +867,8 @@ The tabs in detail:
     (Count-In & Metronome Beat Widget, below) — and **"Audible"** — the
     click, applied to this participant's own alphaTab instance immediately
     (`metronomeVolume`) whether visible or headless. Persisted client-side
-    (`client/src/metronome-preference.ts`, both default **off**); a hint
+    (`preferences.ts` `visualMetronome`, `audibleMetronome`, both default
+    **off**; the live engine follows the audible one); a hint
     makes the scope plain ("Visual pulses the beat widget on every beat;
     Audible plays a click. Only you see and hear your metronome."). **In
     recording mode** the Audible toggle is hidden and replaced by "The
@@ -860,7 +877,8 @@ The tabs in detail:
     ("Visual pulses the beat widget on every beat. Only you see it."). **Migration**: a
     setting with no stored value of its own falls back to the old single
     toggle, so an old "on" keeps both on and an old "off" keeps both off;
-    changing either writes both new values and retires the old key.
+    changing either retires the old key, first writing the other
+    setting's migrated value into its own key.
   - **Tracks**: personal per-part mute controls, visible to **every**
     participant (not host-gated), each part on its own row rather than
     sharing one flex-wrapped row of buttons. **Each part row is exactly one
@@ -1376,7 +1394,7 @@ secondary→primary on 2→3 and 4→1. Two modes sharing the one widget:
 - **Playback mode**: during playback it counts up 1→4 and additionally
   shows the current measure, less prominently than the beat count.
   Personal/per-participant, gated on each participant's own **visual**
-  metronome setting (`metronome-preference.ts`'s `visualMetronomeStore`)
+  metronome setting (`preferences.ts`'s `visualMetronome`)
   — matching that toggle's personal, this-device-only scope. The audible
   click is its own setting and doesn't affect the widget.
 

@@ -23,6 +23,5 @@ export function leaveSession(): void {
     startConfirmationOpen: false,
     hostStartPendingOpen: false,
     connectionStatus: 'connecting',
-    lyricsOverlayVisible: true,
   });
 }

@@ -1,6 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { createLyricsOverlay } from '../lyrics-overlay';
+  import {
+    lyricsTickerAnchor,
+    lyricsTickerFontSize,
+    lyricsTickerPosition,
+    lyricsTickerScroll,
+    lyricsVisible,
+    measureBarLine,
+    measureBarNumber,
+  } from '../preferences';
   import type { Syllable } from '../lyrics-beat-walk';
   import type { AlphaTabApi } from '@coderline/alphatab';
 
@@ -29,7 +38,8 @@
   // preference, as in the app. The scroll style defaults to `constant`
   // here, not the app's `glide` default: these specs drive the
   // step-by-step strip, and glide mode needs a real player (its band is
-  // covered in horizontal-view.ct.spec.ts).
+  // covered in horizontal-view.ct.spec.ts). Both are set as the stored
+  // preference the overlay follows (preferences.ts).
   export let anchor: 'center' | 'left' | undefined = undefined;
   export let scroll: 'glide' | 'constant' | 'edge' | 'line' = 'constant';
 
@@ -50,20 +60,25 @@
       },
     } as unknown as AlphaTabApi;
 
-    const overlay = createLyricsOverlay(fakeApi, lines, container, { measures, anchor, scroll });
+    if (anchor) lyricsTickerAnchor.set(anchor);
+    lyricsTickerScroll.set(scroll);
+    createLyricsOverlay(fakeApi, lines, container, { measures });
 
+    // Each hook sets the preference itself, which the overlay follows.
     (window as unknown as { __drive: (tick: number) => void }).__drive = (tick: number) => handler?.({ currentTick: tick });
-    (window as unknown as { __setVisible: (visible: boolean) => void }).__setVisible = (visible: boolean) => overlay.setVisible(visible);
+    (window as unknown as { __setVisible: (visible: boolean) => void }).__setVisible = (visible: boolean) => lyricsVisible.set(visible);
     (window as unknown as { __setFontSize: (size: string) => void }).__setFontSize = (size: string) =>
-      overlay.setFontSize(size as never);
+      lyricsTickerFontSize.set(size as never);
     // Both parts of every marker at once; the specs that split them set
-    // the preference itself.
-    (window as unknown as { __setMeasureMarkersVisible: (visible: boolean) => void }).__setMeasureMarkersVisible = (visible: boolean) =>
-      overlay.setMeasureMarkers({ barLine: visible, barNumber: visible });
+    // each part's stored key themselves.
+    (window as unknown as { __setMeasureMarkersVisible: (visible: boolean) => void }).__setMeasureMarkersVisible = (visible: boolean) => {
+      measureBarLine.set(visible);
+      measureBarNumber.set(visible);
+    };
     (window as unknown as { __setPosition: (position: string) => void }).__setPosition = (position: string) =>
-      overlay.setPosition(position as never);
-    (window as unknown as { __setAnchor: (anchor: string) => void }).__setAnchor = (value: string) => overlay.setAnchor(value as never);
-    (window as unknown as { __setScroll: (scroll: string) => void }).__setScroll = (value: string) => overlay.setScroll(value as never);
+      lyricsTickerPosition.set(position as never);
+    (window as unknown as { __setAnchor: (anchor: string) => void }).__setAnchor = (value: string) => lyricsTickerAnchor.set(value as never);
+    (window as unknown as { __setScroll: (scroll: string) => void }).__setScroll = (value: string) => lyricsTickerScroll.set(value as never);
   });
 </script>
 

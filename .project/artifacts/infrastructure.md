@@ -622,7 +622,7 @@ settings.display.layoutMode = at.LayoutMode.Page;
 settings.display.scale = tabScaleForViewportWidth(window.innerWidth);
 // settings.display.barsPerRow: the host's own value while "Everyone
 // follows me" is on (Session.hostBarsPerRow, datamodel.md), otherwise the
-// participant's own bars-per-row-preference.ts value (client-local,
+// participant's own preferences.ts barsPerRow value (client-local,
 // default Auto) — -1 (auto-wrap) for Auto. Applied live on change
 // (setEngineBarsPerRow: updateSettings() + render(), no rebuild).
 settings.display.staveProfile = isPercussion ? at.StaveProfile.Score : at.StaveProfile.TabMixed;

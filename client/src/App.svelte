@@ -3,9 +3,7 @@
   import { get } from 'svelte/store';
   import { clientStore } from './store';
   import { ensurePlaybackEngine, renderNowVisible, dropEngineIfSongChanged, beatWidgetState } from './playback-engine';
-  import { visualMetronomeStore } from './metronome-preference';
-  import { barsPerRowStore, effectiveBarsPerRow } from './bars-per-row-preference';
-  import { horizontalViewStore, persistHorizontalView } from './horizontal-view-preference';
+  import { barsPerRow, effectiveBarsPerRow, horizontalView, lyricsVisible, visualMetronome } from './preferences';
   import BeatWidget from './components/BeatWidget.svelte';
   import Landing from './views/Landing.svelte';
   import Playback from './views/Playback.svelte';
@@ -95,7 +93,7 @@
   // tabs-5d21 F004): the host's own choice while everyone follows the host,
   // otherwise this participant's own. Baked in when the engine is built
   // (below) and applied live to an existing one whenever it changes.
-  $: layoutBarsPerRow = effectiveBarsPerRow(session?.hostBarsPerRow ?? null, $barsPerRowStore);
+  $: layoutBarsPerRow = effectiveBarsPerRow(session?.hostBarsPerRow ?? null, $barsPerRow);
   $: setEngineBarsPerRow(layoutBarsPerRow);
 
   // Fires the moment a participant's part is known (song selected +
@@ -118,7 +116,7 @@
         isLyricsPart,
         session!.playbackSource,
         layoutBarsPerRow,
-        $horizontalViewStore,
+        $horizontalView,
       );
     }
   }
@@ -145,7 +143,7 @@
   // cursor follow. Phones in portrait get a "rotate" prompt over it, plus a
   // best-effort orientation lock (most browsers allow it only in
   // fullscreen, so it usually rejects; the prompt is the real mechanism).
-  $: horizontalActive = $horizontalViewStore && hasPart;
+  $: horizontalActive = $horizontalView && hasPart;
   $: if (horizontalActive && isRunning && engineContainersEl && !isLyricsPart) {
     tick().then(() => engineContainersEl.scrollIntoView({ block: 'start' }));
   }
@@ -284,8 +282,8 @@
   bind:this={engineContainersEl}
   class="engine-containers"
   class:visible={hasPart && !isLyricsPart}
-  class:horizontal={$horizontalViewStore}
-  class:lyrics-overlay-hidden={!$clientStore.lyricsOverlayVisible}
+  class:horizontal={$horizontalView}
+  class:lyrics-overlay-hidden={!$lyricsVisible}
 >
   <!-- First in flow: with the ticker at the top, lyrics-overlay.ts sizes
        this container to the strip so the tab starts beneath it (ui.md
@@ -299,10 +297,10 @@
       <div bind:this={tabContainer} class="tab-container"></div>
     </div>
   </div>
-  {#if $horizontalViewStore}
+  {#if $horizontalView}
     <div class="hview-playhead" aria-hidden="true"></div>
   {/if}
-  {#if !$horizontalViewStore && session?.earlyStopTick !== null && session?.earlyStopTick !== undefined}
+  {#if !$horizontalView && session?.earlyStopTick !== null && session?.earlyStopTick !== undefined}
     <!-- Host early-stop point (host-set-early-stop-point-for): a visual cue,
          for every participant, that an early-stop point IS set — the exact
          enforcement (auto-stop once tickPosition passes earlyStopTick) is
@@ -319,14 +317,14 @@
     <div class="early-stop-dimmed" aria-hidden="true"></div>
   {/if}
 </div>
-<div bind:this={fullLyricsEl} class="full-lyrics-view" class:visible={hasPart && isLyricsPart} class:horizontal={$horizontalViewStore && isLyricsPart}></div>
+<div bind:this={fullLyricsEl} class="full-lyrics-view" class:visible={hasPart && isLyricsPart} class:horizontal={$horizontalView && isLyricsPart}></div>
 {#if horizontalActive && $clientStore.view === 'playback'}
   <!-- Shown only on a phone in portrait (styles/horizontal-view.css media
        query), and only in the Playback view, so the Lobby stays usable;
        covers the tab area, never the Bar. -->
   <div class="hview-rotate-prompt" role="status">
     <p>Turn your phone sideways for the horizontal view.</p>
-    <Button variant="ghost" label="Use the paged view instead" onclick={() => persistHorizontalView(false)} />
+    <Button variant="ghost" label="Use the paged view instead" onclick={() => horizontalView.set(false)} />
   </div>
 {/if}
 
@@ -358,7 +356,7 @@
            personal (the visual metronome setting); renders nothing otherwise. -->
       <BeatWidget
         countInEnabled={session.countInEnabled}
-        metronomeOn={$visualMetronomeStore}
+        metronomeOn={$visualMetronome}
         phase={$beatWidgetState.phase}
         beatInBar={$beatWidgetState.beatInBar}
         beatCount={$beatWidgetState.beatCount}
@@ -477,12 +475,11 @@
   /*
    * T004 (tasks-bottom-bar-icons-47a6.md, feedback F001): toggling the
    * overlay off used to leave this reserved padding-bottom applied even
-   * though `lyrics-overlay.ts`'s setVisible() had already set the overlay
-   * element itself to `display: none` — on `.tab-container`'s solid
-   * canvas-bg, that leftover reserved region read as a persisting
-   * background band. `clientStore.lyricsOverlayVisible` (mirrored from
-   * playback-engine.ts's module-closure `showOverlay` state by
-   * toggleOverlay()) now lets this collapse reactively instead.
+   * though the overlay element itself was already `display: none` — on
+   * `.tab-container`'s solid canvas-bg, that leftover reserved region read
+   * as a persisting background band. The Show lyrics preference
+   * (preferences.ts `lyricsVisible`), which the overlay follows too, now
+   * lets this collapse reactively instead.
    */
   .engine-containers.visible.lyrics-overlay-hidden {
     padding-bottom: 0;

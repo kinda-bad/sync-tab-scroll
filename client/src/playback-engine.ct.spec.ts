@@ -76,23 +76,23 @@ test('constructs the engine and renders real tab output without crashing', async
  * Regression test for the theme-persistence bug (feedback-theme-persistence-bed6):
  * `ensurePlaybackEngine()` used to hardcode a freshly-created engine's
  * `state.theme` (and the `theme` passed to `createTabRenderer()`) to
- * `'dark'`, ignoring `document.documentElement.dataset.theme` — the same
- * attribute `theme.ts`'s `applyTheme()` sets from the persisted preference
- * at app startup, before any engine exists. Sets that attribute directly via
- * `page.evaluate` (so it's in place before `PlaybackEngineHarness.svelte`'s
- * `onMount` calls `ensurePlaybackEngine`) and asserts the rendered tab's
+ * `'dark'`, ignoring the persisted theme preference. The engine now reads
+ * `theme.ts`'s `themePreference` (which the document palette follows too).
+ * Stores the preference via `page.evaluate` (so it's in place before
+ * `PlaybackEngineHarness.svelte`'s `onMount` calls `ensurePlaybackEngine`)
+ * and asserts the rendered tab's
  * glyph color matches `lightTabColors.foreground`, not the dark default —
  * mirroring `tab-renderer.ct.spec.ts`'s "setTheme visibly changes rendered
  * resource colors" test's computed-style-on-`svg text` assertion style.
  */
-test('a freshly-created engine picks up the document theme instead of hardcoding dark', async ({ mount, page }) => {
+test('a freshly-created engine picks up the stored theme instead of hardcoding dark', async ({ mount, page }) => {
   // Playwright CT's `page` fixture has already navigated to the mount
   // index page by the time the test body runs, so `addInitScript` (which
-  // only affects *future* navigations) is too late here — set the
-  // attribute directly instead, before `mount()` injects/mounts the
+  // only affects *future* navigations) is too late here — store the
+  // preference directly instead, before `mount()` injects/mounts the
   // component into that already-loaded document.
   await page.evaluate(() => {
-    document.documentElement.dataset.theme = 'light';
+    localStorage.setItem('sync-tab-scroll:theme', 'light');
   });
 
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
@@ -120,12 +120,12 @@ test('a freshly-created engine picks up the document theme instead of hardcoding
   expect(actualFill).toBe(expectedFill);
 });
 
-// Mono (brand.md, Themes › Mono): the engine's document-theme read must
-// recognize both Mono values too, not fall back to riot's dark colors.
+// Mono (brand.md, Themes › Mono): the engine's theme read must recognize
+// both Mono values too, not fall back to riot's dark colors.
 for (const [theme, colors] of [['mono-dark', monoDarkTabColors], ['mono-light', monoLightTabColors]] as const) {
   test(`a freshly-created engine renders ${theme}'s ink-colored notation`, async ({ mount, page }) => {
     await page.evaluate((t) => {
-      document.documentElement.dataset.theme = t;
+      localStorage.setItem('sync-tab-scroll:theme', t);
     }, theme);
     const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
     await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
@@ -479,30 +479,29 @@ test('clientStore.engineReady flips true only once the tab has actually rendered
 });
 
 /**
- * T002 (tasks-part-mute-toggle-f0d4.md): setEngineTrackMute calls alphaTab's
- * own api.changeTrackMute([track], muted) against the currently loaded
- * engine's score track matching trackIndex. No-op (no throw) both when no
- * engine exists yet, and — separately — when an engine exists but its score
- * hasn't loaded, since changeTrackMute needs real Track objects that only
- * exist once scoreLoaded has fired.
+ * T002 (tasks-part-mute-toggle-f0d4.md): a change to a track's mute
+ * preference calls alphaTab's own api.changeTrackMute([track], muted)
+ * against the loaded engine's score track matching trackIndex. No throw
+ * when the score hasn't loaded yet, since changeTrackMute needs real Track
+ * objects that only exist once scoreLoaded has fired.
  */
-test('setEngineTrackMute calls api.changeTrackMute with the matching loaded track', async ({ mount, page }) => {
+test('a mute preference change calls api.changeTrackMute with the matching loaded track', async ({ mount, page }) => {
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/two-track.gp', trackIndex: 0 } });
   await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
 
-  await page.evaluate(() => (window as unknown as { __setEngineTrackMute: (t: number, m: boolean) => void }).__setEngineTrackMute(1, true));
+  await page.evaluate(() => (window as unknown as { __setTrackMute: (t: number, m: boolean) => void }).__setTrackMute(1, true));
 
   const calls = await page.evaluate(() => (window as unknown as { __changeTrackMuteCalls: { trackIndexes: number[]; mute: boolean }[] }).__changeTrackMuteCalls);
   expect(calls).toEqual([{ trackIndexes: [1], mute: true }]);
 });
 
-test('setEngineTrackMute does not throw when the score has not loaded yet', async ({ mount, page }) => {
+test('a mute preference change does not throw when the score has not loaded yet', async ({ mount, page }) => {
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/two-track.gp', trackIndex: 0, startHidden: true } });
 
   // Call immediately, before scoreLoaded has necessarily fired — must not throw.
   const threw = await page.evaluate(() => {
     try {
-      (window as unknown as { __setEngineTrackMute: (t: number, m: boolean) => void }).__setEngineTrackMute(0, true);
+      (window as unknown as { __setTrackMute: (t: number, m: boolean) => void }).__setTrackMute(0, true);
       return false;
     } catch {
       return true;
@@ -516,7 +515,7 @@ test('setEngineTrackMute does not throw when the score has not loaded yet', asyn
 /**
  * T003 (tasks-part-mute-toggle-f0d4.md): a participant's previously-muted
  * parts must stay muted across a reload/rejoin — every track whose
- * loadStoredTrackMute(song.id, track.index) returns true gets
+ * stored mute preference (preferences.ts `trackMute`) is on gets
  * changeTrackMute([track], true) applied automatically once scoreLoaded
  * fires, not just within the same live engine instance (T002 covers that
  * live-toggle path; this covers persistence surviving a fresh engine).

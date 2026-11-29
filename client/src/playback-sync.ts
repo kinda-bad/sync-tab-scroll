@@ -354,8 +354,8 @@ export function correctDrift(
  * Wires Session.countInEnabled to alphaTab's native count-in (ui.md) —
  * applied identically whether the participant's alphaTab instance is
  * visible or headless. The metronome is deliberately not here: it's a
- * client-local personal preference (metronome-preference.ts), applied by
- * playback-engine at engine creation and via setEngineMetronome().
+ * client-local personal preference (preferences.ts `audibleMetronome`),
+ * which playback-engine.ts applies at engine creation and follows live.
  */
 export function applyPlaybackSettings(api: AlphaTabApi, session: Session): void {
   // Recording mode forces the synth count-in off regardless of

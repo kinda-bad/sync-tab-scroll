@@ -1,7 +1,7 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { startSessionPersistence } from './session-persistence';
-import { applyTheme, loadStoredTheme } from './theme';
+import { startDocumentTheme } from './theme';
 import { loadAccount } from './account';
 import { __getPlaybackPositionForE2E } from './playback-engine';
 import './styles/tokens.css';
@@ -16,7 +16,8 @@ import './styles/horizontal-view.css';
   __getPlaybackPositionForE2E;
 
 startSessionPersistence();
-applyTheme(loadStoredTheme() ?? 'dark');
+// The document palette follows the theme preference for the page's lifetime.
+startDocumentTheme();
 // Resolve /me on load (ui.md Account & Sign-In). Fire-and-forget: the account
 // store starts 'unknown' and updates when this resolves; a server with no DB
 // resolves to 'unavailable' (affordances absent), never blocking boot.

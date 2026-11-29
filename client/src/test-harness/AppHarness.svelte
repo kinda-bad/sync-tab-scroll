@@ -3,7 +3,7 @@
   import App from '../App.svelte';
   import { clientStore } from '../store';
   import { __getEngineStateForTesting, beatWidgetState } from '../playback-engine';
-  import { visualMetronomeStore } from '../metronome-preference';
+  import { visualMetronome } from '../preferences';
   import type { WsClient } from '../ws-client';
 
   onMount(() => {
@@ -19,7 +19,7 @@
     (window as unknown as { __getApi: () => unknown }).__getApi = () => __getEngineStateForTesting()?.api;
     // Lets a layout CT show the beat widget without a running count-in.
     (window as unknown as { __beatWidgetState: typeof beatWidgetState }).__beatWidgetState = beatWidgetState;
-    (window as unknown as { __metronomeStore: typeof visualMetronomeStore }).__metronomeStore = visualMetronomeStore;
+    (window as unknown as { __metronomeStore: typeof visualMetronome }).__metronomeStore = visualMetronome;
   });
 </script>
 

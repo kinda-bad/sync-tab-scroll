@@ -1,27 +1,24 @@
-import { isTheme, type Theme } from './tab-renderer';
-import { setEngineTheme } from './playback-engine';
+import { enumCodec, persisted } from './persisted';
 
-export type StoredTheme = Theme;
-
-export const STORAGE_KEY = 'sync-tab-scroll:theme';
-
-export function loadStoredTheme(): StoredTheme | undefined {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  return isTheme(raw) ? raw : undefined;
-}
-
-export function persistTheme(theme: StoredTheme): void {
-  localStorage.setItem(STORAGE_KEY, theme);
-}
+/** Every `data-theme` value (brand.md, Themes): riot keeps the bare `dark`/`light`. */
+export const THEMES = ['dark', 'light', 'cyberpunk-dark', 'cyberpunk-light', 'mono-dark', 'mono-light'] as const;
+export type Theme = (typeof THEMES)[number];
 
 /**
- * Sets the document-level CSS palette (styles/tokens.css reads
- * `[data-theme='...']`) and the tab-notation colors together, per
- * brand.md's "toggling theme anywhere in the app switches both at once."
- * `setEngineTheme()` is a no-op if no playback engine is active yet (e.g.
- * called from `main.ts` before entering the Lobby/Playback views).
+ * The personal theme preference (ui.md Settings › View), one of the
+ * persisted preferences (persisted.ts). Default dark. The document palette
+ * follows it (`startDocumentTheme`), and so does the live engine's tab
+ * notation (playback-engine.ts subscribes), per brand.md's "toggling theme
+ * anywhere in the app switches both at once."
  */
-export function applyTheme(theme: StoredTheme): void {
+export const themePreference = persisted('sync-tab-scroll:theme', enumCodec(THEMES), { default: 'dark' });
+
+/** Sets the document-level CSS palette (styles/tokens.css reads `[data-theme='...']`). */
+export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
-  setEngineTheme(theme);
+}
+
+/** Keeps the document palette on the theme preference; returns the disposer. main.ts runs it for the page's lifetime. */
+export function startDocumentTheme(): () => void {
+  return themePreference.subscribe(applyTheme);
 }

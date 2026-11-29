@@ -2,17 +2,14 @@ import type { AlphaTabApi } from '@coderline/alphatab';
 import type * as at from '@coderline/alphatab';
 import { PlayerMode } from '@coderline/alphatab';
 import { playbackOrderOf, unrollSyllables, type CatalogSong, type PassLyricLine, type PlacedSyllable, type PlaybackOrder, type Session } from '@sync-tab-scroll/shared';
-import { createTabRenderer, isTheme, setTheme, switchTrack, type Theme } from './tab-renderer';
-import { loadStoredAudibleMetronome } from './metronome-preference';
-import { loadStoredTrackMute } from './track-mute-preference';
+import { createTabRenderer, setTheme, switchTrack } from './tab-renderer';
+import { themePreference, type Theme } from './theme';
+import { audibleMetronome, trackMute } from './preferences';
+import { onChange } from './persisted';
 import { createHeadlessPlayer } from './headless-player';
 import { walkLyricBeats, walkLyricBeatsFromRawLine, groupIntoLines, groupPlacedIntoLines } from './lyrics-beat-walk';
 import { createLyricsOverlay, type LyricsOverlay } from './lyrics-overlay';
 import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
-import type { LyricsTickerFontSize } from './lyrics-ticker-font-size-preference';
-import type { LyricsTickerPosition } from './lyrics-ticker-position-preference';
-import type { LyricsTickerAnchor, LyricsTickerScroll } from './lyrics-ticker-motion-preference';
-import type { MeasureMarkers } from './lyrics-measure-markers-preference';
 import { parseLrc, type LrcLine } from './lrc-parser';
 import { findLyricGaps, playbackMeasureBoundaries, type LyricGap } from './lyrics-gap-timing';
 import { lrcToTabTime } from './lrc-time-base';
@@ -29,12 +26,11 @@ import { correctDrift, applyPlaybackSettings, installCountInCursorGuard } from '
 import { clientStore } from './store';
 import type { WsClient } from './ws-client';
 import { debounce } from './debounce';
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import * as atLib from '@coderline/alphatab';
 import { beatAtTick, beatDurationMs } from './beat-clock';
 import { createDefaultStartSeeder, defaultStartTick } from './default-start';
 import { barTickMap, barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
-import { loadStoredLyricsVisible } from './lyrics-visible-preference';
 
 /** Beat state feeding the Bar's beat widget (ui.md Count-In & Metronome Beat Widget) — real beat boundaries, never a fixed-interval timer. */
 export interface BeatWidgetState {
@@ -92,7 +88,6 @@ interface EngineState {
   /** Only populated for the visible (non-lyrics-part) renderer, once its scoreLoaded fires — needed by switchTrack to re-render a different track without reloading the GP file. */
   score?: at.model.Score;
   theme: Theme;
-  showOverlay: boolean;
   scoreLoaded: boolean;
   /**
    * Whether the container was actually visible (non-zero `clientWidth`) at
@@ -175,12 +170,9 @@ export function ensurePlaybackEngine(
 
   wsClient.send({ type: 'readiness-update', readiness: 'loading' });
 
-  // Mirrors main.ts's own `loadStoredTheme() ?? 'dark'` fallback — both
-  // agree dark is the default absent any preference. Read directly off the
-  // document rather than importing from theme.ts, which already imports
-  // setEngineTheme from this module (a reverse import here would be circular).
-  const datasetTheme = document.documentElement.dataset.theme;
-  const theme: Theme = isTheme(datasetTheme) ? datasetTheme : 'dark';
+  // The personal theme preference (theme.ts), which the document palette
+  // follows too; later changes re-theme the live tab (below).
+  const theme = get(themePreference);
 
   // Recording mode plays the song's operator-supplied backing track instead of
   // the synth (datamodel.md Session.playbackSource); playerMode is fixed at
@@ -201,10 +193,10 @@ export function ensurePlaybackEngine(
         ...recording,
       });
 
-  // Metronome is a client-local personal preference (ui.md Preferences
-  // tab), not session state — applied once at creation and thereafter via
-  // setEngineMetronome() when the user toggles it.
-  api.metronomeVolume = loadStoredAudibleMetronome() ? 1 : 0;
+  // The audible metronome is a personal preference (ui.md Settings › Audio,
+  // preferences.ts), not session state: applied at creation and on every
+  // later change (the subscription below).
+  api.metronomeVolume = get(audibleMetronome) ? 1 : 0;
 
   // Keeps the beat cursor still while the count-in bar plays (see the
   // guard's own doc comment). Installed for the headless engine too — it has
@@ -275,7 +267,7 @@ export function ensurePlaybackEngine(
     });
   }
 
-  state = {
+  const engineState: EngineState = {
     api,
     songId: song.id,
     playbackSource,
@@ -286,15 +278,24 @@ export function ensurePlaybackEngine(
     isLyricsPart,
     trackIndex,
     theme,
-    showOverlay: loadStoredLyricsVisible(),
     scoreLoaded: false,
     renderedWhileVisible: isLyricsPart,
   };
-  // A fresh engine starts with the stored Show lyrics setting (Settings ›
-  // Lyrics, lyrics-visible-preference.ts; default shown), mirrored into the
-  // store so a stale value from a previous song/session never lingers (T004).
-  const initialOverlay = state.showOverlay;
-  clientStore.update((s) => (s.lyricsOverlayVisible === initialOverlay ? s : { ...s, lyricsOverlayVisible: initialOverlay }));
+  state = engineState;
+
+  // Personal preferences this engine follows live (preferences.ts, theme.ts;
+  // constitution Principle I): the stores are the source, nothing pairs a
+  // save with an apply. Disposed with the engine (Principle X).
+  engineState.disposers.push(
+    onChange(audibleMetronome, (enabled) => {
+      api.metronomeVolume = enabled ? 1 : 0;
+    }),
+    onChange(themePreference, (next) => {
+      if (next === engineState.theme) return;
+      engineState.theme = next;
+      if (!isLyricsPart) setTheme(api, next);
+    }),
+  );
 
   // T019/T020 (infrastructure.md Tab Rendering): pre-warm the AudioContext
   // as soon as the api exists, well before the "Start" button's own
@@ -323,6 +324,7 @@ export function ensurePlaybackEngine(
     if (api.tickCache) barTickMap.set(barTickMapFromLookup(api.tickCache));
   });
 
+  let tracksMuteBound = false;
   api.scoreLoaded.on((score) => {
     state!.scoreLoaded = true;
     state!.score = score;
@@ -331,15 +333,19 @@ export function ensurePlaybackEngine(
     if (!api.tickCache) barTickMap.set(barTickMapFromScore(score));
     if (!isLyricsPart) state!.renderedWhileVisible = containers.tabContainer.clientWidth > 0;
 
-    // Personal "mute this part" preference (ui.md Preferences tab,
-    // track-mute-preference.ts), applied at load time so a participant's
-    // previously-muted parts stay muted across a reload/rejoin — mirrors
-    // how metronomeVolume is applied at engine creation, but deferred until
-    // here since changeTrackMute needs real Track objects that don't exist
-    // before scoreLoaded fires.
-    for (const track of score.tracks) {
-      if (loadStoredTrackMute(song.id, track.index)) {
-        state!.api.changeTrackMute([track], true);
+    // Personal "mute this part" preference (ui.md Settings › Audio,
+    // preferences.ts `trackMute`), applied at load time so a participant's
+    // previously-muted parts stay muted across a reload/rejoin, then on
+    // every later change. Deferred until here since changeTrackMute needs
+    // real Track objects that don't exist before scoreLoaded fires. Every
+    // participant's instance plays the full mix whichever part it renders,
+    // so this only silences a track locally.
+    if (!tracksMuteBound) {
+      tracksMuteBound = true;
+      for (const track of score.tracks) {
+        const muted = trackMute(song.id, track.index);
+        if (get(muted)) api.changeTrackMute([track], true);
+        engineState.disposers.push(onChange(muted, (m) => api.changeTrackMute([track], m)));
       }
     }
 
@@ -363,8 +369,8 @@ export function ensurePlaybackEngine(
       const measures = playbackMeasureBoundaries(order.plays);
       // The horizontal view's lyrics band (above the tab) replaces the
       // single-line ticker, from the same placed syllable stream; the
-      // ticker's scroll modes don't apply to it. No syllables, no band:
-      // the tab keeps the whole height.
+      // ticker's scroll modes don't apply to it, its Show lyrics and font
+      // size do. No syllables, no band: the tab keeps the whole height.
       if (horizontal && placed.length === 0) return;
       // The song's own lines, one per pass (whole-line mode,
       // lyrics-ticker-scroll-modes); the other modes read them flat.
@@ -373,10 +379,9 @@ export function ensurePlaybackEngine(
             api,
             placed.map((s) => ({ text: s.text, at: s.tickPosition })),
             containers.overlayContainer,
-            { unit: 'tick', measures, followFontSizePreference: true },
+            { unit: 'tick', measures, followTickerPreferences: true },
           )
         : createLyricsOverlay(api, groupPlacedIntoLines(placed, lyricLineBreaks, passLineBreaksOf(song)), containers.overlayContainer, { measures });
-      state!.overlay.setVisible(state!.showOverlay);
     });
   } else if (isLyricsPart && horizontal) {
     // The Lyrics part in the horizontal view (feature horizontal-scroll-
@@ -691,7 +696,6 @@ export function ensurePlaybackEngine(
     if (latestSession.hostId === latestSelfId) wsClient.send({ type: 'playback-control', action: 'stop' });
   });
 
-  const engineState = state;
   engineState.disposers.push(clientStore.subscribe((s) => {
     latestSession = s.session;
     latestSelfId = s.selfParticipantId;
@@ -962,18 +966,6 @@ function markEngineReadyIfComplete(): void {
   }
 }
 
-/** Show or hide the in-tab lyrics ticker (Settings › Lyrics, Show lyrics). */
-export function setEngineLyricsVisible(visible: boolean): void {
-  if (!state) return;
-  state.showOverlay = visible;
-  state.overlay?.setVisible(state.showOverlay);
-  // Mirrors into clientStore (tasks-bottom-bar-icons-47a6.md T004) so
-  // App.svelte can reactively collapse the strip's reserved
-  // `padding-bottom` — this module-closure flag isn't otherwise visible
-  // outside playback-engine.ts.
-  clientStore.update((s) => ({ ...s, lyricsOverlayVisible: state!.showOverlay }));
-}
-
 /** Test-only accessor — not used by app code. Exposes the module's private engine state (specifically its alphaTab `api`) so component tests can assert on real drift-correction/Spotlight-mode/seek behavior without duplicating the wiring. */
 export function __getEngineStateForTesting(): { api: AlphaTabApi; scoreLoaded: boolean } | undefined {
   return state;
@@ -1031,50 +1023,6 @@ function placeEarlyStopScrim(): void {
   scrim.style.width = `${Math.max(0, api!.canvasElement.width - bounds.onNotesX)}px`;
 }
 
-export function setEngineTheme(theme: Theme): void {
-  if (!state) return;
-  state.theme = theme;
-  if (!state.isLyricsPart) setTheme(state.api, state.theme);
-}
-
-/** Applies the personal audible-metronome preference to the live engine (visible or headless alike); no-op when no engine is active — same contract as setEngineTheme. */
-export function setEngineMetronome(enabled: boolean): void {
-  if (!state) return;
-  state.api.metronomeVolume = enabled ? 1 : 0;
-}
-
-/**
- * Applies a personal "mute this part" preference (ui.md Preferences tab,
- * track-mute-preference.ts) to the live engine's currently loaded score via
- * alphaTab's own api.changeTrackMute() — every participant's instance
- * already plays the full multi-track mix regardless of which part they're
- * rendering, so this only silences a track locally, never touching what's
- * loaded or session state. No-op (not a throw) both when no engine exists
- * yet and when the score hasn't loaded — changeTrackMute needs real Track
- * objects that only exist once scoreLoaded has fired and populated
- * state.score (mirrors setEngineMetronome's `if (!state) return;` shape,
- * with an added guard for state.score).
- */
-/** Applies the personal lyrics-ticker font-size preference to the live overlay (if one exists); no-op otherwise — same contract as setEngineMetronome. */
-export function setEngineLyricsTickerFontSize(size: LyricsTickerFontSize): void {
-  state?.overlay?.setFontSize(size);
-}
-
-/** Applies the personal "Lyrics ticker position" preference to the live overlay (if one exists); no-op otherwise — same contract as setEngineMetronome. */
-export function setEngineLyricsTickerPosition(position: LyricsTickerPosition): void {
-  state?.overlay?.setPosition(position);
-}
-
-/** Applies the personal lyrics ticker anchor (lyrics-ticker-scroll-modes) to the live overlay (if one exists); no-op otherwise — same contract as setEngineMetronome. */
-export function setEngineLyricsTickerAnchor(anchor: LyricsTickerAnchor): void {
-  state?.overlay?.setAnchor(anchor);
-}
-
-/** Applies the personal lyrics ticker scroll style (lyrics-ticker-scroll-modes) to the live overlay (if one exists); no-op otherwise. */
-export function setEngineLyricsTickerScroll(scroll: LyricsTickerScroll): void {
-  state?.overlay?.setScroll(scroll);
-}
-
 /**
  * Applies a bars-per-row change to the live tab (ui.md Settings › View,
  * feedback-settings-playback-and-view-tabs-5d21 F004: everyone follows the
@@ -1091,17 +1039,4 @@ export function setEngineBarsPerRow(barsPerRow: number | null): void {
   state.api.settings.display.barsPerRow = value;
   state.api.updateSettings();
   if (state.scoreLoaded) state.api.render();
-}
-
-/** Applies the personal "Measure markers" preference (bar line, bar number) to the live overlay (if one exists); no-op otherwise — same contract as setEngineMetronome. */
-export function setEngineMeasureMarkers(markers: MeasureMarkers): void {
-  state?.overlay?.setMeasureMarkers(markers);
-}
-
-export function setEngineTrackMute(trackIndex: number, muted: boolean): void {
-  if (!state) return;
-  if (!state.score) return;
-  const track = state.score.tracks[trackIndex];
-  if (!track) return;
-  state.api.changeTrackMute([track], muted);
 }

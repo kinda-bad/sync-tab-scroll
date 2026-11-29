@@ -52,7 +52,6 @@ describe('leaveSession', () => {
       engineReady: true,
       startConfirmationOpen: false,
       hostStartPendingOpen: false,
-      lyricsOverlayVisible: true,
       connectionStatus: 'connected',
     });
 
@@ -73,7 +72,6 @@ describe('leaveSession', () => {
       engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,
-      lyricsOverlayVisible: true,
       connectionStatus: 'connecting',
     });
   });
@@ -89,7 +87,6 @@ describe('leaveSession', () => {
       engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,
-      lyricsOverlayVisible: true,
       connectionStatus: 'connecting',
     });
     expect(() => leaveSession()).not.toThrow();
