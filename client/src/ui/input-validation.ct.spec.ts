@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
-import LandingHarness from './test-harness/LandingHarness.svelte';
-import SongPartModalHarness from './test-harness/SongPartModalHarness.svelte';
-import AuthoringModal from './components/AuthoringModal.svelte';
+import LandingHarness from '../test-harness/LandingHarness.svelte';
+import SongPartModalHarness from '../test-harness/SongPartModalHarness.svelte';
+import AuthoringModal from '../components/AuthoringModal.svelte';
 import type { Session } from '@sync-tab-scroll/shared';
 
 function hostSession(): Session {

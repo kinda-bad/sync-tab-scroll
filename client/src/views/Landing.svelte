@@ -6,7 +6,7 @@
   import TextInput from '../components/TextInput.svelte';
   import Button from '../components/Button.svelte';
   import AccountMenu from '../components/AccountMenu.svelte';
-  import { displayNameError, joinCodeError } from '../input-validation';
+  import { displayNameError, joinCodeError } from '../ui/input-validation';
 
   let mode: 'choice' | 'create' | 'join' = 'choice';
 

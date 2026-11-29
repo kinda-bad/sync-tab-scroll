@@ -3,10 +3,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
-import AppHarness from './test-harness/AppHarness.svelte';
+import AppHarness from '../test-harness/AppHarness.svelte';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const GP_PATH = path.resolve(__dirname, '../test-fixtures/synthetic-song.gp');
+const GP_PATH = path.resolve(__dirname, '../../test-fixtures/synthetic-song.gp');
 const gpBuffer = fs.readFileSync(GP_PATH);
 const LRC_CONTENT = `[00:00.00]Hello there\n[00:02.00]General Kenobi`;
 

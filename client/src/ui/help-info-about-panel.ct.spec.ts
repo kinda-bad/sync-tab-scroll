@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
-import AppHarness from './test-harness/AppHarness.svelte';
+import AppHarness from '../test-harness/AppHarness.svelte';
 
 // T008 (help-info-about-panel-in-nav-b), menu-consolidation: Help and About
 // are sections of the Bar's Menu (the old Help & About modal's Info tab is

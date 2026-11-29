@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { Page } from '@playwright/test';
-import AppHarness from './test-harness/AppHarness.svelte';
-import { routeFixtures, session, setStore, song } from './test-harness/app-fixtures';
+import AppHarness from '../test-harness/AppHarness.svelte';
+import { routeFixtures, session, setStore, song } from '../test-harness/app-fixtures';
 
 // menu-consolidation: one Menu button in the Bar holds Settings, Help,
 // About and Leave session. Desktop: a side panel with a section sidebar,

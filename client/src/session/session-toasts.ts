@@ -2,7 +2,7 @@ import type { CatalogSong, Participant, Session } from '@sync-tab-scroll/shared'
 import { readyCount } from './lobby-status';
 import type { ViewState } from './store';
 import { barAtTick, type BarTickMap } from '../playback/bar-tick';
-import type { ToastOptions } from '../toast-store';
+import type { ToastOptions } from '../ui/toast-store';
 
 /**
  * Toasts for what other people change (menu-consolidation, user

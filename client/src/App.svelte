@@ -31,10 +31,10 @@
     startPlayback,
     stopPlayback,
   } from './session/session-actions';
-  import { menuMustClose, songPartAutoOpens, songPartOpenPauses } from './overlay-rules';
+  import { menuMustClose, songPartAutoOpens, songPartOpenPauses } from './ui/overlay-rules';
   import { lobbyStatus, readyCount } from './session/lobby-status';
   import { createSessionToaster } from './session/session-toasts';
-  import { toastStore } from './toast-store';
+  import { toastStore } from './ui/toast-store';
   import { barTickMap } from './playback/bar-tick';
   // Bar control icons (tasks-bottom-bar-icons-47a6.md T002/T003,
   // feedback-bottom-bar-icons-3a15 F003-F006) — lucide-svelte, adopted per

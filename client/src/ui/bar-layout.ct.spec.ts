@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { Page } from '@playwright/test';
-import AppHarness from './test-harness/AppHarness.svelte';
-import { participant, routeFixtures, session, setStore } from './test-harness/app-fixtures';
+import AppHarness from '../test-harness/AppHarness.svelte';
+import { participant, routeFixtures, session, setStore } from '../test-harness/app-fixtures';
 
 // phone-playback-layout-fixes items 1 and 2, via menu-consolidation: the Bar
 // (Song & part · Menu · transport · Ready) fits one row at 360 and 390 px

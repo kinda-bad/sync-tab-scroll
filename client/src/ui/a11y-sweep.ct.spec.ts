@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
-import AppHarness from './test-harness/AppHarness.svelte';
+import AppHarness from '../test-harness/AppHarness.svelte';
 
 /**
  * T007 (tasks-icons-a11y-ticker-a10d.md, feedback F003): accessibility
@@ -23,7 +23,7 @@ import AppHarness from './test-harness/AppHarness.svelte';
  */
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const gpBuffer = fs.readFileSync(path.resolve(__dirname, '../test-fixtures/synthetic-song.gp'));
+const gpBuffer = fs.readFileSync(path.resolve(__dirname, '../../test-fixtures/synthetic-song.gp'));
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/fixture.gp', (route) => route.fulfill({ body: gpBuffer, contentType: 'application/octet-stream' }));

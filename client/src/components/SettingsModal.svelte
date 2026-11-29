@@ -4,7 +4,7 @@
   import ViewTab from './settings/ViewTab.svelte';
   import LyricsTab from './settings/LyricsTab.svelte';
   import AudioTab from './settings/AudioTab.svelte';
-  import type { SettingsSection } from '../menu-sections';
+  import type { SettingsSection } from '../ui/menu-sections';
 
   // Five sections by what the user is trying to do (ui.md Settings,
   // settings-menu-reorganization): People (who's here + host transfer),

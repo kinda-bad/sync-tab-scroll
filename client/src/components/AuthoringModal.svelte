@@ -3,7 +3,7 @@
   import Button from './Button.svelte';
   import ListRow from './ListRow.svelte';
   import TextInput from './TextInput.svelte';
-  import { fieldValidationError } from '../input-validation';
+  import { fieldValidationError } from '../ui/input-validation';
   import { createCatalogue, createInvite, fetchOwners, uploadSong, type CatalogueOwner } from '../catalog/authoring-api';
 
   // In-app authoring surface (ui.md In-App Authoring, Phase 2) — a standalone

@@ -5,7 +5,7 @@
   import PickerRow from './PickerRow.svelte';
   import Button from './Button.svelte';
   import TextInput from './TextInput.svelte';
-  import { activationKeyError } from '../input-validation';
+  import { activationKeyError } from '../ui/input-validation';
   import { filterSongs, normalizeForSearch } from '../catalog/song-search';
   import { collapsedCatalogues } from '../preferences/preferences';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';

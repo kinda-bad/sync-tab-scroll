@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
-import AppHarness from './test-harness/AppHarness.svelte';
+import AppHarness from '../test-harness/AppHarness.svelte';
 
 /**
  * A modal taller than the screen scrolls inside itself and ends above the
@@ -11,7 +11,7 @@ import AppHarness from './test-harness/AppHarness.svelte';
  * parts left the last part unreachable in Song & part).
  */
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const gpBuffer = fs.readFileSync(path.resolve(__dirname, '../test-fixtures/synthetic-song.gp'));
+const gpBuffer = fs.readFileSync(path.resolve(__dirname, '../../test-fixtures/synthetic-song.gp'));
 
 const parts = Array.from({ length: 13 }, (_, i) => ({ instrumentName: `Player ${i + 1} (Backing Vocals)`, trackIndex: i }));
 const song: CatalogSong = {
