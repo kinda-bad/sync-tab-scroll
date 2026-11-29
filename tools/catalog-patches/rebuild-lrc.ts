@@ -2,8 +2,9 @@
 // lyrics.lrc line texts, with a given lyricLineBreaks, using the pipeline's own
 // functions (same calls as extract-lyrics.ts) and without querying lrclib.
 //
-// Usage (from packages/pipeline):
-//   npx tsx rebuild-lrc.ts <songDir> <breaks.json | -> <out.lrc>
+// Usage, from the repo root after `pnpm build` (the import below resolves to
+// the built pipeline, a root dev dependency):
+//   packages/pipeline/node_modules/.bin/tsx tools/catalog-patches/rebuild-lrc.ts <songDir> <breaks.json | -> <out.lrc>
 // <breaks.json> is a JSON array or an object with a `lyricLineBreaks` array;
 // `-` uses meta.json's lyricLineBreaks (a round-trip check: the output should
 // equal the current lyrics.lrc byte for byte).
@@ -12,9 +13,16 @@
 // so the script refuses unless the counts match.
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadScore, findLyricsSource, extractSyllables, extractSyllablesFromRawLine, buildTickToMs, buildPlaybackOrder } from '../../packages/pipeline/src/gp-parser.ts';
-import { readRawLyricsLineAuto } from '../../packages/pipeline/src/extract-lyrics.ts';
-import { buildLrc } from '../../packages/pipeline/src/lrc-writer.ts';
+import {
+  loadScore,
+  findLyricsSource,
+  extractSyllables,
+  extractSyllablesFromRawLine,
+  buildTickToMs,
+  buildPlaybackOrder,
+  readRawLyricsLineAuto,
+  buildLrc,
+} from '@sync-tab-scroll/pipeline';
 
 const [dir, breaksArg, outPath] = process.argv.slice(2);
 const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));

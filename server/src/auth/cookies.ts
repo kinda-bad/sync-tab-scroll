@@ -36,6 +36,16 @@ export interface CookieOptions {
   maxAgeSeconds?: number;
 }
 
+/**
+ * The attributes both auth cookies share: HTTP-only, `SameSite=Lax`, whole
+ * site, and `Secure` exactly when the app is served over https. One
+ * derivation for both, so the session cookie and the tx cookie can't
+ * disagree about `Secure`.
+ */
+export function authCookieOptions(publicBaseUrl: string): Required<Pick<CookieOptions, 'httpOnly' | 'secure' | 'sameSite' | 'path'>> {
+  return { httpOnly: true, secure: publicBaseUrl.startsWith('https://'), sameSite: 'Lax', path: '/' };
+}
+
 /** Serializes a `Set-Cookie` value with the given attributes. */
 export function serializeCookie(name: string, value: string, opts: CookieOptions = {}): string {
   const parts = [`${name}=${encodeURIComponent(value)}`];

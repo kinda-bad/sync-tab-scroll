@@ -1,12 +1,10 @@
-import type { OAuthProvider as OAuthProviderName } from '@sync-tab-scroll/shared';
+import type { OAuthProvider } from '@sync-tab-scroll/shared';
 import type { AccountConfig, OAuthClientConfig } from '../config.js';
 import { constantTimeEqual } from './oauth-helpers.js';
 
-export type { OAuthProviderName };
-
 /** The profile fields Phase 1 needs from a provider (design §3 — token used once, then discarded). */
 export interface OAuthProfile {
-  provider: OAuthProviderName;
+  provider: OAuthProvider;
   /** The provider's stable subject (`sub`) id → `User.oauthSubject`. */
   subject: string;
   displayName: string;
@@ -30,17 +28,18 @@ export interface ExchangeOptions {
 }
 
 /**
- * Provider-agnostic OAuth client seam. The real Google/GitHub impls call the
+ * Provider-agnostic OAuth client seam, one per `OAuthProvider` (the shared
+ * provider-name union). The real Google/GitHub impls call the
  * provider over HTTPS; tests inject a mock. `exchangeCodeForProfile` uses the
  * provider access token exactly once to fetch the profile and then discards it —
  * no token is ever stored (design §3).
  */
-export interface OAuthProvider {
+export interface OAuthProviderClient {
   buildAuthorizeUrl(opts: BuildAuthorizeUrlOptions): string;
   exchangeCodeForProfile(opts: ExchangeOptions): Promise<OAuthProfile>;
 }
 
-export type OAuthProviderRegistry = Record<OAuthProviderName, OAuthProvider>;
+export type OAuthProviderRegistry = Record<OAuthProvider, OAuthProviderClient>;
 
 /** Base64url-decodes and JSON-parses a JWT payload segment (no signature check — see note in {@link GoogleProvider}). */
 function decodeJwtPayload(jwt: string): Record<string, unknown> {
@@ -48,7 +47,7 @@ function decodeJwtPayload(jwt: string): Record<string, unknown> {
   return JSON.parse(Buffer.from(seg, 'base64url').toString('utf8'));
 }
 
-class GoogleProvider implements OAuthProvider {
+class GoogleProvider implements OAuthProviderClient {
   constructor(private readonly client: OAuthClientConfig) {}
 
   buildAuthorizeUrl(o: BuildAuthorizeUrlOptions): string {
@@ -100,7 +99,7 @@ class GoogleProvider implements OAuthProvider {
   }
 }
 
-class GitHubProvider implements OAuthProvider {
+class GitHubProvider implements OAuthProviderClient {
   constructor(private readonly client: OAuthClientConfig) {}
 
   buildAuthorizeUrl(o: BuildAuthorizeUrlOptions): string {

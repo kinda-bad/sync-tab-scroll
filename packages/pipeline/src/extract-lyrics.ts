@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import * as path from 'node:path';
 import { loadScore, findLyricsSource, extractSyllables, extractSyllablesFromRawLine, buildTickToMs, buildMsToTick, buildPlaybackOrder } from './gp-parser.js';
 import { readRawLyricsLines, readRawLyricsLine, readPassLyricsLines, countSyllables, alignLinesByTimestamp, type RawLyricsLine } from './line-breaks.js';
@@ -5,6 +6,7 @@ import { isLegacyGpFile, readGp5RawLyricsLine } from './gp5-lyrics.js';
 import { searchLrclib, parseLrclibLinesWithTimestamps } from './lrclib.js';
 import { buildLrc, passthroughLrc, type LrcPassLine } from './lrc-writer.js';
 import { keepLineBreaks, publishSong, readExistingMeta, slugify, type CatalogMeta, type CatalogPartMeta } from './catalog.js';
+import { runCli } from '@sync-tab-scroll/shared/cli';
 
 /**
  * Format-dispatching raw-line read (pipeline.md "Legacy GP3–5 Raw-Line
@@ -154,10 +156,4 @@ async function main(): Promise<void> {
   console.log(`Published ${gpFilePath} -> ${catalogRoot}`);
 }
 
-const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
-if (isMain) {
-  main().catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
-}
+runCli(import.meta.url, main);

@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { NullAccountStore } from '../accounts/null-store.js';
 import type { WebSocket } from 'ws';
-import { SessionStore } from '../session-store.js';
-import { ConnectionRegistry } from '../connections.js';
-import type { HandlerContext } from './context.js';
+import { SessionStore } from '../session/session-store.js';
+import type { HandlerContext } from '../context.js';
 import { handlePlaybackControl } from './playback-control.js';
+import { makeTestContext } from '../test-context.js';
 
 function fakeSocket(): WebSocket {
   return { send: () => {} } as unknown as WebSocket;
 }
 
 function makeCtx() {
-  const ctx = { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues: [], songs: [] } } satisfies HandlerContext;
+  const ctx = makeTestContext();
   ctx.connections.broadcast = () => {};
   return ctx;
 }

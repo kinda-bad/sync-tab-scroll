@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as at from '@coderline/alphatab';
-import { walkSyllables, dispatchLyrics, playbackOrderOf, type Syllable, type DispatchBeat, type PlaybackOrder } from '@sync-tab-scroll/shared';
+import { walkSyllables, walkSyllablesFromRawLine, playbackOrderOf, type Syllable, type PlaybackOrder } from '@sync-tab-scroll/shared';
 
 export type LyricsSource = { trackIndex: number; lineIndex: number };
 
@@ -55,41 +55,15 @@ export function extractSyllables(score: at.model.Score, source: LyricsSource): S
 }
 
 /**
- * GP-semantics syllable extraction (feedback F001): chunks the raw
- * track-level lyric line with alphaTab's own chunker (`at.model.Lyrics` —
- * never reimplemented) and dispatches the chunks onto the track's beats
- * with the shared `dispatchLyrics` (GP dispatch semantics: ties skipped for
- * non-empty chunks, empty chunks burn any beat) instead of trusting the
- * per-beat `beat.lyrics` alphaTab's divergent `applyLyrics` produced.
- * Preferred over `extractSyllables` whenever a raw line exists
- * (`readRawLyricsLine`); `walkSyllables` stays the fallback.
- *
- * Dispatch starts at the first beat of `startBar` (0-based, the line's GPIF
- * `<Offset>`), as Guitar Pro and alphaTab's `applyLyrics` start a line there;
- * a per-pass line (feature per-pass-lyrics) usually starts mid-song.
+ * GP-semantics syllable extraction (feedback F001) from the raw track-level
+ * lyric line. Thin call-through to the shared `walkSyllablesFromRawLine`
+ * (`packages/shared/src/lyrics-raw-line.ts`), the same function the client's
+ * overlay uses, so `.lrc` and overlay place syllables identically. Preferred
+ * over `extractSyllables` whenever a raw line exists (`readRawLyricsLine`).
+ * Dispatch starts at the first beat of `startBar` (0-based GPIF `<Offset>`).
  */
 export function extractSyllablesFromRawLine(score: at.model.Score, trackIndex: number, rawText: string, startBar = 0): Syllable[] {
-  const lyrics = new at.model.Lyrics();
-  lyrics.text = rawText;
-  (lyrics as any).finish(false);
-  const chunks: string[] = (lyrics as any).chunks;
-
-  const beats: DispatchBeat[] = [];
-  for (const staff of score.tracks[trackIndex].staves) {
-    for (const bar of staff.bars) {
-      if (bar.index < startBar) continue;
-      for (const beat of bar.voices[0].beats) {
-        beats.push({
-          tickPosition: beat.absolutePlaybackStart,
-          isRest: beat.isRest,
-          isTieDestination: beat.notes?.some((n) => n.isTieDestination) ?? false,
-          isGrace: beat.graceType !== at.model.GraceType.None,
-          isShiftSlideOrigin: beat.notes?.some((n) => n.slideOutType === at.model.SlideOutType.Shift) ?? false,
-        });
-      }
-    }
-  }
-  return dispatchLyrics(chunks, beats);
+  return walkSyllablesFromRawLine(score, trackIndex, rawText, startBar);
 }
 
 interface TempoSegment {

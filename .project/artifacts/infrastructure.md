@@ -55,7 +55,9 @@ starts/resumes/seeks; from that point, each participant's own alphaTab
 instance drives its local clock and cursor independently, rather than the
 server continuously pushing position and the client snapping to it. The
 server still broadcasts `PlaybackState` periodically (`tickPosition` +
-`serverTimestamp`) — unchanged, existing mechanism — and each client uses
+`serverTimestamp`, once a second for each running session; `startPlaybackTickLoop`
+in `server/src/playback-tick-loop.ts`, disposed when the server closes) —
+unchanged, existing mechanism — and each client uses
 that broadcast to correct its alphaTab instance's `tickPosition`/
 `timePosition` if it has drifted against the host's last-reported value —
 a periodic correction, not a continuous drive. This applies uniformly to
@@ -186,7 +188,7 @@ and `PlaybackState` are never persisted, and the server runs unchanged with no
 database configured.
 
 A closed socket triggers an immediate `session-state` broadcast to the
-rest of the session (`server/src/server.ts`'s `close` handler, right
+rest of the session (`server/src/ws-gateway.ts`'s `close` handler, right
 after marking the participant `disconnected`) — remaining participants
 see connectivity changes right away rather than waiting for the next
 periodic `PlaybackState` broadcast to happen to carry the updated
@@ -367,7 +369,7 @@ each reimplementing it:
   (`Session.hostId` moves to the new host, their `role` becomes `'host'`,
   the outgoing host's `role` becomes `'member'`, seat/`joinedAt` otherwise
   unchanged) through one function (`transferHost(session, toParticipantId)`
-  in `server/src/host-succession.ts`, exported and reused by
+  in `server/src/session/host-succession.ts`, exported and reused by
   `host-delegate`'s and Host Succession's own promotion handler alike) —
   not three independently hand-written copies of the same swap.
   `host-request-decline` never calls it, since declining performs no
@@ -479,6 +481,17 @@ rejected as an `error` message (ui.md States), the same pattern other
 rejected inputs already use here — not silently truncated/mutated
 server-side without telling the client what was sent back.
 
+**Every WS message is shape-checked once, in `dispatch`** (constitution IX;
+feedback-code-audit-2026-11-28-0502 F006). The parsed frame reaches
+`dispatch` as `unknown`, and `parseClientMessage` checks it against its
+named `ClientMessage` type (datamodel.md Normalization Rules). A frame that
+isn't valid JSON, has an unknown `type`, or has a missing or wrong-typed
+field gets `{ type: 'error', message: 'Malformed message' }` and reaches no
+handler, so no setter can store or broadcast a raw value. Domain rules stay
+in the handlers that own them: the display-name and activation-key checks
+above, the join-code format, and the start marker and bars per row being
+whole numbers of at least 1.
+
 Display names are the one exception to the HTML-character rule
 (feedback-prod-walkthrough-2026-11-28-4c03 F001): an apostrophe and an
 ampersand are allowed ("O'Brien", "Tom & Jerry"), because names are only
@@ -487,18 +500,34 @@ one). `<`, `>` and `"` stay refused. The Landing view's inline message says
 which rule a name breaks (too long, or a refused character) rather than
 just "invalid".
 
+**Path-forming input uses an allow-list** (constitution IX;
+feedback-code-audit-2026-11-28-0502 F001). `validateField` is a reject-list,
+which is fine for display text but not for anything that becomes a path. A
+catalogue slug (`POST /catalogues`) passes `validateSlug`, which wraps the
+shared `isValidCatalogueSlug` (`^[a-z0-9-]+$`, at most 64 characters,
+`default` reserved). The pipeline's `createCatalogue` applies the same rule.
+An upload's artist and title stay display text (any script and case, so
+"Sigur Rós" survives into `meta.json`), but `validateSongTextField` holds
+them to letters, marks, digits, spaces and punctuation with no `/` or `\`,
+so they can't leave the one path segment `buildStagedFilename` puts them
+in. Every path built from these values also goes through the pipeline's
+`resolveUnder`, which throws unless the result lands strictly under its
+root.
+
 ## Song Catalog Delivery
 
-The catalog (`CatalogSong[]` grouped by `Catalogue`, loaded once at
-startup by `catalog-loader.ts`, datamodel.md) is server-global — it isn't
-part of any one `Session` and isn't re-scanned per request. A client
+The catalog (`CatalogSong[]` grouped by `Catalogue`, scanned by
+`catalog-loader.ts`'s `loadCatalog` and held by the server's one
+`CatalogStore`, datamodel.md) is server-global — it isn't part of any one
+`Session` and isn't re-scanned per request; only an authoring write
+re-scans it (In-App Authoring, "Mutation model"). A client
 receives the catalog once, right after its `session-create`/`session-join`
 succeeds, as its own message distinct from `session-state` (which only
 ever carries one session's state, not the server-wide catalog). A **public** `Catalogue`'s metadata (`id`, `name`, `public`) and its
 `CatalogSong[]` are always included. A **private, not-yet-unlocked**
 catalogue is withheld **entirely** — not just its songs but its metadata
 (`id`, `name`) too — so the client never learns a locked catalogue exists,
-its id, or its name (`visibleCatalog` in `catalog-loader.ts` omits it from the
+its id, or its name (`visibleCatalog` in `song-catalog/visible-catalog.ts` omits it from the
 emitted `catalogues`). Only once `Session.unlockedCatalogueIds` contains that
 catalogue for this session does it appear — metadata and songs together — in
 the delivered catalog. See Catalogue Activation Key Unlock, below, for the one
@@ -829,24 +858,26 @@ block above might suggest at a glance:
   apply it with `assetOutputDir: false`: font assets (Bravura,
   OFL-licensed) and the SoundFont stay committed in the client's static
   assets and are served from `/font/` and `/soundfont/`, with
-  `core.fontDirectory` pointed at that path.
+  `core.fontDirectory` pointed at that path. Both are unmodified copies of
+  alphaTab 1.9.0's `dist/font/` and `dist/soundfont/`; `client/public/README.md`
+  records their provenance and how to re-check them on an alphaTab upgrade.
 - `core.useWorkers` must be `false` (see code block above) — alphaTab's
   web-worker script auto-detection assumes a single bundled script file,
   which doesn't hold under Vite's ESM module output. Main-thread
   rendering works without issue at the scale this app needs.
-- `settings.core.scriptFile = new URL('/alphaTab.worker.js', location.origin).href`
-  (`client/src/tab-renderer.ts:84`, `createTabRenderer`) — a distinct setting from
-  `core.useWorkers` above, but **not** the mechanism that actually keeps
-  the audio player worker alive in every environment (a previous version
-  of this section claimed it was; corrected 2026-07-04 after a real-browser
-  investigation of feedback-lyrics-only-view-d7d8 traced the actual cause).
-  alphaTab's ESM build *always* attempts
+- No `settings.core.scriptFile` is set, and no worker script is vendored.
+  alphaTab's ESM build *always* starts its audio player worker with
   `new Worker(new URL('./alphaTab.worker.mjs', import.meta.url), {type:
-  'module'})` first, under any Vite/Webpack-bundled environment detection —
+  'module'})` under any Vite/Webpack-bundled environment detection.
   `core.scriptFile` is only a fallback reached inside a `catch` for a
   *synchronous* Worker-construction error, which a Worker pointed at a
   hanging or 404ing URL never produces (`new Worker()` doesn't throw on
-  404). The ESM-URL Worker attempt is made in *both* of this app's
+  404), so it never rescued anything. The app used to set it to a vendored,
+  unpatched 1.8.3 `client/public/alphaTab.worker.js`; both were removed
+  (feedback-code-audit-2026-11-28-0502 F029). An earlier version of this
+  section claimed that setting kept the worker alive; a real-browser
+  investigation of feedback-lyrics-only-view-d7d8 (2026-07-04) traced the
+  actual cause. The ESM-URL Worker attempt is made in *both* of this app's
   environments — it is never skipped — but resolves through two different,
   unrelated mechanisms, verified via a real-browser network trace of each:
   - **Dev server** (`vite`): the request (`new URL('./alphaTab.worker.mjs',
@@ -888,7 +919,7 @@ block above might suggest at a glance:
 
 The audio side of tab rendering also deviates from a bare visual-only
 setup: `settings.player.enablePlayer = true` and `settings.player.soundFont
-= '/soundfont/sonivox.sf2'` (`client/src/tab-renderer.ts:68-69`) wire up
+= '/soundfont/sonivox.sf2'` (`client/src/tab-renderer.ts`, `createTabRenderer`) wire up
 alphaTab's audio engine (ui.md), using the Apache-2.0-licensed Sonivox
 soundfont alphaTab ships rather than sourcing or licensing a separate
 SoundFont asset.
@@ -917,8 +948,9 @@ alphaTab's own chunker (`at.model.Lyrics` — `text` + `finish(false)`,
 never reimplemented), projects the lyrics track's beats to `{
 tickPosition, isRest, isTieDestination }`, and places the chunks with
 `packages/shared/src/lyrics-dispatch.ts#dispatchLyrics`
-(`client/src/lyrics-beat-walk.ts#walkLyricBeatsFromRawLine`; the pipeline
-uses the identical path for `.lrc` — `extractSyllablesFromRawLine`). The
+(`packages/shared/src/lyrics-raw-line.ts#walkSyllablesFromRawLine`, called by
+the client's `walkLyricBeatsFromRawLine` and by the pipeline's
+`extractSyllablesFromRawLine` for `.lrc`, so both run the same code). The
 reason is an alphaTab divergence from Guitar Pro's own dispatch — and
 for GP7/8 files with per-beat `<Lyrics>` XML, alphaTab's `applyLyrics`
 never runs at all (the importer shows the file's hand-placed, possibly
@@ -1106,7 +1138,10 @@ creates an `AuthSession`.
 
 **Session identity (cookie).** The browser holds an **HTTP-only, `Secure`,
 `SameSite`** cookie carrying only the opaque `AuthSession.id` — never user data
-or a signed claim. Every authenticated HTTP request and the WebSocket upgrade
+or a signed claim. `Secure` follows the public base URL: set whenever it is
+https, which production always is, and off for plain-http local dev. Both auth
+cookies take their attributes from `authCookieOptions` (`server/src/auth/cookies.ts`),
+so the session and OAuth transaction cookies always agree. Every authenticated HTTP request and the WebSocket upgrade
 resolve the cookie → `AuthSession`, rejecting it if expired or `revokedAt` is
 set. Server-side revocation is exactly why sessions are a durable table rather
 than a stateless long-lived cookie (§13 S2); logout / logout-everywhere set
@@ -1157,17 +1192,20 @@ Outputs On Disk already documents, so `catalog-static.ts` (which already
 serves that volume) needs no change. There is exactly one on-disk format
 for song content, whether it arrived via CLI or web upload.
 
-**Mutation model.** `HandlerContext.catalog` (Song Catalog Delivery,
-above) — built once at `createServer()` today — becomes mutable at
-runtime: an authoring write triggers `loadCatalog()` to re-scan (or a
-narrower incremental update, an implementation detail for the plan, not
-a design commitment here) and the server re-broadcasts `catalog` to every
-session whose visible set changed, reusing the same broadcast shape
-`catalogue-unlock` already uses when a session's unlocked set grows. This
-is the first place the in-memory catalog is a **store**, not a
-build-once snapshot (constitution Principle I still applies — one
-authoritative in-memory catalog store server-side, not per-request
-re-derivation).
+**Mutation model.** The in-memory catalog is a store, not a build-once
+snapshot: `HandlerContext.catalogStore`, a `CatalogStore`
+(`server/src/song-catalog/catalog-store.ts`) owned alongside `SessionStore`
+(constitution Principle I, feedback-code-audit-2026-11-28-0502 F007). It
+scans once at `createServer()` and is the catalog's only writer. An
+authoring write calls `rescanAndBroadcastCatalog`, which runs
+`catalogStore.rescan()` (a fresh `loadCatalog()` of the same root with the
+same consent setting) and re-broadcasts `catalog` to every session whose
+visible set changed, reusing the same broadcast shape `catalogue-unlock`
+already uses when a session's unlocked set grows. Readers call
+`catalogStore.get()` when they need the catalog instead of holding a copy,
+and `LoadedCatalog` is read-only, so nothing edits it in place.
+`loadCatalog` stays a pure scan, and `visibleCatalog`
+(`server/src/song-catalog/visible-catalog.ts`) a pure filter.
 
 **Per-user visibility.** An owner must see their own not-yet-published
 catalogue when *they* join a session, even before anyone unlocks it —
@@ -1177,6 +1215,13 @@ parameter: in addition to the existing `unlockedCatalogueIds` check, a
 catalogue is also visible to a session if the joining/requesting
 participant's `userId` has a `CatalogueOwnership` row for it — checked via
 the index on `CatalogueOwnership.ownerId` (datamodel.md).
+
+**Shared route plumbing.** The authoring, upload and auth routes share one
+`server/src/routes/http-util.ts` (feedback-code-audit-2026-11-28-0502 F009): `json`
+for replies, `fail` for the 500 fallback, `requireOwner` for the owner gate
+(401 for anonymous, 403 for a non-owner, any request body drained), and
+`readJsonBody`, which caps a JSON body at `DEFAULT_MAX_JSON_BODY_BYTES`
+(64 KiB) while it streams and answers 413 past it, or 400 for malformed JSON.
 
 **Upload trust surface.** The server now parses attacker-supplied content
 at request time — a `.gp` file is a zip container carrying XML the
@@ -1191,6 +1236,19 @@ directory or triggers a `catalog` re-broadcast. Owner-authentication (the
 `CatalogueOwnership` check above) is the first gate; these are the
 second, defending against a legitimate owner's account being used to
 submit a malformed or oversized file, deliberately or not.
+
+**Uploads land in the catalogue the URL names** (constitution IX;
+feedback-code-audit-2026-11-28-0502 F002). After the owner gate,
+`POST /catalogues/:catalogueId/songs` checks that `:catalogueId` is a valid
+catalogue slug naming an existing directory under the catalog root, on disk
+rather than in the `CatalogStore` (the loader skips an empty public
+catalogue). Otherwise it answers 404 before staging anything; the reserved
+`default` catalogue has no directory, so uploads to it get 404 too. The
+validated song directory then moves to `<catalogRoot>/<catalogueId>/<song-slug>/`,
+and its Consent Record is written there. A re-upload replaces only that
+catalogue's copy, never a same-slug song elsewhere. If the pipeline's
+slugified `artist-title` isn't a valid slug (e.g. a title with no ASCII
+letters or digits), the upload is refused with 400.
 
 **Consent gating (build vs. ship).** The authoring mechanism itself is not
 gated on real consent/ToS text existing (owner decision) — self-hosted/
@@ -1357,6 +1415,15 @@ operational caveats, tracked under Production Annotations: the hand-created
 Postgres service is invisible to Terraform (a project-level `terraform destroy`
 won't remove it and could orphan it), and sealed variables are not copied into
 a duplicated Railway environment.
+
+**The signing secret is required at boot when accounts are on** (constitution
+IX; feedback-code-audit-2026-11-28-0502 F003). `SESSION_COOKIE_SECRET` signs
+the `sts_auth_tx` OAuth transaction cookie and the ownership-granting invite
+tokens, so `loadConfig` throws when `DATABASE_URL` is set and the secret is
+missing, shorter than `SESSION_COOKIE_SECRET_MIN_LENGTH` (32 characters), or
+the `.env.example` placeholder. The error names the variable and the rule,
+never the value. With `DATABASE_URL` unset the secret is unused and may stay
+empty, so local dev and the test tiers boot without one.
 
 **New repo layout**: a top-level `Dockerfile` (builds the pnpm workspace,
 runs the server) and an `infra/` directory (Terraform config: Railway

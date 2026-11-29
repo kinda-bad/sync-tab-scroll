@@ -75,7 +75,7 @@ no key — so existing local/personal deployments need no migration.
 
 | Field | Type | Notes |
 |-------|------|-------|
-| code | string | Short join code, shown to participants. 4 characters, drawn from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (uppercase letters + digits, minus `I`/`O`/`0`/`1` — visually ambiguous when read off one screen and typed into another) (`server/src/session-store.ts`). 4 was chosen as small and easy to communicate verbally/by glance; the charset has 32 symbols, so collision risk only becomes a real concern well beyond this app's expected concurrent-session scale. Lengthen if that scale need ever arises — the generator and this note should be updated together |
+| code | string | Short join code, shown to participants. 4 characters, drawn from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (uppercase letters + digits, minus `I`/`O`/`0`/`1` — visually ambiguous when read off one screen and typed into another) (`server/src/session/session-store.ts`). 4 was chosen as small and easy to communicate verbally/by glance; the charset has 32 symbols, so collision risk only becomes a real concern well beyond this app's expected concurrent-session scale. Lengthen if that scale need ever arises — the generator and this note should be updated together |
 | selectedSong | string \| null | A `CatalogSong.id` (song slug), or null before the host has picked a song |
 | availableParts | CatalogPart[] | Parts for the selected song |
 | participants | Participant[] | |
@@ -205,6 +205,17 @@ doesn't give you directly, since GP doesn't always mark line boundaries
 and lrclib is sometimes consulted to place them (pipeline.md). Only
 produced when lyrics came from the GP-embedded path in the first place;
 the lrclib.net fallback has no GP track to point at.
+
+**Wire messages are checked against their named types** (constitution IX;
+feedback-code-audit-2026-11-28-0502 F006). Every inbound `ClientMessage`
+(`packages/shared/src/messages.ts`) passes `parseClientMessage`
+(`server/src/client-message-guard.ts`) before any handler runs: each field
+must be present with its declared JSON type, literal unions
+(`ReadinessStatus`, the `playback-control` action, `playbackSource`) must
+name a member, `SelectedPart` must be `null`, `'lyrics'` or a non-negative
+integer track index, and every tick position must be a finite, non-negative
+number. The guard table is keyed by `ClientMessage['type']`, so a new
+message type doesn't compile without one.
 
 ## Consent Record (Public Deployment Only)
 

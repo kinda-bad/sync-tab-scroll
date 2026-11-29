@@ -276,6 +276,12 @@ describe('groupPlacedIntoLines', () => {
     expect(groupPlacedIntoLines([], [2])).toEqual([]);
   });
 
+  it("keeps a syllable past its line's last break on the last line", () => {
+    const pass = (sourceIndex: number, tickPosition: number) => ({ ...placed(sourceIndex, tickPosition), line: 1 });
+    const syllables = [pass(0, 0), pass(1, 1), pass(2, 2)];
+    expect(groupPlacedIntoLines(syllables, [3], new Map([[1, [1, 1]]]))).toEqual([[syllables[0]], syllables.slice(1)]);
+  });
+
   // feature per-pass-lyrics: a pass line's syllables are their own lines,
   // grouped by that line's own breaks.
   it("gives a per-pass line's syllables their own lines, split at that line's breaks", () => {

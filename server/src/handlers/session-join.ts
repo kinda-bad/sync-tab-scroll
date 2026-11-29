@@ -1,14 +1,15 @@
 import * as crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
-import { visibleCatalog } from '../catalog-loader.js';
-import { seedHostMembershipUnlocks } from '../membership-unlock.js';
-import { promoteNextHost } from '../host-succession.js';
-import { sendOwnerVisibleCatalog } from '../owner-visibility.js';
+import { broadcastSessionState } from '../session/session-broadcast.js';
+import type { HandlerContext } from '../context.js';
+import { visibleCatalog } from '../song-catalog/visible-catalog.js';
+import { seedHostMembershipUnlocks } from '../session/membership-unlock.js';
+import { promoteNextHost } from '../session/host-succession.js';
+import { sendOwnerVisibleCatalog } from '../session/owner-visibility.js';
 import { validateDisplayName } from '../input-validation.js';
-import { isBlankDisplayName, nextDefaultDisplayName, uniqueDisplayName } from '../default-display-name.js';
-import { isValidJoinCodeFormat } from '../session-store.js';
+import { isBlankDisplayName, nextDefaultDisplayName, uniqueDisplayName } from '../session/default-display-name.js';
+import { isValidJoinCodeFormat } from '../session/session-store.js';
 
 export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'session-join' }>): void {
   const displayNameResult = validateDisplayName(message.displayName);
@@ -107,8 +108,8 @@ export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, messag
   if (host && host.connectionStatus === 'disconnected') {
     ctx.sessionStore.scheduleHostReassignment(session.code, () => promoteNextHost(ctx, session.code));
   }
-  ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
-  ctx.connections.send(socket, { type: 'catalog', ...visibleCatalog(ctx.catalog, session) });
+  broadcastSessionState(ctx, session);
+  ctx.connections.send(socket, { type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) });
 
   // Host-only membership auto-unlock (T014): fires only if this joiner IS the
   // session host (e.g. the host reconnecting/reclaiming their seat) — a normal
