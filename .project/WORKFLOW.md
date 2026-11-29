@@ -1,6 +1,6 @@
 # sync-tab-scroll — Workflow Guide
 
-This project uses [artifact-driven-dev](https://github.com/[owner]/artifact-driven-dev).
+This project uses [artifact-driven-dev](https://github.com/moui72/artifact-driven-dev).
 
 ## Artifacts
 

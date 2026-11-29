@@ -1,4 +1,4 @@
-import { startsNewLyricRun, unrollSyllables, type PassLyricLine, type PlacedSyllable, type PlaybackOrder } from '@sync-tab-scroll/shared';
+import { startsNewLyricRun, syllableLineMapper, unrollSyllables, type PassLyricLine, type PlacedSyllable, type PlaybackOrder } from '@sync-tab-scroll/shared';
 import type { Syllable } from './gp-parser.js';
 
 function formatTimestamp(ms: number): string {
@@ -42,24 +42,20 @@ export function buildLrc(
   tickToMs: (tick: number) => number,
   passLines: LrcPassLine[] = [],
 ): string {
-  const lineOfSyllableIn = (breaks: number[]): number[] => {
-    const lineOf: number[] = [];
-    breaks.forEach((count, line) => {
-      for (let i = 0; i < count; i++) lineOf.push(line);
-    });
-    return lineOf;
-  };
+  // A syllable past the last line break has no line text to write: 'drop'.
+  const lineOfSyllableIn = (breaks: number[]) => syllableLineMapper(breaks, { pastEnd: 'drop' });
   const mainLineOf = lineOfSyllableIn(lyricLineBreaks);
   const passByLine = new Map(passLines.map((pass) => [pass.line, { lines: pass.lines, lineOf: lineOfSyllableIn(pass.lineBreaks) }]));
   const textsOf = (s: PlacedSyllable) => (s.line === undefined ? lines : passByLine.get(s.line)!.lines);
-  const lineOf = (s: PlacedSyllable) => (s.line === undefined ? mainLineOf : passByLine.get(s.line)!.lineOf)[s.sourceIndex];
+  const lineOf = (s: PlacedSyllable) => (s.line === undefined ? mainLineOf : passByLine.get(s.line)!.lineOf)(s.sourceIndex);
 
   const placed = unrollSyllables(syllables, playbackOrder.masterBarStarts, playbackOrder.plays, passLines);
   const out: string[] = [];
   let run: PlacedSyllable[] = [];
+  // `run` only ever holds syllables that have a line (see the loop below).
   const flush = () => {
     if (run.length === 0) return;
-    out.push(`[${formatTimestamp(tickToMs(run[0].tickPosition))}]${textsOf(run[0])[lineOf(run[0])]}`);
+    out.push(`[${formatTimestamp(tickToMs(run[0].tickPosition))}]${textsOf(run[0])[lineOf(run[0])!]}`);
     out.push(`[${formatTimestamp(tickToMs(run[run.length - 1].tickPosition))}]`);
     run = [];
   };

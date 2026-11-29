@@ -9,3 +9,10 @@ export type { CatalogMeta, CatalogPartMeta, MergedCatalogMeta } from './catalog.
 export { createCatalogue, rotateCatalogueKey } from './create-catalogue.js';
 export type { CatalogueVisibility } from './create-catalogue.js';
 export { recordConsent } from './record-consent.js';
+
+// Building blocks the operator tools (tools/catalog-patches/rebuild-lrc.ts)
+// call in the same order extract-lyrics does, through the package entry
+// rather than by relative path into src/.
+export { loadScore, findLyricsSource, extractSyllables, extractSyllablesFromRawLine, buildTickToMs, buildPlaybackOrder } from './gp-parser.js';
+export { readRawLyricsLineAuto } from './extract-lyrics.js';
+export { buildLrc } from './lrc-writer.js';

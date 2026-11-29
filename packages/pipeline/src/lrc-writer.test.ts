@@ -19,6 +19,13 @@ describe('buildLrc', () => {
     expect(lrc).toBe('[00:00.00]one\n[00:00.00]\n[00:02.00]two three\n[00:04.00]\n');
   });
 
+  it('drops syllables past the last line break (no line text to write)', () => {
+    const score = scoreFromTex(`\\tempo 120\n.\n\\track "V"\n\\ts 4 4 0.4.1 | 0.4.1 | 0.4.1`);
+    const syllables = extractSyllablesFromRawLine(score, 0, 'one two three');
+    const lrc = buildLrc(['one two'], [2], syllables, buildPlaybackOrder(score), buildTickToMs(score));
+    expect(lrc).toBe('[00:00.00]one two\n[00:02.00]\n');
+  });
+
   it('places lines after a repeat on the playback timeline and repeats the repeated lines', () => {
     // 1 |: 2 | 3 (ending 1) :| 4 (ending 2) → played 1 2 3 2 4.
     const score = scoreFromTex(

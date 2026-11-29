@@ -11,3 +11,6 @@ pnpm check
 
 echo "Checking .env/.env.example key parity (constitution Principle VIII)..."
 pnpm check:env
+
+echo "Checking .env.example against the keys each app's config reads..."
+pnpm check:env:source
