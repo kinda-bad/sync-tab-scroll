@@ -17,7 +17,10 @@ describe('attachWsGateway', () => {
     ctx = makeTestContext();
     server = http.createServer((_req, res) => res.writeHead(404).end());
     attachWsGateway(server, ctx, 'https://app.example');
-    await new Promise<void>((resolve) => server.listen(0, resolve));
+    // Bind the address the client dials. A wildcard (::) bind can share its
+    // port with an IPv4-only listener (e.g. a Docker-published test
+    // container), and then 127.0.0.1 reaches that listener instead.
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     port = (server.address() as AddressInfo).port;
   });
 
