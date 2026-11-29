@@ -473,6 +473,17 @@ rejected as an `error` message (ui.md States), the same pattern other
 rejected inputs already use here — not silently truncated/mutated
 server-side without telling the client what was sent back.
 
+**Every WS message is shape-checked once, in `dispatch`** (constitution IX;
+feedback-code-audit-2026-11-28-0502 F006). The parsed frame reaches
+`dispatch` as `unknown`, and `parseClientMessage` checks it against its
+named `ClientMessage` type (datamodel.md Normalization Rules). A frame that
+isn't valid JSON, has an unknown `type`, or has a missing or wrong-typed
+field gets `{ type: 'error', message: 'Malformed message' }` and reaches no
+handler, so no setter can store or broadcast a raw value. Domain rules stay
+in the handlers that own them: the display-name and activation-key checks
+above, the join-code format, and the start marker and bars per row being
+whole numbers of at least 1.
+
 Display names are the one exception to the HTML-character rule
 (feedback-prod-walkthrough-2026-11-28-4c03 F001): an apostrophe and an
 ampersand are allowed ("O'Brien", "Tom & Jerry"), because names are only

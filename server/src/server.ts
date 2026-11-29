@@ -1,6 +1,5 @@
 import * as http from 'node:http';
 import { WebSocketServer } from 'ws';
-import type { ClientMessage } from '@sync-tab-scroll/shared';
 import type { ServerConfig } from './config.js';
 import { SessionStore } from './session-store.js';
 import { ConnectionRegistry } from './connections.js';
@@ -105,7 +104,8 @@ export function createServer(config: ServerConfig): http.Server {
 
   wss.on('connection', (socket) => {
     socket.on('message', (data) => {
-      let message: ClientMessage;
+      // Unchecked until dispatch runs the ClientMessage guard (constitution IX).
+      let message: unknown;
       try {
         message = JSON.parse(data.toString());
       } catch {
