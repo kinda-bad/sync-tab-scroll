@@ -1482,6 +1482,12 @@ every rule below assumes):
   shrink: `min-height: 0`), so a long list's last row is always
   reachable (user, 2026-11-28). Content must genuinely fit the width — wrapping child
   rows, not `overflow-x` guards.
+  The shell is a native `<dialog>` (audit B5, F005): opening moves focus
+  into it, Esc closes it from anywhere inside, and closing returns focus
+  to whatever opened it. It is shown with `show()`, not `showModal()`,
+  because `showModal()` makes the rest of the page inert and draws over
+  the Bar, which must stay usable; so there is no focus trap, and Tab can
+  reach the Bar.
 
 ## States
 

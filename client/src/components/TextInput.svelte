@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-
   let {
     label,
     value = $bindable(''),
@@ -33,17 +31,19 @@
     focusOnOpen?: boolean;
   } = $props();
 
-  let input: HTMLInputElement;
-  onMount(() => {
-    if (focusOnOpen && window.matchMedia('(pointer: fine)').matches) input.focus();
-  });
+  // `autofocus`, not a focus() call on mount: inside a Modal the <dialog>
+  // is shown after its content mounts, and show() moves focus to the
+  // dialog's autofocus element (Modal.svelte).
+  const autofocus = $derived(focusOnOpen && window.matchMedia('(pointer: fine)').matches);
 </script>
 
 <label class="field">
   <span class="field-label">{label}</span>
+  <!-- Opt-in (focusOnOpen), and only with a precise pointer: see above. -->
+  <!-- svelte-ignore a11y_autofocus -->
   <input
     {type}
-    bind:this={input}
+    {autofocus}
     bind:value
     {placeholder}
     {required}
