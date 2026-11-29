@@ -9,6 +9,7 @@ export type { CatalogMeta, CatalogPartMeta, MergedCatalogMeta } from './catalog.
 export { createCatalogue, rotateCatalogueKey } from './create-catalogue.js';
 export type { CatalogueVisibility } from './create-catalogue.js';
 export { recordConsent } from './record-consent.js';
+export { resolveUnder } from './safe-path.js';
 
 // Building blocks the operator tools (tools/catalog-patches/rebuild-lrc.ts)
 // call in the same order extract-lyrics does, through the package entry

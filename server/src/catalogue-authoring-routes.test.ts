@@ -113,6 +113,23 @@ describe('POST /catalogues — create catalogue (T012)', () => {
     expect(fs.existsSync(path.join(catalogRoot, '<script>'))).toBe(false);
   });
 
+  // F001 / constitution IX: the slug names a directory, so it passes an
+  // allow-list before anything touches the filesystem.
+  it.each(['../x', '../../tmp/escape', 'a/b', 'My Band', 'default'])('rejects the slug %j with 400 and creates nothing', async (slug) => {
+    const store = signedInStore();
+    srv = startServer({ store, catalogRoot });
+
+    const res = await fetch(`${srv.base}/catalogues`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Cookie: 'sts_session=s' },
+      body: JSON.stringify({ slug, name: 'My Band', visibility: 'public' }),
+    });
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/slug/i);
+    expect(fs.readdirSync(catalogRoot)).toEqual([]);
+  });
+
   it('rejects an invalid name (control/HTML chars) with 400', async () => {
     const store = signedInStore();
     srv = startServer({ store, catalogRoot });

@@ -9,3 +9,4 @@ export * from './lyrics-dispatch.js';
 export * from './lyrics-unroll.js';
 export * from './lyrics-raw-line.js';
 export * from './lyrics-lines.js';
+export * from './slug.js';

@@ -16,6 +16,12 @@ afterEach(() => {
 });
 
 describe('createCatalogue', () => {
+  // F001 / constitution IX: the slug names a directory under catalogRoot.
+  it.each(['../x', 'a/b', 'My Band', 'default', ''])('refuses the slug %j and creates nothing', (slug) => {
+    expect(() => createCatalogue(catalogRoot, slug, 'Name', 'public')).toThrow(/slug/i);
+    expect(fs.readdirSync(catalogRoot)).toEqual([]);
+  });
+
   it('writes a catalogue.json with name, salt, and a scrypt hash of the key for a private catalogue', () => {
     createCatalogue(catalogRoot, 'premium-pack', 'Premium Pack', 'private', 's3cr3t');
 
@@ -90,6 +96,10 @@ describe('createCatalogue', () => {
       createCatalogue(catalogRoot, 'free-pack', 'Free Pack', 'public');
       expect(() => rotateCatalogueKey(catalogRoot, 'free-pack', 'k')).toThrow();
       expect(() => rotateCatalogueKey(catalogRoot, 'missing', 'k')).toThrow();
+    });
+
+    it('refuses a slug that resolves outside catalogRoot', () => {
+      expect(() => rotateCatalogueKey(catalogRoot, '../x', 'k')).toThrow(/outside/);
     });
   });
 });

@@ -473,6 +473,17 @@ rejected as an `error` message (ui.md States), the same pattern other
 rejected inputs already use here — not silently truncated/mutated
 server-side without telling the client what was sent back.
 
+**Every WS message is shape-checked once, in `dispatch`** (constitution IX;
+feedback-code-audit-2026-11-28-0502 F006). The parsed frame reaches
+`dispatch` as `unknown`, and `parseClientMessage` checks it against its
+named `ClientMessage` type (datamodel.md Normalization Rules). A frame that
+isn't valid JSON, has an unknown `type`, or has a missing or wrong-typed
+field gets `{ type: 'error', message: 'Malformed message' }` and reaches no
+handler, so no setter can store or broadcast a raw value. Domain rules stay
+in the handlers that own them: the display-name and activation-key checks
+above, the join-code format, and the start marker and bars per row being
+whole numbers of at least 1.
+
 Display names are the one exception to the HTML-character rule
 (feedback-prod-walkthrough-2026-11-28-4c03 F001): an apostrophe and an
 ampersand are allowed ("O'Brien", "Tom & Jerry"), because names are only
@@ -480,6 +491,20 @@ ever rendered as text, never as markup (no `{@html}` or `innerHTML` takes
 one). `<`, `>` and `"` stay refused. The Landing view's inline message says
 which rule a name breaks (too long, or a refused character) rather than
 just "invalid".
+
+**Path-forming input uses an allow-list** (constitution IX;
+feedback-code-audit-2026-11-28-0502 F001). `validateField` is a reject-list,
+which is fine for display text but not for anything that becomes a path. A
+catalogue slug (`POST /catalogues`) passes `validateSlug`, which wraps the
+shared `isValidCatalogueSlug` (`^[a-z0-9-]+$`, at most 64 characters,
+`default` reserved). The pipeline's `createCatalogue` applies the same rule.
+An upload's artist and title stay display text (any script and case, so
+"Sigur Rós" survives into `meta.json`), but `validateSongTextField` holds
+them to letters, marks, digits, spaces and punctuation with no `/` or `\`,
+so they can't leave the one path segment `buildStagedFilename` puts them
+in. Every path built from these values also goes through the pipeline's
+`resolveUnder`, which throws unless the result lands strictly under its
+root.
 
 ## Song Catalog Delivery
 
@@ -1175,6 +1200,13 @@ catalogue is also visible to a session if the joining/requesting
 participant's `userId` has a `CatalogueOwnership` row for it — checked via
 the index on `CatalogueOwnership.ownerId` (datamodel.md).
 
+**Shared route plumbing.** The authoring, upload and auth routes share one
+`server/src/http-util.ts` (feedback-code-audit-2026-11-28-0502 F009): `json`
+for replies, `fail` for the 500 fallback, `requireOwner` for the owner gate
+(401 for anonymous, 403 for a non-owner, any request body drained), and
+`readJsonBody`, which caps a JSON body at `DEFAULT_MAX_JSON_BODY_BYTES`
+(64 KiB) while it streams and answers 413 past it, or 400 for malformed JSON.
+
 **Upload trust surface.** The server now parses attacker-supplied content
 at request time — a `.gp` file is a zip container carrying XML the
 pipeline reads raw (`score.gpif`), and pipeline extraction also makes
@@ -1188,6 +1220,19 @@ directory or triggers a `catalog` re-broadcast. Owner-authentication (the
 `CatalogueOwnership` check above) is the first gate; these are the
 second, defending against a legitimate owner's account being used to
 submit a malformed or oversized file, deliberately or not.
+
+**Uploads land in the catalogue the URL names** (constitution IX;
+feedback-code-audit-2026-11-28-0502 F002). After the owner gate,
+`POST /catalogues/:catalogueId/songs` checks that `:catalogueId` is a valid
+catalogue slug naming an existing directory under the catalog root, on disk
+rather than in `HandlerContext.catalog` (the loader skips an empty public
+catalogue). Otherwise it answers 404 before staging anything; the reserved
+`default` catalogue has no directory, so uploads to it get 404 too. The
+validated song directory then moves to `<catalogRoot>/<catalogueId>/<song-slug>/`,
+and its Consent Record is written there. A re-upload replaces only that
+catalogue's copy, never a same-slug song elsewhere. If the pipeline's
+slugified `artist-title` isn't a valid slug (e.g. a title with no ASCII
+letters or digits), the upload is refused with 400.
 
 **Consent gating (build vs. ship).** The authoring mechanism itself is not
 gated on real consent/ToS text existing (owner decision) — self-hosted/
@@ -1354,6 +1399,15 @@ operational caveats, tracked under Production Annotations: the hand-created
 Postgres service is invisible to Terraform (a project-level `terraform destroy`
 won't remove it and could orphan it), and sealed variables are not copied into
 a duplicated Railway environment.
+
+**The signing secret is required at boot when accounts are on** (constitution
+IX; feedback-code-audit-2026-11-28-0502 F003). `SESSION_COOKIE_SECRET` signs
+the `sts_auth_tx` OAuth transaction cookie and the ownership-granting invite
+tokens, so `loadConfig` throws when `DATABASE_URL` is set and the secret is
+missing, shorter than `SESSION_COOKIE_SECRET_MIN_LENGTH` (32 characters), or
+the `.env.example` placeholder. The error names the variable and the rule,
+never the value. With `DATABASE_URL` unset the secret is unused and may stay
+empty, so local dev and the test tiers boot without one.
 
 **New repo layout**: a top-level `Dockerfile` (builds the pnpm workspace,
 runs the server) and an `infra/` directory (Terraform config: Railway

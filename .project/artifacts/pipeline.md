@@ -281,7 +281,10 @@ into an existing `meta.json` rather than replacing it (`mergeMeta` in
 
 The in-app upload route (infrastructure.md) is unaffected: it extracts into
 an empty staging directory and replaces the song directory wholesale, so a
-re-upload is still a full replace.
+re-upload is still a full replace. It writes into the target catalogue's
+directory, `catalog/<catalogue-slug>/<song-slug>/`, never the flat top level
+(feedback-code-audit-2026-11-28-0502 F002), the same as an operator pointing
+`extract-lyrics` at `catalog/<catalogue-slug>`.
 
 **Optional recording assets** (`sync-tabs-to-real-audio`). A song
 directory may additionally hold a `recording.mp3` — an operator-supplied
@@ -357,6 +360,14 @@ mechanism where the existing shape already covers it). A small CLI,
   creation time — the raw key is never written anywhere; the CLI's own
   output is the only place the operator sees it again, to relay to
   whoever should be able to unlock that catalogue.
+
+`<catalogue-slug>` must pass the shared slug allow-list
+(`isValidCatalogueSlug` in `packages/shared`: `^[a-z0-9-]+$`, at most 64
+characters, `default` reserved), and the directory must resolve under
+`<catalogRoot>` (`resolveUnder`); otherwise `createCatalogue` throws and
+writes nothing (constitution IX; feedback-code-audit-2026-11-28-0502 F001).
+`rotate` checks containment only, so a catalogue named before the allow-list
+can still have its key rotated.
 
 Run once per catalogue, before `extract-lyrics`/`record-consent` are ever
 pointed at its subdirectory — creating the catalogue directory is a

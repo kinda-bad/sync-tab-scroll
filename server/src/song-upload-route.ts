@@ -2,12 +2,13 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { extractLyrics, recordConsent } from '@sync-tab-scroll/pipeline';
+import { extractLyrics, recordConsent, resolveUnder } from '@sync-tab-scroll/pipeline';
 import type { AccountStore } from './accounts/store.js';
-import { resolveUserIdFromCookie } from './auth/session.js';
 import { rescanAndBroadcastCatalog } from './authoring-rescan.js';
 import type { HandlerContext } from './handlers/context.js';
-import { validateField } from './input-validation.js';
+import { fail, json, requireOwner } from './http-util.js';
+import { isValidSlug } from '@sync-tab-scroll/shared';
+import { validateField, validateSlug, validateSongTextField } from './input-validation.js';
 
 // T010: artist/title/submitterName field cap (implementation-time judgment,
 // following input-validation.ts's precedent — plan's Open Questions). These
@@ -34,11 +35,6 @@ export interface SongUploadRouteOptions {
   parseTimeoutMs?: number;
   /** T014: gates this route's availability (default true — see config.ts's `songUploadEnabled`). `false` makes every request 503, before the auth/ownership checks even run. */
   songUploadEnabled?: boolean;
-}
-
-function json(res: ServerResponse, status: number, body: unknown): void {
-  res.setHeader('content-type', 'application/json');
-  res.writeHead(status).end(JSON.stringify(body));
 }
 
 /** Removes a directory tree, swallowing errors — staging cleanup is best-effort; a leftover temp dir is disk-space debt, never a correctness issue (it's never linked into the live catalog). */
@@ -97,6 +93,21 @@ function stageUpload(req: IncomingMessage, destPath: string, maxUploadBytes: num
   });
 }
 
+/**
+ * The upload's target catalogue directory, or `null` when `catalogueId`
+ * isn't a valid catalogue slug (which also refuses the reserved, flat
+ * `default`) or names no directory under `catalogRoot`.
+ */
+function resolveCatalogueDir(catalogRoot: string, catalogueId: string): string | null {
+  if (!validateSlug(catalogueId).ok) return null;
+  const dir = resolveUnder(catalogRoot, catalogueId);
+  try {
+    return fs.statSync(dir).isDirectory() ? dir : null;
+  } catch {
+    return null;
+  }
+}
+
 /** `<artist>-<title>-MM-DD-YYYY.gp` — the filename shape `extractLyrics`'s `parseSongFilename` requires (pipeline.md), built from the submitted metadata rather than an attacker-controlled original filename. */
 function buildStagedFilename(artist: string, title: string): string {
   const now = new Date();
@@ -148,13 +159,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<{ ok: true; va
  * Mounts `POST /catalogues/:catalogueId/songs` — the authenticated,
  * owner-only, in-app song-upload trust surface (infrastructure.md "In-App
  * Authoring" / "Upload trust surface"; T008/T009/T010). Gate one:
- * `CatalogueOwnership` (403 for a non-owner, 401 for anonymous). Gate two,
+ * `CatalogueOwnership` (403 for a non-owner, 401 for anonymous), then the
+ * target catalogue's directory must exist (404 otherwise; F002). Gate two,
  * independent of who's uploading: a request body size limit and a staged,
  * never-live-until-validated write, and a parse timeout on the pipeline's
  * extraction stage — defending against a legitimate owner's account
  * submitting a malformed or oversized file, deliberately or not. On success,
- * the validated song directory is moved from staging into the live catalog
- * and `rescanAndBroadcastCatalog` fires; on ANY failure (oversized, malformed
+ * the validated song directory is moved from staging into
+ * `<catalogRoot>/<catalogueId>/<song-slug>/` and `rescanAndBroadcastCatalog` fires; on ANY failure (oversized, malformed
  * upload, parse error, timeout), the staged file/output is discarded and
  * nothing reaches the live catalog directory or triggers a re-broadcast.
  */
@@ -179,16 +191,16 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
       return;
     }
 
-    const userId = await resolveUserIdFromCookie(store, req.headers.cookie);
-    if (!userId) {
-      json(res, 401, { error: 'sign in required' });
-      req.resume(); // drain/discard any body the client sends anyway
-      return;
-    }
+    // 401/403 drain any body the client sends anyway.
+    if (!(await requireOwner(store, req, res, catalogueId))) return;
 
-    const isOwner = await store.isOwner(catalogueId, userId);
-    if (!isOwner) {
-      json(res, 403, { error: 'not an owner of this catalogue' });
+    // F002 / constitution IX: the URL's catalogue id decides where the song
+    // is written, so it must name an existing catalogue directory. Checked
+    // on disk, not in ctx.catalog, which skips an empty public catalogue.
+    // After the owner gate, so a non-owner can't probe which ids exist.
+    const catalogueDir = resolveCatalogueDir(catalogRoot, catalogueId);
+    if (!catalogueDir) {
+      json(res, 404, { error: 'catalogue not found' });
       req.resume();
       return;
     }
@@ -207,15 +219,16 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
 
     // T010: reject (not sanitize) control/HTML-char/over-length input in
     // artist/title/submitterName, same contract as every other validated
-    // surface (infrastructure.md Input Validation) — crucially BEFORE
+    // surface (infrastructure.md Input Validation). artist/title also pass
+    // an allow-list with no path separators (F001, constitution IX), since
     // buildStagedFilename(artist, title) below builds a filesystem path
     // from them.
-    if (!validateField(artist, FIELD_MAX_LENGTH).ok) {
+    if (!validateSongTextField(artist).ok) {
       json(res, 400, { error: 'artist is invalid' });
       req.resume();
       return;
     }
-    if (!validateField(title, FIELD_MAX_LENGTH).ok) {
+    if (!validateSongTextField(title).ok) {
       json(res, 400, { error: 'title is invalid' });
       req.resume();
       return;
@@ -229,7 +242,9 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
     const stagingRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sts-upload-'));
     const stagingCatalogRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sts-upload-catalog-'));
     try {
-      const gpPath = path.join(stagingRoot, buildStagedFilename(artist, title));
+      // The allow-list above already keeps artist/title to one path segment;
+      // resolveUnder confirms it (constitution IX).
+      const gpPath = resolveUnder(stagingRoot, buildStagedFilename(artist, title));
       const staged = await stageUpload(req, gpPath, maxUploadBytes);
       if (!staged.ok) {
         json(res, staged.reason === 'too-large' ? 413 : 400, { error: staged.reason === 'too-large' ? 'upload too large' : 'upload stream error' });
@@ -253,16 +268,24 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
         json(res, 500, { error: 'pipeline produced no output' });
         return;
       }
-      fs.mkdirSync(catalogRoot, { recursive: true });
-      const destDir = path.join(catalogRoot, songSlug);
-      fs.rmSync(destDir, { recursive: true, force: true }); // re-upload of the same song overwrites cleanly
-      fs.renameSync(path.join(stagingCatalogRoot, songSlug), destDir);
+      // The pipeline slugifies artist-title to ASCII; a title with no ASCII
+      // letters or digits yields no usable song id (constitution IX).
+      const stagedSongDir = path.join(stagingCatalogRoot, songSlug);
+      if (!isValidSlug(songSlug) || !fs.statSync(stagedSongDir).isDirectory()) {
+        json(res, 400, { error: 'artist and title must contain some letters or digits (a–z, 0–9) to form a song id' });
+        return;
+      }
+      // F002: into the target catalogue, never the flat top level (the
+      // public `default` catalogue).
+      const destDir = resolveUnder(catalogueDir, songSlug);
+      fs.rmSync(destDir, { recursive: true, force: true }); // re-upload of the same song to this catalogue overwrites cleanly
+      fs.renameSync(stagedSongDir, destDir);
 
       // T015: same shape/writer the CLI's `record-consent` uses (datamodel.md
       // Consent Record) — one format, two entry points, not a second
       // implementation. Written into the LIVE directory, after the move, so a
       // discarded/staged-only upload never gets a consent record either.
-      recordConsent(catalogRoot, songSlug, submitterName);
+      recordConsent(catalogueDir, songSlug, submitterName);
 
       if (ctx) rescanAndBroadcastCatalog(ctx, catalogRoot, requireSongConsent);
 
@@ -287,10 +310,7 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
     const m = url.pathname.match(ROUTE);
     if (!m) return false;
 
-    handle(decodeURIComponent(m[1]), req, res, url).catch((err) => {
-      console.error('[song-upload] route error:', err instanceof Error ? err.message : err);
-      if (!res.headersSent) res.writeHead(500).end();
-    });
+    handle(decodeURIComponent(m[1]), req, res, url).catch((err) => fail(res, err, 'song-upload'));
     return true;
   };
 }
