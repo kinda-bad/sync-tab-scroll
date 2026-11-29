@@ -178,3 +178,49 @@ describe('SessionStore host-reassignment timers', () => {
     expect(fired).toBe(false);
   });
 });
+
+// F013: every SessionStore method keys by the normalized (uppercase) code, so
+// a caller holding a differently-cased code reaches the same session state.
+describe('SessionStore code normalization', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A session whose code has at least one letter, so lowercasing it changes it. */
+  function createWithLetter(store: SessionStore) {
+    let session = store.create('host');
+    while (session.code === session.code.toLowerCase()) session = store.create('host');
+    return session;
+  }
+
+  it('markPossiblyEmpty and markActive accept any case', () => {
+    const store = new SessionStore(1000, 1000);
+    const session = createWithLetter(store);
+
+    store.markPossiblyEmpty(session.code.toLowerCase());
+    vi.advanceTimersByTime(1001);
+    expect(store.get(session.code)).toBeUndefined();
+
+    const kept = createWithLetter(store);
+    store.markPossiblyEmpty(kept.code);
+    store.markActive(kept.code.toLowerCase());
+    vi.advanceTimersByTime(1001);
+    expect(store.get(kept.code)).toBe(kept);
+  });
+
+  it('scheduleHostReassignment and cancelHostReassignment accept any case', () => {
+    const store = new SessionStore(1000, 1000);
+    const session = createWithLetter(store);
+    const onExpired = vi.fn();
+
+    store.scheduleHostReassignment(session.code.toLowerCase(), onExpired);
+    store.scheduleHostReassignment(session.code, onExpired); // same timer: a no-op
+    store.cancelHostReassignment(session.code);
+    vi.advanceTimersByTime(1001);
+
+    expect(onExpired).not.toHaveBeenCalled();
+  });
+});
