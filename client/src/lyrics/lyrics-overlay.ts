@@ -159,6 +159,9 @@ export function createLyricsOverlay(
     const end = measures[i + 1]?.tick ?? Infinity;
     return flat.some((s) => s.tickPosition >= measure.tick && s.tickPosition < end);
   });
+  // An empty bar's marker keeps a minimum width (lyrics.css), so its number
+  // doesn't sit on the next bar's.
+  markerEls.forEach((el, i) => el.classList.toggle('lyrics-measure-marker--empty', !measureStartsSyllable[i]));
 
   let measureMarkers = get(measureMarkersPreference);
 
@@ -325,6 +328,17 @@ export function createLyricsOverlay(
   // root cause (if still present) is not a bug in this comparison or in
   // the shared walk's tie/dedup logic — see T003's task note for where
   // the investigation was left off.
+  // Whether the strip holds on a break rather than a syllable: an empty bar
+  // once singing has begun, or any position before the first syllable after
+  // it has been sung (owner report 2026-11-29: a Stop, or a click-to-seek
+  // into the intro, left the strip where it was). The placeholder is gone
+  // for good by then (one-way), so it can't be what the strip anchors on;
+  // the break's bar marker, or the boundary before the first word, is.
+  // Before the first syllable is ever sung, the placeholder stays centered.
+  function inBreak(): boolean {
+    if (!sung) return false;
+    return activeIndex < 0 || (currentMeasure >= 0 && !measureStartsSyllable[currentMeasure]);
+  }
   function updateActiveSyllable(tickPosition: number): void {
     const index = lastIndexAtOrBefore(flat, (s) => s.tickPosition, tickPosition);
     updateCurrentMeasure(tickPosition);
@@ -338,10 +352,10 @@ export function createLyricsOverlay(
       activeIndex = index;
       centeredEmptyMeasure = null;
       shownLine = activeIndex >= 0 ? lineOf[activeIndex] : 0;
-      followHighlight(false);
+      // A break is placed just below instead.
+      if (!inBreak()) followHighlight(false);
     }
-    // Before the first syllable the placeholder stays centered.
-    if (activeIndex >= 0 && currentMeasure >= 0 && !measureStartsSyllable[currentMeasure] && centeredEmptyMeasure !== currentMeasure) {
+    if (inBreak() && centeredEmptyMeasure !== currentMeasure) {
       centeredEmptyMeasure = currentMeasure;
       centerEmptyMeasure(currentMeasure);
     }

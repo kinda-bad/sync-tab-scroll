@@ -121,3 +121,126 @@ test('centers the boundary before the next word in an empty bar, with markers hi
   await page.waitForTimeout(400);
   expect(Math.abs(await centerOf(page, '.lyric-syllable.at-highlight', 'center'))).toBeLessThanOrEqual(2);
 });
+
+// Owner report 2026-11-29 (Cracker "Low", bar 29): a wordless bar's marker
+// took no width, so its number sat on top of the next bar's. A marker whose
+// bar starts no syllable keeps a minimum width, so consecutive wordless
+// bars' numbers sit side by side and their bar lines stay apart.
+const WORDLESS_RUN_LINES = [[{ text: 'one', tickPosition: 0 }], [{ text: 'four', tickPosition: 3000 }]];
+const WORDLESS_RUN_MEASURES = [
+  { tick: 0, number: 1 },
+  { tick: 1000, number: 2 },
+  { tick: 2000, number: 3 },
+  { tick: 3000, number: 4 },
+];
+const rectsOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right };
+    }),
+  );
+
+test('a wordless bar keeps a minimum width: its number never overlaps the next bar\'s', async ({ mount, page }) => {
+  await mount(LyricsOverlayHarness, { props: { lines: WORDLESS_RUN_LINES, measures: WORDLESS_RUN_MEASURES } });
+  await page.evaluate(() =>
+    (window as unknown as { __setMeasureMarkersVisible: (visible: boolean) => void }).__setMeasureMarkersVisible(true),
+  );
+  const numbers = await rectsOf(page, '.lyrics-measure-marker-number');
+  expect(numbers).toHaveLength(4);
+  // Bars 2 and 3 have no words: 2's number ends before 3's, 3's before 4's.
+  expect(numbers[1].right).toBeLessThanOrEqual(numbers[2].left);
+  expect(numbers[2].right).toBeLessThanOrEqual(numbers[3].left);
+  // The bar lines of the empty bars are spread apart, not drawn as one.
+  const lines = await rectsOf(page, '.lyrics-measure-marker-line');
+  const fontPx = await page.locator('.lyrics-overlay').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(lines[2].left - lines[1].left).toBeGreaterThanOrEqual(fontPx);
+  expect(lines[3].left - lines[2].left).toBeGreaterThanOrEqual(fontPx);
+});
+
+test('a wordless bar keeps its minimum width with only the bar line shown', async ({ mount, page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-line', 'on');
+    localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-number', 'off');
+  });
+  await mount(LyricsOverlayHarness, { props: { lines: WORDLESS_RUN_LINES, measures: WORDLESS_RUN_MEASURES } });
+  const lines = await rectsOf(page, '.lyrics-measure-marker-line');
+  const fontPx = await page.locator('.lyrics-overlay').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(lines[2].left - lines[1].left).toBeGreaterThanOrEqual(fontPx);
+});
+
+// Owner report 2026-11-29: Stop didn't move the ticker back, nor did a
+// click-to-seek into a wordless bar. Both land before the song's first
+// syllable (Stop parks at bar 1; "Low" sings nothing until bar 10). Once
+// the first syllable has been sung the placeholder is gone for good, so a
+// position before the first syllable is held like an empty bar: its marker
+// on the anchor with markers shown, otherwise the boundary before the first
+// word. Words after a long intro, sung once already.
+const INTRO_LINES = [
+  [
+    { text: 'first', tickPosition: 2000 },
+    { text: 'second', tickPosition: 2500 },
+  ],
+  [{ text: 'third', tickPosition: 3000 }],
+];
+const INTRO_MEASURES = [
+  { tick: 0, number: 1 },
+  { tick: 1000, number: 2 },
+  { tick: 2000, number: 3 },
+  { tick: 3000, number: 4 },
+];
+const firstWordOffset = (page: Page) =>
+  page.evaluate(() => {
+    const first = [...document.querySelectorAll('.lyric-syllable:not(.lyrics-placeholder)')].find((s) => s.textContent === 'first ')!;
+    const overlay = document.querySelector('.lyrics-overlay')!.getBoundingClientRect();
+    return first.getBoundingClientRect().left - (overlay.left + overlay.width / 2);
+  });
+
+for (const scroll of ['constant', 'edge'] as const) {
+  test(`(${scroll}) a seek or Stop to a wordless bar before the first syllable, after singing, centers that bar's marker`, async ({ mount, page }) => {
+    await page.evaluate(() => {
+      localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-line', 'on');
+      localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-number', 'on');
+    });
+    await mount(LyricsOverlayHarness, { props: { lines: INTRO_LINES, measures: INTRO_MEASURES, scroll } });
+    await drive(page, 3100);
+    await page.waitForTimeout(400);
+    // Click-to-seek to bar 2, then Stop back to bar 1.
+    for (const [tick, bar] of [
+      [1100, '2'],
+      [0, '1'],
+    ] as const) {
+      await drive(page, tick);
+      await page.waitForTimeout(400);
+      await expect(current(page)).toHaveText(bar);
+      expect(Math.abs(await centerOf(page, '.lyrics-measure-marker--current', 'center'))).toBeLessThanOrEqual(2);
+    }
+    // The placeholder stays gone (one-way), and singing resumes as usual.
+    await expect(page.locator('.lyrics-placeholder')).toBeHidden();
+    await drive(page, 2000);
+    await expect(page.locator('.lyric-syllable.at-highlight')).toHaveText('first ');
+    // Edge scrolling holds still while the highlight is in view.
+    if (scroll === 'constant') {
+      await page.waitForTimeout(400);
+      expect(Math.abs(await centerOf(page, '.lyric-syllable.at-highlight', 'center'))).toBeLessThanOrEqual(2);
+    }
+  });
+
+  test(`(${scroll}) a Stop before the first syllable, after singing, with markers hidden, brings the first word to the center`, async ({ mount, page }) => {
+    await mount(LyricsOverlayHarness, { props: { lines: INTRO_LINES, measures: INTRO_MEASURES, scroll } });
+    await drive(page, 3100);
+    await page.waitForTimeout(400);
+    await drive(page, 0);
+    await page.waitForTimeout(400);
+    expect(Math.abs(await firstWordOffset(page))).toBeLessThanOrEqual(2);
+    await expect(page.locator('.lyrics-placeholder')).toBeHidden();
+  });
+}
+
+test('(line) a Stop before the first syllable, after singing, shows the first line again', async ({ mount, page }) => {
+  await mount(LyricsOverlayHarness, { props: { lines: INTRO_LINES, measures: INTRO_MEASURES, scroll: 'line' } });
+  await drive(page, 3100);
+  await expect(page.locator('.lyric-syllable:not(.lyrics-placeholder):visible')).toHaveText(['third ']);
+  await drive(page, 0);
+  await expect(page.locator('.lyric-syllable:not(.lyrics-placeholder):visible')).toHaveText(['first ', 'second ']);
+});
