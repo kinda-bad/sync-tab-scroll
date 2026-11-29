@@ -29,7 +29,7 @@ export function handlePlaybackSourceSet(ctx: HandlerContext, socket: WebSocket, 
   }
 
   if (message.source === 'recording') {
-    const song = ctx.catalog.songs.find((s) => s.id === session.selectedSong);
+    const song = ctx.catalogStore.get().songs.find((s) => s.id === session.selectedSong);
     if (!isRecordingCapable(song)) {
       ctx.connections.send(socket, { type: 'error', message: 'This song has no recording to play' });
       return;

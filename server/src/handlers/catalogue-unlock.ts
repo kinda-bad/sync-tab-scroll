@@ -2,7 +2,7 @@ import * as crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
 import type { HandlerContext } from '../context.js';
-import { visibleCatalog } from '../song-catalog/catalog-loader.js';
+import { visibleCatalog } from '../song-catalog/visible-catalog.js';
 import { validateActivationKey } from '../input-validation.js';
 
 /**
@@ -61,7 +61,7 @@ export function handleCatalogueUnlock(ctx: HandlerContext, socket: WebSocket, me
   // excluded from the set, so there's no per-id early-return that could leak
   // which catalogues exist.
   const unlocked = new Set(session.unlockedCatalogueIds);
-  const matched = ctx.catalog.catalogues.filter(
+  const matched = ctx.catalogStore.get().catalogues.filter(
     (c) => !c.public && !!c.salt && !!c.hash && !unlocked.has(c.id) && verifyKey(key, c.salt, c.hash),
   );
   if (matched.length === 0) {
@@ -77,7 +77,7 @@ export function handleCatalogueUnlock(ctx: HandlerContext, socket: WebSocket, me
     ctx.sessionStore.recordKeyUnlock(session.code, catalogue.id);
   }
   ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
-  ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalog, session) }));
+  ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) }));
 
   // Persist the unlock for a logged-in host (infrastructure.md "Persisting the
   // unlock"). The connection already carries the resolved userId from the WS

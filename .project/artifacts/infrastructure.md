@@ -508,16 +508,18 @@ root.
 
 ## Song Catalog Delivery
 
-The catalog (`CatalogSong[]` grouped by `Catalogue`, loaded once at
-startup by `catalog-loader.ts`, datamodel.md) is server-global — it isn't
-part of any one `Session` and isn't re-scanned per request. A client
+The catalog (`CatalogSong[]` grouped by `Catalogue`, scanned by
+`catalog-loader.ts`'s `loadCatalog` and held by the server's one
+`CatalogStore`, datamodel.md) is server-global — it isn't part of any one
+`Session` and isn't re-scanned per request; only an authoring write
+re-scans it (In-App Authoring, "Mutation model"). A client
 receives the catalog once, right after its `session-create`/`session-join`
 succeeds, as its own message distinct from `session-state` (which only
 ever carries one session's state, not the server-wide catalog). A **public** `Catalogue`'s metadata (`id`, `name`, `public`) and its
 `CatalogSong[]` are always included. A **private, not-yet-unlocked**
 catalogue is withheld **entirely** — not just its songs but its metadata
 (`id`, `name`) too — so the client never learns a locked catalogue exists,
-its id, or its name (`visibleCatalog` in `catalog-loader.ts` omits it from the
+its id, or its name (`visibleCatalog` in `song-catalog/visible-catalog.ts` omits it from the
 emitted `catalogues`). Only once `Session.unlockedCatalogueIds` contains that
 catalogue for this session does it appear — metadata and songs together — in
 the delivered catalog. See Catalogue Activation Key Unlock, below, for the one
@@ -1176,17 +1178,20 @@ Outputs On Disk already documents, so `catalog-static.ts` (which already
 serves that volume) needs no change. There is exactly one on-disk format
 for song content, whether it arrived via CLI or web upload.
 
-**Mutation model.** `HandlerContext.catalog` (Song Catalog Delivery,
-above) — built once at `createServer()` today — becomes mutable at
-runtime: an authoring write triggers `loadCatalog()` to re-scan (or a
-narrower incremental update, an implementation detail for the plan, not
-a design commitment here) and the server re-broadcasts `catalog` to every
-session whose visible set changed, reusing the same broadcast shape
-`catalogue-unlock` already uses when a session's unlocked set grows. This
-is the first place the in-memory catalog is a **store**, not a
-build-once snapshot (constitution Principle I still applies — one
-authoritative in-memory catalog store server-side, not per-request
-re-derivation).
+**Mutation model.** The in-memory catalog is a store, not a build-once
+snapshot: `HandlerContext.catalogStore`, a `CatalogStore`
+(`server/src/song-catalog/catalog-store.ts`) owned alongside `SessionStore`
+(constitution Principle I, feedback-code-audit-2026-11-28-0502 F007). It
+scans once at `createServer()` and is the catalog's only writer. An
+authoring write calls `rescanAndBroadcastCatalog`, which runs
+`catalogStore.rescan()` (a fresh `loadCatalog()` of the same root with the
+same consent setting) and re-broadcasts `catalog` to every session whose
+visible set changed, reusing the same broadcast shape `catalogue-unlock`
+already uses when a session's unlocked set grows. Readers call
+`catalogStore.get()` when they need the catalog instead of holding a copy,
+and `LoadedCatalog` is read-only, so nothing edits it in place.
+`loadCatalog` stays a pure scan, and `visibleCatalog`
+(`server/src/song-catalog/visible-catalog.ts`) a pure filter.
 
 **Per-user visibility.** An owner must see their own not-yet-published
 catalogue when *they* join a session, even before anyone unlocks it —
@@ -1222,7 +1227,7 @@ submit a malformed or oversized file, deliberately or not.
 feedback-code-audit-2026-11-28-0502 F002). After the owner gate,
 `POST /catalogues/:catalogueId/songs` checks that `:catalogueId` is a valid
 catalogue slug naming an existing directory under the catalog root, on disk
-rather than in `HandlerContext.catalog` (the loader skips an empty public
+rather than in the `CatalogStore` (the loader skips an empty public
 catalogue). Otherwise it answers 404 before staging anything; the reserved
 `default` catalogue has no directory, so uploads to it get 404 too. The
 validated song directory then moves to `<catalogRoot>/<catalogueId>/<song-slug>/`,

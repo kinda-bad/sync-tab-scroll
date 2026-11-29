@@ -14,7 +14,7 @@ export function handleSongSelect(ctx: HandlerContext, socket: WebSocket, message
     return;
   }
 
-  const song = ctx.catalog.songs.find((s) => s.id === message.songId);
+  const song = ctx.catalogStore.get().songs.find((s) => s.id === message.songId);
   if (!song) {
     ctx.connections.send(socket, { type: 'error', message: `Song ${message.songId} not found` });
     return;
@@ -27,7 +27,7 @@ export function handleSongSelect(ctx: HandlerContext, socket: WebSocket, message
   // keeping "locked" indistinguishable from "nonexistent" (a tampered
   // client learns nothing about which private catalogues exist — same
   // no-information posture as the catalogue-unlock handler).
-  const catalogue = ctx.catalog.catalogues.find((c) => c.id === song.catalogueId);
+  const catalogue = ctx.catalogStore.get().catalogues.find((c) => c.id === song.catalogueId);
   if (catalogue && !catalogue.public && !session.unlockedCatalogueIds.includes(catalogue.id)) {
     ctx.connections.send(socket, { type: 'error', message: `Song ${message.songId} not found` });
     return;

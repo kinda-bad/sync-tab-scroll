@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NullAccountStore } from '../accounts/null-store.js';
 import type { AccountStore } from '../accounts/store.js';
 import type { HandlerContext } from '../context.js';
-import { loadCatalog } from '../song-catalog/catalog-loader.js';
+import { CatalogStore } from '../song-catalog/catalog-store.js';
 import { createSongUploadRequestHandler, type SongUploadRouteOptions } from './song-upload-route.js';
 import { makeTestContext } from '../test-context.js';
 
@@ -268,7 +268,7 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
       fs.writeFileSync(path.join(songDir, 'song.gp'), '');
     });
 
-    const ctx: HandlerContext = makeTestContext({ catalog: loadCatalog(catalogRoot) });
+    const ctx: HandlerContext = makeTestContext({ catalogStore: CatalogStore.fromDisk(catalogRoot) });
     const broadcasts: unknown[] = [];
     ctx.sessionStore.create('host-1');
     ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));
@@ -287,7 +287,7 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
     expect(fs.existsSync(path.join(catalogRoot, 'kinda-bad', 'a-b', 'meta.json'))).toBe(true);
     expect(fs.existsSync(path.join(catalogRoot, 'a-b'))).toBe(false);
     expect(broadcasts.some((m) => (m as { type: string }).type === 'catalog')).toBe(true);
-    expect(ctx.catalog.songs.find((s) => s.id === 'a-b')?.catalogueId).toBe('kinda-bad');
+    expect(ctx.catalogStore.get().songs.find((s) => s.id === 'a-b')?.catalogueId).toBe('kinda-bad');
     // T015: writes a Consent Record using the same shared writer the CLI's
     // record-consent uses — into the LIVE directory, after the move.
     expect(recordConsentMock).toHaveBeenCalledWith(path.join(catalogRoot, 'kinda-bad'), 'a-b', 'S');

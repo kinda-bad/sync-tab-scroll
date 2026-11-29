@@ -120,7 +120,7 @@ export function createCatalogueAuthoringRequestHandler(opts: CatalogueAuthoringR
     }
     await store.upsertMembership({ userId, catalogueId: slug, grantedVia: 'owner', keyEpoch: null });
 
-    if (ctx) rescanAndBroadcastCatalog(ctx, catalogRoot, requireSongConsent);
+    if (ctx) rescanAndBroadcastCatalog(ctx);
 
     json(res, 200, { ok: true, catalogueId: slug });
   }

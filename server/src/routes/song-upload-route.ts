@@ -196,7 +196,7 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
 
     // F002 / constitution IX: the URL's catalogue id decides where the song
     // is written, so it must name an existing catalogue directory. Checked
-    // on disk, not in ctx.catalog, which skips an empty public catalogue.
+    // on disk, not in the catalog store, which skips an empty public catalogue.
     // After the owner gate, so a non-owner can't probe which ids exist.
     const catalogueDir = resolveCatalogueDir(catalogRoot, catalogueId);
     if (!catalogueDir) {
@@ -287,7 +287,7 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
       // discarded/staged-only upload never gets a consent record either.
       recordConsent(catalogueDir, songSlug, submitterName);
 
-      if (ctx) rescanAndBroadcastCatalog(ctx, catalogRoot, requireSongConsent);
+      if (ctx) rescanAndBroadcastCatalog(ctx);
 
       json(res, 200, { ok: true, songId: songSlug });
     } catch (err) {

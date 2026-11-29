@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 import type { CatalogueMembership } from '@sync-tab-scroll/shared';
 import type { HandlerContext } from '../context.js';
 import type { LoadedCatalogue } from '../song-catalog/catalog-loader.js';
-import { visibleCatalog } from '../song-catalog/catalog-loader.js';
+import { visibleCatalog } from '../song-catalog/visible-catalog.js';
 
 /**
  * Whether a membership still grants access to a loaded catalogue. A
@@ -23,7 +23,7 @@ export function isMembershipCurrent(m: CatalogueMembership, catalogue: LoadedCat
  * a stale-epoch key membership is skipped (§13 S5). Pure — the seeding/re-derive
  * wiring is separate.
  */
-export function membershipDerivedUnlocks(memberships: CatalogueMembership[], catalogues: LoadedCatalogue[]): string[] {
+export function membershipDerivedUnlocks(memberships: CatalogueMembership[], catalogues: readonly LoadedCatalogue[]): string[] {
   const byId = new Map(catalogues.map((c) => [c.id, c]));
   const out: string[] = [];
   for (const m of memberships) {
@@ -53,7 +53,7 @@ export async function seedHostMembershipUnlocks(ctx: HandlerContext, code: strin
   if (session.hostId !== conn.participantId) return; // host-only
 
   const memberships = await ctx.accountStore.getMembershipsByUser(conn.userId);
-  const derived = membershipDerivedUnlocks(memberships, ctx.catalog.catalogues);
+  const derived = membershipDerivedUnlocks(memberships, ctx.catalogStore.get().catalogues);
 
   let grew = false;
   for (const id of derived) {
@@ -65,7 +65,7 @@ export async function seedHostMembershipUnlocks(ctx: HandlerContext, code: strin
   if (!grew) return;
 
   ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
-  ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalog, session) }));
+  ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) }));
 }
 
 /**
@@ -86,7 +86,7 @@ export async function rederiveHostMembershipUnlocks(ctx: HandlerContext, code: s
   const hostConn = ctx.connections.getByParticipant(session.code, session.hostId);
   const hostUserId = hostConn?.userId ?? null;
   const memberships = hostUserId ? await ctx.accountStore.getMembershipsByUser(hostUserId) : [];
-  const derived = membershipDerivedUnlocks(memberships, ctx.catalog.catalogues);
+  const derived = membershipDerivedUnlocks(memberships, ctx.catalogStore.get().catalogues);
 
   const keyTyped = ctx.sessionStore.keyUnlockedIds(session.code);
   const next = [...new Set([...keyTyped, ...derived])];
@@ -97,5 +97,5 @@ export async function rederiveHostMembershipUnlocks(ctx: HandlerContext, code: s
 
   session.unlockedCatalogueIds = next;
   ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
-  ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalog, session) }));
+  ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) }));
 }

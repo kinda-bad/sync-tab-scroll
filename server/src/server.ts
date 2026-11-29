@@ -3,7 +3,7 @@ import { WebSocketServer } from 'ws';
 import type { ServerConfig } from './config.js';
 import { SessionStore } from './session/session-store.js';
 import { ConnectionRegistry } from './connections.js';
-import { loadCatalog } from './song-catalog/catalog-loader.js';
+import { CatalogStore } from './song-catalog/catalog-store.js';
 import { createCatalogRequestHandler } from './routes/catalog-static.js';
 import { createClientStaticRequestHandler } from './routes/client-static.js';
 import { dispatch } from './dispatch.js';
@@ -31,7 +31,7 @@ export function createServer(config: ServerConfig): http.Server {
   const ctx: HandlerContext = {
     sessionStore: new SessionStore(config.hostReassignGraceMs, config.sessionEmptyTtlMs),
     connections: new ConnectionRegistry(),
-    catalog: loadCatalog(config.catalogRoot, config.requireSongConsent),
+    catalogStore: CatalogStore.fromDisk(config.catalogRoot, config.requireSongConsent),
     accountStore,
     devUnlockAllCatalogues: config.devUnlockAllCatalogues,
   };

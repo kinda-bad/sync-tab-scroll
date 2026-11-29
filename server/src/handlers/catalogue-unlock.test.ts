@@ -33,20 +33,23 @@ const KEY = 's3cr3t';
 const SALT = crypto.randomBytes(16).toString('hex');
 const HASH = crypto.scryptSync(KEY, SALT, 64).toString('hex');
 
-function makeCtx(): HandlerContext {
-  const catalog: LoadedCatalog = {
+function defaultCatalog(): LoadedCatalog {
+  return {
     catalogues: [
       { id: 'default', name: 'default', public: true },
       { id: 'premium-pack', name: 'Premium Pack', public: false, salt: SALT, hash: HASH },
     ],
     songs: [fakeSong('creep', 'default'), fakeSong('bonus', 'premium-pack')],
   };
+}
+
+function makeCtx(catalog: LoadedCatalog = defaultCatalog()): HandlerContext {
   return makeTestContext({ catalog });
 }
 
 /** Sets up a session with a connected host and returns the ctx + host socket, capturing sent + broadcast messages. */
-function withHostSession() {
-  const ctx = makeCtx();
+function withHostSession(catalog: LoadedCatalog = defaultCatalog()) {
+  const ctx = makeCtx(catalog);
   const session = ctx.sessionStore.create('host-1');
   session.participants.push({ id: 'host-1', displayName: 'Host', role: 'host', connectionStatus: 'connected', selectedPart: null, readiness: 'no-part', joinedAt: 0 , userId: null});
   const hostSocket = fakeSocket();
@@ -102,10 +105,10 @@ describe('catalogue-unlock', () => {
   });
 
   it('errors and unlocks nothing when no locked catalogue exists (only public)', () => {
-    const { ctx, session, hostSocket, sent, broadcasts } = withHostSession();
     // Drop the only private catalogue: nothing is left for any key to match, so
     // even the "correct" key must fail — a key never unlocks a public catalogue.
-    ctx.catalog.catalogues = ctx.catalog.catalogues.filter((c) => c.public);
+    const catalog = defaultCatalog();
+    const { ctx, session, hostSocket, sent, broadcasts } = withHostSession({ ...catalog, catalogues: catalog.catalogues.filter((c) => c.public) });
 
     handleCatalogueUnlock(ctx, hostSocket, { type: 'catalogue-unlock', key: KEY });
 
@@ -132,10 +135,11 @@ describe('catalogue-unlock', () => {
   describe('one key shared by several locked catalogues', () => {
     /** Adds a second locked catalogue whose record carries the same salt/hash as premium-pack. */
     function withSharedKeyCatalogue() {
-      const h = withHostSession();
-      h.ctx.catalog.catalogues.push({ id: 'premium-pack-ii', name: 'Premium Pack II', public: false, salt: SALT, hash: HASH, epoch: 3 });
-      h.ctx.catalog.songs.push(fakeSong('bonus-ii', 'premium-pack-ii'));
-      return h;
+      const catalog = defaultCatalog();
+      return withHostSession({
+        catalogues: [...catalog.catalogues, { id: 'premium-pack-ii', name: 'Premium Pack II', public: false, salt: SALT, hash: HASH, epoch: 3 }],
+        songs: [...catalog.songs, fakeSong('bonus-ii', 'premium-pack-ii')],
+      });
     }
 
     it('unlocks every locked catalogue the key matches, with one broadcast pair', () => {
@@ -194,13 +198,12 @@ describe('catalogue-unlock', () => {
   describe('persisting the unlock for a logged-in host (T013)', () => {
     /** Installs a spyable enabled store and stamps a userId on the host connection. */
     function withSignedInHost(userId: string | null, upsert = vi.fn(async () => null)) {
-      const h = withHostSession();
+      // Give the premium-pack catalogue a non-default current epoch (S5).
+      const catalog = defaultCatalog();
+      const h = withHostSession({ ...catalog, catalogues: catalog.catalogues.map((c) => (c.id === 'premium-pack' ? { ...c, epoch: 2 } : c)) });
       const store = new NullAccountStore();
       store.upsertMembership = upsert; // spy on the best-effort membership write
       h.ctx.accountStore = store;
-      // Give the premium-pack catalogue a non-default current epoch (S5).
-      const premium = h.ctx.catalog.catalogues.find((c) => c.id === 'premium-pack')!;
-      (premium as { epoch?: number }).epoch = 2;
       // Re-attach the host connection carrying the resolved userId (as the WS
       // upgrade would have stamped it — T011).
       h.ctx.connections.stampUserId(h.hostSocket, userId);

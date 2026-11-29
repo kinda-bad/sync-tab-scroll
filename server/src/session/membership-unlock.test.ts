@@ -34,10 +34,10 @@ describe('membershipDerivedUnlocks — epoch-current filtering (T014, S5)', () =
   });
 });
 
-function ctxWith(memberships: CatalogueMembership[]) {
+function ctxWith(memberships: CatalogueMembership[], extraCatalogues: LoadedCatalogue[] = []) {
   const store = new NullAccountStore();
   store.getMembershipsByUser = vi.fn(async () => memberships);
-  const catalog: LoadedCatalog = { catalogues: CATALOGUES, songs: [] };
+  const catalog: LoadedCatalog = { catalogues: [...CATALOGUES, ...extraCatalogues], songs: [] };
   const ctx = makeTestContext({ accountStore: store, catalog });
   const broadcasts: ServerMessage[] = [];
   ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));
@@ -103,8 +103,9 @@ describe('seedHostMembershipUnlocks — host-only auto-unlock (T014)', () => {
 
 describe('rederiveHostMembershipUnlocks — re-lock on host change (T015, S4)', () => {
   it('succession to a non-member re-locks a membership-only catalogue while a key-typed one stays', async () => {
-    // New host (participant B) is a member of nothing.
-    const { ctx, broadcasts } = ctxWith([]);
+    // New host (participant B) is a member of nothing. 'keyed-pack' is a
+    // loaded catalogue so it isn't dropped as unknown.
+    const { ctx, broadcasts } = ctxWith([], [{ id: 'keyed-pack', name: 'Keyed', public: false, salt: 's', hash: 'h', epoch: 1 }]);
     const session = ctx.sessionStore.create('B'); // hostId is already B (post-succession)
     session.participants.push({ id: 'B', displayName: 'B', role: 'host', connectionStatus: 'connected', selectedPart: null, readiness: 'no-part', joinedAt: 1 , userId: null});
 
@@ -114,8 +115,6 @@ describe('rederiveHostMembershipUnlocks — re-lock on host change (T015, S4)', 
     // and a separate key-typed catalogue stays. Register a key-typed unlock.
     ctx.sessionStore.recordKeyUnlock(session.code, 'keyed-pack');
     session.unlockedCatalogueIds = ['kinda-bad', 'keyed-pack']; // kinda-bad from departed host's membership
-    // Make 'keyed-pack' a loaded catalogue so it isn't dropped as unknown.
-    ctx.catalog.catalogues.push({ id: 'keyed-pack', name: 'Keyed', public: false, salt: 's', hash: 'h', epoch: 1 });
     attachHost(ctx, session.code, 'user-B', 'B');
 
     await rederiveHostMembershipUnlocks(ctx, session.code);
