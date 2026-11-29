@@ -591,11 +591,16 @@ catalogue's metadata is never sent to the client (Song Catalog Delivery,
 above), the host has nothing to name; they type a key only, and the server
 resolves *which* catalogue it unlocks. The server iterates every **locked,
 not-yet-unlocked** catalogue (`!public && salt && hash && id ∉
-Session.unlockedCatalogueIds`), computes `crypto.scryptSync(key,
-storedSalt, storedHash.length)` (the stored hash is 64 bytes)
-for each, and compares it to that catalogue's stored hash with
+Session.unlockedCatalogueIds`), computes `crypto.scrypt(key,
+storedSalt, storedHash.length)` (the stored hash is 64 bytes; the async
+form, all candidates in parallel, so the hash never blocks the event loop,
+F013) for each, and compares it to that catalogue's stored hash with
 `crypto.timingSafeEqual` — not a plain `===`, to avoid a timing side-channel
-on the hash comparison itself. **Every** catalogue whose hash matches is
+on the hash comparison itself. A stored hash that decodes to no bytes (not
+hex) never matches, since an empty scrypt output would compare equal to it.
+The session is re-read once the hashes finish, and only ids not already
+unlocked are added and broadcast, so two overlapping unlocks with the same
+key add it once. **Every** catalogue whose hash matches is
 unlocked, so one key can open several catalogues that share it (e.g. a
 series split into "Kinda Bad I" and "Kinda Bad II", whose records carry
 the same salt and hash). The comparison runs against every locked catalogue rather than

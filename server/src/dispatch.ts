@@ -72,7 +72,9 @@ export function dispatch(ctx: HandlerContext, socket: WebSocket, raw: unknown): 
     case 'song-select':
       return handleSongSelect(ctx, socket, message);
     case 'catalogue-unlock':
-      return handleCatalogueUnlock(ctx, socket, message);
+      // Async (scrypt); the handler settles every error itself.
+      void handleCatalogueUnlock(ctx, socket, message);
+      return;
     case 'playback-tick-report':
       return handlePlaybackTickReport(ctx, socket, message);
     case 'host-delegate':
