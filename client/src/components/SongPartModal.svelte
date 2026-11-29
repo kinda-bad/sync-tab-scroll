@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { clientStore } from '../store';
+  import { clientStore, isHost, partNames, selectedSong, selfParticipant } from '../store';
   import { resetPlaybackProgress } from '../playback-progress';
   import Modal from './Modal.svelte';
   import PickerRow from './PickerRow.svelte';
   import Button from './Button.svelte';
   import TextInput from './TextInput.svelte';
-  import { partDisplayNames } from '../part-display-name';
   import { activationKeyError } from '../input-validation';
   import { filterSongs, normalizeForSearch } from '../song-search';
   import { collapsedCatalogues } from '../preferences';
@@ -49,14 +48,7 @@
   $: wsClient = $clientStore.wsClient;
   $: catalog = $clientStore.catalog;
   $: catalogues = $clientStore.catalogues;
-  $: isHost = session?.hostId === $clientStore.selfParticipantId;
-  $: selfParticipant = session?.participants.find((p) => p.id === $clientStore.selfParticipantId);
-  $: selectedSong = catalog.find((s) => s.id === session?.selectedSong);
 
-  // Instrument-prominent part labels (ui.md part-name display rule):
-  // derived for the whole part list at once — uniqueness/numbering is a
-  // per-song property, not a per-row one. Index-aligned with availableParts.
-  $: partNames = partDisplayNames((session?.availableParts ?? []).map((p) => p.instrumentName));
 
   // The server only ever sends catalogues this session may see (public +
   // already-unlocked — infrastructure.md `visibleCatalog`), so grouping and the
@@ -173,7 +165,7 @@
                     sublabel={song.artist}
                     current={song.id === session.selectedSong}
                     currentSelectable
-                    onselect={isHost ? () => selectSong(song.id) : undefined}
+                    onselect={$isHost ? () => selectSong(song.id) : undefined}
                   />
                 {/each}
               </ul>
@@ -205,7 +197,7 @@
                       sublabel={song.artist}
                       current={song.id === session.selectedSong}
                       currentSelectable
-                      onselect={isHost ? () => selectSong(song.id) : undefined}
+                      onselect={$isHost ? () => selectSong(song.id) : undefined}
                     />
                   {/each}
                 </ul>
@@ -214,7 +206,7 @@
           {/key}
         {/if}
 
-        {#if isHost}
+        {#if $isHost}
           <!--
             One persistent, standalone activation-key control (host-only). Locked
             catalogues are never sent to the client, so there is nothing to attach
@@ -239,9 +231,9 @@
       <div class="song-row">
         <div>
           <span class="section-label">Song</span>
-          <p class="song-name glitch-text">{selectedSong?.name ?? session.selectedSong}</p>
+          <p class="song-name glitch-text">{$selectedSong?.name ?? session.selectedSong}</p>
         </div>
-        {#if isHost}
+        {#if $isHost}
           <Button variant="ghost" label="Change song" onclick={() => (browsingCatalog = true)} />
         {/if}
       </div>
@@ -250,16 +242,16 @@
       <ul class="list">
         {#each session.availableParts as part, i (part.trackIndex)}
           <PickerRow
-            label={partNames[i]?.instrument ?? part.instrumentName}
-            sublabel={partNames[i]?.detail ?? undefined}
-            current={selfParticipant?.selectedPart === part.trackIndex}
+            label={$partNames[i]?.instrument ?? part.instrumentName}
+            sublabel={$partNames[i]?.detail ?? undefined}
+            current={$selfParticipant?.selectedPart === part.trackIndex}
             onselect={() => selectPart(part.trackIndex)}
           />
         {/each}
         <PickerRow
           label="Lyrics"
-          current={selfParticipant?.selectedPart === 'lyrics'}
-          disabled={!selectedSong?.lyricsLrc}
+          current={$selfParticipant?.selectedPart === 'lyrics'}
+          disabled={!$selectedSong?.lyricsLrc}
           onselect={() => selectPart('lyrics')}
         />
       </ul>

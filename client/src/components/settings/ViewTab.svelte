@@ -3,7 +3,7 @@
   // reads the session from clientStore and sends its own WS messages, so
   // any shell can place it.
   import './settings-panel.css';
-  import { clientStore } from '../../store';
+  import { clientStore, isHost } from '../../store';
   import Button from '../Button.svelte';
   import HorizontalViewSetting from '../HorizontalViewSetting.svelte';
   import { themePreference, type Theme } from '../../theme';
@@ -11,7 +11,6 @@
 
   $: session = $clientStore.session;
   $: wsClient = $clientStore.wsClient;
-  $: isHost = session?.hostId === $clientStore.selfParticipantId;
 
   const THEME_FAMILIES = ['riot', 'cyberpunk', 'mono'] as const;
   type ThemeFamily = (typeof THEME_FAMILIES)[number];
@@ -47,12 +46,12 @@
   // host's own changes are re-sent so everyone follows live.
   const BARS_PER_ROW_OPTIONS = [3, 4, 5, 6];
   $: following = session?.hostBarsPerRow ?? null;
-  $: followingHost = !isHost && following !== null;
+  $: followingHost = !$isHost && following !== null;
   $: shownBarsPerRow = followingHost ? following!.barsPerRow : $barsPerRow;
 
   function setBarsPerRow(n: number | null) {
     barsPerRow.set(n);
-    if (isHost && following !== null) wsClient?.send({ type: 'bars-per-row-set', hostBarsPerRow: { barsPerRow: n } });
+    if ($isHost && following !== null) wsClient?.send({ type: 'bars-per-row-set', hostBarsPerRow: { barsPerRow: n } });
   }
 
   function toggleEveryoneFollows() {
@@ -82,12 +81,12 @@
   </div>
   {#if followingHost}
     <p class="hint">You're following the host's layout: {barsLabel(following?.barsPerRow ?? null)}. Your own choice comes back when the host turns this off.</p>
-  {:else if isHost && following !== null}
+  {:else if $isHost && following !== null}
     <p class="hint">Everyone follows your bars per row, including each change you make.</p>
   {:else}
     <p class="hint">Only your tab layout changes.</p>
   {/if}
-  {#if session && isHost}
+  {#if session && $isHost}
     <span class="sub-label">Everyone follows me <span class="host-badge" title="Only the host can change this">Host</span></span>
     <div class="control-row">
       <Button

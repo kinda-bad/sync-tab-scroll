@@ -3,25 +3,21 @@
   // the session from clientStore and sends its own WS messages, so any shell
   // can place it.
   import './settings-panel.css';
-  import { clientStore } from '../../store';
+  import { clientStore, isHost, isRunning, partNames, selectedSong } from '../../store';
   import Button from '../Button.svelte';
   import TrackRow from '../TrackRow.svelte';
   import { audibleMetronome, trackMute, trackMutes, visualMetronome } from '../../preferences';
-  import { partDisplayNames } from '../../part-display-name';
   import { isRecordingCapable } from '@sync-tab-scroll/shared';
 
   const session = $derived($clientStore.session);
   const wsClient = $derived($clientStore.wsClient);
-  const isHost = $derived(session?.hostId === $clientStore.selfParticipantId);
 
   // T017: the "Audio source" control is offered only for a recording-capable
   // selected song (non-null recordingPath AND syncPoints — isRecordingCapable,
   // datamodel.md), and is disabled while playback is running, mirroring the
   // server's own playback-source-set rejection so the UI never offers an action
   // the server will refuse.
-  const selectedSongData = $derived($clientStore.catalog.find((s) => s.id === session?.selectedSong) ?? null);
-  const recordingCapable = $derived(isRecordingCapable(selectedSongData));
-  const playbackRunning = $derived(session?.playbackState.status === 'running');
+  const recordingCapable = $derived(isRecordingCapable($selectedSong ?? null));
 
   // T018: in recording mode alphaTab plays a single mixed backing track and
   // cannot mix synth audio with it (upstream #1961), so per-part mute/solo,
@@ -30,10 +26,6 @@
   // (feedback-settings-playback-and-view-tabs-5d21 F006/F007, ui.md).
   const recordingMode = $derived(session?.playbackSource === 'recording');
   const RECORDING_DISABLED_REASON = 'Unavailable while playing the real recording — it is a single mixed track.';
-
-  // Instrument-prominent part labels (ui.md part-name display rule),
-  // index-aligned with session.availableParts.
-  const partNames = $derived(partDisplayNames((session?.availableParts ?? []).map((p) => p.instrumentName)));
 
   // Personal, this-device-only "mute parts" preference (preferences.ts
   // `trackMute`), keyed per song+track: a mute choice for one song's track
@@ -88,7 +80,7 @@
   // Session.playbackSource). Guarded against sending while playback runs — the
   // control is also disabled in that state, but the guard keeps the send honest.
   function setPlaybackSource(source: 'synth' | 'recording') {
-    if (playbackRunning) return;
+    if ($isRunning) return;
     wsClient?.send({ type: 'playback-source-set', source });
   }
 </script>
@@ -96,23 +88,23 @@
 <div class="settings-panel">
   {#if session && recordingCapable}
     <span class="section-label">Audio source <span class="host-badge" title="Only the host can change this">Host</span></span>
-    {#if isHost}
+    {#if $isHost}
       <div class="control-row">
         <Button
           variant={session.playbackSource === 'synth' ? 'riot' : 'ghost'}
           label="Synth"
-          disabled={playbackRunning}
+          disabled={$isRunning}
           onclick={() => setPlaybackSource('synth')}
         />
         <Button
           variant={session.playbackSource === 'recording' ? 'riot' : 'ghost'}
           label="Recording"
-          disabled={playbackRunning}
+          disabled={$isRunning}
           onclick={() => setPlaybackSource('recording')}
         />
       </div>
       <p class="hint">
-        {#if playbackRunning}
+        {#if $isRunning}
           Stop playback to change the audio source.
         {:else}
           Everyone hears the {session.playbackSource === 'recording' ? 'real recording' : 'synthesizer'}.
@@ -155,7 +147,7 @@
       </div>
       {#each session.availableParts as part, i (part.trackIndex)}
         <TrackRow
-          display={partNames[i] ?? { instrument: part.instrumentName, detail: null }}
+          display={$partNames[i] ?? { instrument: part.instrumentName, detail: null }}
           muted={!!mutes[part.trackIndex]}
           onToggleMute={() => toggleTrackMute(part.trackIndex)}
           onSolo={() => soloTrack(part.trackIndex)}

@@ -18,17 +18,14 @@
     type LyricsTickerAnchor,
     type LyricsTickerScroll,
   } from '../../preferences';
-  import { clientStore } from '../../store';
+  import { selectedSong, selfParticipant } from '../../store';
 
   // The ticker's own settings are disabled, under the Off toggle and its
   // reason, when this song or part can't show a ticker: the Lyrics part, or
   // a song with no in-tab lyrics (feedback-prod-walkthrough-2026-11-28-4c03
   // F006). Before a song or part is picked they stay usable, so they can
   // be set ahead of time.
-  const session = $derived($clientStore.session);
-  const self = $derived(session?.participants.find((p) => p.id === $clientStore.selfParticipantId));
-  const song = $derived($clientStore.catalog.find((s) => s.id === session?.selectedSong));
-  const tickerAvailable = $derived(self?.selectedPart !== 'lyrics' && (song === undefined || song.lyricsTrackIndex != null));
+  const tickerAvailable = $derived($selfParticipant?.selectedPart !== 'lyrics' && ($selectedSong === undefined || $selectedSong.lyricsTrackIndex != null));
 
   // How the ticker moves (lyrics-ticker-scroll-modes).
   const LYRICS_TICKER_ANCHORS: { value: LyricsTickerAnchor; label: string }[] = [

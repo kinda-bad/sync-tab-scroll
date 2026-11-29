@@ -3,14 +3,13 @@
   // and points. Self-contained: reads the session from clientStore and sends
   // its own WS messages, so any shell can place it.
   import './settings-panel.css';
-  import { clientStore } from '../../store';
+  import { clientStore, isHost } from '../../store';
   import Button from '../Button.svelte';
   import { debounce } from '../../debounce';
   import { barTickMap, barAtTick, barCount, barEndTick, barStartTick } from '../../bar-tick';
 
   $: session = $clientStore.session;
   $: wsClient = $clientStore.wsClient;
-  $: isHost = session?.hostId === $clientStore.selfParticipantId;
 
   let lobbyCursorInput = 1;
 
@@ -106,7 +105,7 @@
      Every bar input carries a visible "Measure" label. -->
 <div class="settings-panel">
   {#if session}
-    {#if !isHost}
+    {#if !$isHost}
       <p class="hint host-only-hint">Only the host can change these.</p>
     {/if}
 
@@ -116,7 +115,7 @@
     {:else}
       <p class="hint">No start marker. Stop returns to bar 1.</p>
     {/if}
-    {#if isHost}
+    {#if $isHost}
       <div class="control-row">
         <span class="measure-field">
           <label class="field-label" for="settings-start-marker">Measure</label>
@@ -129,7 +128,7 @@
     {/if}
 
     <span class="section-label">Count-in <span class="host-badge" title="Only the host can change this">Host</span></span>
-    {#if isHost}
+    {#if $isHost}
       <div class="control-row">
         <Button variant={session.countInEnabled ? 'riot' : 'ghost'} label={session.countInEnabled ? 'Count-in: On' : 'Count-in: Off'} onclick={toggleCountIn} />
       </div>
@@ -146,7 +145,7 @@
     {:else}
       <p class="hint">The host has set an early stop point.</p>
     {/if}
-    {#if isHost}
+    {#if $isHost}
       <div class="control-row">
         <span class="measure-field">
           <label class="field-label" for="settings-early-stop">Measure</label>
@@ -166,7 +165,7 @@
     {:else}
       <p class="hint">The host is pointing at a spot in the song.</p>
     {/if}
-    {#if isHost}
+    {#if $isHost}
       <div class="control-row">
         <span class="measure-field">
           <label class="field-label" for="settings-lobby-cursor">Measure</label>
@@ -179,7 +178,7 @@
     {/if}
 
     <span class="section-label">Spotlight mode <span class="host-badge" title="Only the host can change this">Host</span></span>
-    {#if isHost}
+    {#if $isHost}
       <div class="control-row">
         <Button
           variant={session.spotlightMode ? 'riot' : 'ghost'}

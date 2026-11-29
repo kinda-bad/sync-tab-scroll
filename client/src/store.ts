@@ -1,5 +1,6 @@
-import { writable } from 'svelte/store';
-import type { CatalogSong, Catalogue, Session } from '@sync-tab-scroll/shared';
+import { derived, writable, type Readable } from 'svelte/store';
+import type { CatalogSong, Catalogue, Participant, Session } from '@sync-tab-scroll/shared';
+import { partDisplayNames, type PartDisplayName } from './part-display-name';
 import type { WsClient, ConnectionStatus } from './ws-client';
 import { resetPlaybackProgress } from './playback-progress';
 
@@ -74,3 +75,28 @@ export function resetToLanding(): void {
   resetPlaybackProgress();
   clientStore.set(initialClientState());
 }
+
+// Values derived from the session for this participant (constitution
+// Principle I): one definition each, read as `$isHost` and so on, rather
+// than recomputed in every component that needs one.
+
+/** This participant's own entry in the session, once joined. */
+export const selfParticipant: Readable<Participant | undefined> = derived(clientStore, (s) =>
+  s.session?.participants.find((p) => p.id === s.selfParticipantId),
+);
+
+/** Whether this participant is the session's host. */
+export const isHost: Readable<boolean> = derived(clientStore, (s) => s.session !== null && s.session.hostId === s.selfParticipantId);
+
+/** The catalog entry of the session's selected song, when this client can see it. */
+export const selectedSong: Readable<CatalogSong | undefined> = derived(clientStore, (s) =>
+  s.session?.selectedSong ? s.catalog.find((song) => song.id === s.session!.selectedSong) : undefined,
+);
+
+/** The selected song's parts as displayed (ui.md part-name display rule), in `availableParts` order. */
+export const partNames: Readable<PartDisplayName[]> = derived(clientStore, (s) =>
+  partDisplayNames((s.session?.availableParts ?? []).map((p) => p.instrumentName)),
+);
+
+/** Whether the session's playback is running (not paused or stopped). */
+export const isRunning: Readable<boolean> = derived(clientStore, (s) => s.session?.playbackState.status === 'running');

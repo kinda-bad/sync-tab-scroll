@@ -4,20 +4,15 @@
   // its own WS messages, so any shell can place it.
   import './settings-panel.css';
   import { onDestroy } from 'svelte';
-  import { clientStore } from '../../store';
+  import { clientStore, isHost, partNames } from '../../store';
   import Button from '../Button.svelte';
   import ReadinessBadge from '../ReadinessBadge.svelte';
   import ListRow from '../ListRow.svelte';
-  import { partDisplayNames, formatPartDisplayName } from '../../part-display-name';
+  import { formatPartDisplayName } from '../../part-display-name';
 
   $: session = $clientStore.session;
   $: wsClient = $clientStore.wsClient;
-  $: isHost = session?.hostId === $clientStore.selfParticipantId;
 
-  // Instrument-prominent part labels (ui.md part-name display rule),
-  // derived for the whole part list at once, since uniqueness/numbering is
-  // a per-song property. Index-aligned with session.availableParts.
-  $: partNames = partDisplayNames((session?.availableParts ?? []).map((p) => p.instrumentName));
 
   function delegateHost(targetParticipantId: string) {
     wsClient?.send({ type: 'host-delegate', targetParticipantId });
@@ -71,19 +66,19 @@
             ? 'Lyrics'
             : p.selectedPart === null
               ? undefined
-              : ((idx) => (idx >= 0 && partNames[idx] ? formatPartDisplayName(partNames[idx]) : undefined))(
+              : ((idx) => (idx >= 0 && $partNames[idx] ? formatPartDisplayName($partNames[idx]) : undefined))(
                 session.availableParts.findIndex((ap) => ap.trackIndex === p.selectedPart),
               )}
         <!-- T003: "HOST" text badge → ListRow's crown icon (host prop). -->
         <ListRow label={p.displayName} sublabel={partLabel} host={p.role === 'host'}>
-          {#if isPendingRow && isHost}
+          {#if isPendingRow && $isHost}
             <Button variant="ghost" label="Decline" onclick={declineHostRequest} />
           {:else if isPendingRow}
             <span class="hint">Requesting host</span>
           {:else}
             <ReadinessBadge readiness={p.readiness} connected={p.connectionStatus === 'connected'} />
           {/if}
-          {#if isHost && !isSelf}
+          {#if $isHost && !isSelf}
             {#if confirmingRemoveId === p.id}
               <Button variant="riot" label="Confirm remove" onclick={() => removeParticipant(p.id)} />
               <Button variant="ghost" label="Cancel" onclick={cancelRemove} />
@@ -92,7 +87,7 @@
               <Button variant="ghost" label="Remove" onclick={() => askToRemove(p.id)} />
             {/if}
           {/if}
-          {#if !isHost && isSelf}
+          {#if !$isHost && isSelf}
             <Button variant="ghost" label="Request to become host" disabled={session.pendingHostRequest !== null} onclick={requestHost} />
           {/if}
         </ListRow>

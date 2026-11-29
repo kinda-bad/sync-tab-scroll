@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
-  import { clientStore } from './store';
+  import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './store';
   import { playbackProgress, resetPlaybackProgress } from './playback-progress';
   import { ensurePlaybackEngine, renderNowVisible, dropEngineIfSongChanged } from './playback-engine';
   import { beatWidgetState } from './beat-widget-driver';
@@ -76,7 +76,7 @@
   });
 
   $: session = $clientStore.session;
-  $: participant = session?.participants.find((p) => p.id === $clientStore.selfParticipantId);
+  $: participant = $selfParticipant;
   $: isLyricsPart = participant?.selectedPart === 'lyrics';
   // Visible as soon as a part is picked, independent of view or playback
   // state (Lobby or Playback, running/paused/stopped) — not gated to the
@@ -103,7 +103,7 @@
   // per-participant loading/readiness (ui.md) resolves before the host
   // starts playback, instead of only after.
   $: if (session && $clientStore.wsClient && hasPart && tabContainer) {
-    const song = $clientStore.catalog.find((s) => s.id === session!.selectedSong);
+    const song = $selectedSong;
     if (song) {
       const part = session!.availableParts.find((p) => p.trackIndex === participant!.selectedPart);
       const trackIndex = isLyricsPart ? (song.lyricsTrackIndex ?? 0) : (part?.trackIndex ?? 0);
@@ -146,7 +146,7 @@
   // best-effort orientation lock (most browsers allow it only in
   // fullscreen, so it usually rejects; the prompt is the real mechanism).
   $: horizontalActive = $horizontalView && hasPart;
-  $: if (horizontalActive && isRunning && engineContainersEl && !isLyricsPart) {
+  $: if (horizontalActive && $isRunning && engineContainersEl && !isLyricsPart) {
     tick().then(() => engineContainersEl.scrollIntoView({ block: 'start' }));
   }
   $: if (horizontalActive && $clientStore.view === 'playback') {
@@ -162,9 +162,6 @@
   // never a separate top header + bottom transport split. Landing has no
   // bar (its own full-screen moment).
   $: showBar = $clientStore.view === 'lobby' || $clientStore.view === 'playback';
-  $: catalogSong = $clientStore.catalog.find((s) => s.id === session?.selectedSong);
-  $: isHost = session?.hostId === $clientStore.selfParticipantId;
-  $: isRunning = session?.playbackState.status === 'running';
   // Connected participants only (lobby-status.ts readyCount, F004).
   $: ({ ready: readyNow, total: totalCount } = session ? readyCount(session) : { ready: 0, total: 0 });
   // Aggregate readiness in the Lobby; once actually playing the hazard
@@ -213,7 +210,7 @@
       // while running pauses, so the band isn't racing on while they look;
       // closing doesn't auto-resume (the host presses Resume). A non-host
       // has no transport control, so their session playback carries on.
-      if (isHost && $clientStore.view === 'playback' && isRunning) {
+      if ($isHost && $clientStore.view === 'playback' && $isRunning) {
         $clientStore.wsClient?.send({ type: 'playback-control', action: 'pause' });
       }
     }
@@ -261,7 +258,7 @@
   }
 
   function togglePause() {
-    $clientStore.wsClient?.send({ type: 'playback-control', action: isRunning ? 'pause' : 'resume' });
+    $clientStore.wsClient?.send({ type: 'playback-control', action: $isRunning ? 'pause' : 'resume' });
   }
 
   function stopPlayback() {
@@ -345,10 +342,10 @@
       {#if statusLine}
         <span class="bar-status-line" title={statusLine}>{statusLine}</span>
       {/if}
-      {#if catalogSong}
+      {#if $selectedSong}
         <span class="bar-song">
-          <strong class="bar-title glitch-text">{catalogSong.name}</strong>
-          <span class="bar-artist"> — {catalogSong.artist}</span>
+          <strong class="bar-title glitch-text">{$selectedSong.name}</strong>
+          <span class="bar-artist"> — {$selectedSong.artist}</span>
         </span>
       {/if}
     {/snippet}
@@ -372,11 +369,11 @@
       <!-- Settings, Help, About, Show lyrics and Leave session
            (menu-consolidation, ui.md Menu). -->
       <Button variant="ghost" label="Menu" iconOnly icon={MenuIcon} expanded={menuOpen} controls={MENU_ID} onclick={() => (menuOpen = !menuOpen)} />
-      {#if isHost}
+      {#if $isHost}
         {#if $clientStore.view === 'lobby'}
           <Button variant="riot" label="Start" iconOnly icon={Play} disabled={!session.selectedSong} onclick={startPlayback} />
         {:else}
-          <Button variant="ghost" label={isRunning ? 'Pause' : 'Resume'} iconOnly icon={isRunning ? Pause : Play} onclick={togglePause} />
+          <Button variant="ghost" label={$isRunning ? 'Pause' : 'Resume'} iconOnly icon={$isRunning ? Pause : Play} onclick={togglePause} />
           <Button variant="ghost" label="Stop" iconOnly icon={Square} onclick={stopPlayback} />
         {/if}
       {/if}

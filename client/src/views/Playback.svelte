@@ -1,23 +1,21 @@
 <script lang="ts">
-  import { clientStore } from '../store';
-  import { partDisplayNames } from '../part-display-name';
+  import { clientStore, partNames, selfParticipant } from '../store';
 
   // Derived from clientStore (constitution Principle I).
-  $: participant = $clientStore.session?.participants.find((p) => p.id === $clientStore.selfParticipantId);
+  $: participant = $selfParticipant;
   $: isLyricsPart = participant?.selectedPart === 'lyrics';
   // No indication anywhere in the Playback view of which part is actually
   // being followed — a participant switching parts (Song & part modal) had
   // no way to confirm which instrument/lyrics they'd landed on without
   // reopening that modal.
   // Instrument-prominent + de-emphasized detail (ui.md part-name display
-  // rule): derived over the whole part list, since uniqueness/numbering is
-  // a per-song property of partDisplayNames.
-  $: partNames = partDisplayNames(($clientStore.session?.availableParts ?? []).map((p) => p.instrumentName));
+  // rule): store.ts's partNames, over the whole part list, since
+  // uniqueness/numbering is a per-song property of partDisplayNames.
   $: selectedIdx = $clientStore.session?.availableParts.findIndex((p) => p.trackIndex === participant?.selectedPart) ?? -1;
   $: currentPart = isLyricsPart
     ? { instrument: 'Lyrics', detail: null }
     : selectedIdx >= 0
-      ? partNames[selectedIdx]
+      ? $partNames[selectedIdx]
       : undefined;
 </script>
 

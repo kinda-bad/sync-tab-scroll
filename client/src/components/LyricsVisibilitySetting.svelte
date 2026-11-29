@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { clientStore } from '../store';
+  import { selectedSong, selfParticipant } from '../store';
   import Button from './Button.svelte';
   import { lyricsTickerAvailability } from '../lyrics-availability';
   import { lyricsVisible } from '../preferences';
@@ -11,10 +11,7 @@
   // with the reason as the hint below it (was the toggle's name/title).
   // The ticker and the horizontal band follow the preference themselves.
 
-  $: session = $clientStore.session;
-  $: self = session?.participants.find((p) => p.id === $clientStore.selfParticipantId);
-  $: song = $clientStore.catalog.find((s) => s.id === session?.selectedSong);
-  $: availability = lyricsTickerAvailability(self?.selectedPart, song);
+  $: availability = lyricsTickerAvailability($selfParticipant?.selectedPart, $selectedSong);
 
   function toggle() {
     lyricsVisible.update((visible) => !visible);
