@@ -3,6 +3,7 @@ import type { FlatSyncPoint } from '@sync-tab-scroll/shared';
 import { darkTabColors, lightTabColors, cyberpunkDarkTabColors, cyberpunkLightTabColors, monoDarkTabColors, monoLightTabColors } from './brand-colors';
 import { tabScaleForViewportWidth } from './tab-scale';
 import { createHorizontalScrollHandler } from './horizontal-scroll-handler';
+import { createVerticalScrollHandler } from './vertical-scroll-handler';
 
 /** Every `data-theme` value (brand.md, Themes): riot keeps the bare `dark`/`light`. */
 export const THEMES = ['dark', 'light', 'cyberpunk-dark', 'cyberpunk-light', 'mono-dark', 'mono-light'] as const;
@@ -196,7 +197,7 @@ export function createTabRenderer({
   }
 
   const api = new at.AlphaTabApi(container, settings);
-  if (horizontalScrollElement) api.customScrollHandler = createHorizontalScrollHandler(api);
+  api.customScrollHandler = horizontalScrollElement ? createHorizontalScrollHandler(api) : createVerticalScrollHandler(api);
 
   api.error.on((e) => console.error('[tab-renderer] error', e));
 
