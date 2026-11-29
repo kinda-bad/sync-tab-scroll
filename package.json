@@ -12,5 +12,8 @@
     "check:env:source": "node scripts/check-env-parity.mjs --example server/.env.example --config server/src/config.ts --sole-reader server/src && node scripts/check-env-parity.mjs --example client/.env.example --config client/vite.config.ts --config client/src --prefix VITE_ --build-time VITE_APP_COMMIT",
     "test:scripts": "node --test scripts/",
     "prepare": "git config core.hooksPath .githooks"
+  },
+  "devDependencies": {
+    "@sync-tab-scroll/pipeline": "workspace:*"
   }
 }

@@ -13,7 +13,11 @@ patchedDependencies:
 
 importers:
 
-  .: {}
+  .:
+    devDependencies:
+      '@sync-tab-scroll/pipeline':
+        specifier: workspace:*
+        version: link:packages/pipeline
 
   client:
     dependencies:
