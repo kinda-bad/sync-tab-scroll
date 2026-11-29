@@ -121,3 +121,50 @@ test('centers the boundary before the next word in an empty bar, with markers hi
   await page.waitForTimeout(400);
   expect(Math.abs(await centerOf(page, '.lyric-syllable.at-highlight', 'center'))).toBeLessThanOrEqual(2);
 });
+
+// Owner report 2026-11-29 (Cracker "Low", bar 29): a wordless bar's marker
+// took no width, so its number sat on top of the next bar's. A marker whose
+// bar starts no syllable keeps a minimum width, so consecutive wordless
+// bars' numbers sit side by side and their bar lines stay apart.
+const WORDLESS_RUN_LINES = [[{ text: 'one', tickPosition: 0 }], [{ text: 'four', tickPosition: 3000 }]];
+const WORDLESS_RUN_MEASURES = [
+  { tick: 0, number: 1 },
+  { tick: 1000, number: 2 },
+  { tick: 2000, number: 3 },
+  { tick: 3000, number: 4 },
+];
+const rectsOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right };
+    }),
+  );
+
+test('a wordless bar keeps a minimum width: its number never overlaps the next bar\'s', async ({ mount, page }) => {
+  await mount(LyricsOverlayHarness, { props: { lines: WORDLESS_RUN_LINES, measures: WORDLESS_RUN_MEASURES } });
+  await page.evaluate(() =>
+    (window as unknown as { __setMeasureMarkersVisible: (visible: boolean) => void }).__setMeasureMarkersVisible(true),
+  );
+  const numbers = await rectsOf(page, '.lyrics-measure-marker-number');
+  expect(numbers).toHaveLength(4);
+  // Bars 2 and 3 have no words: 2's number ends before 3's, 3's before 4's.
+  expect(numbers[1].right).toBeLessThanOrEqual(numbers[2].left);
+  expect(numbers[2].right).toBeLessThanOrEqual(numbers[3].left);
+  // The bar lines of the empty bars are spread apart, not drawn as one.
+  const lines = await rectsOf(page, '.lyrics-measure-marker-line');
+  const fontPx = await page.locator('.lyrics-overlay').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(lines[2].left - lines[1].left).toBeGreaterThanOrEqual(fontPx);
+  expect(lines[3].left - lines[2].left).toBeGreaterThanOrEqual(fontPx);
+});
+
+test('a wordless bar keeps its minimum width with only the bar line shown', async ({ mount, page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-line', 'on');
+    localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-number', 'off');
+  });
+  await mount(LyricsOverlayHarness, { props: { lines: WORDLESS_RUN_LINES, measures: WORDLESS_RUN_MEASURES } });
+  const lines = await rectsOf(page, '.lyrics-measure-marker-line');
+  const fontPx = await page.locator('.lyrics-overlay').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(lines[2].left - lines[1].left).toBeGreaterThanOrEqual(fontPx);
+});

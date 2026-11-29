@@ -1072,7 +1072,12 @@ identically regardless of which one they're on:
   a marker's position is only well-defined by inserting it into the
   syllable sequence at the correct tick-sorted point, not by computing an
   absolute coordinate — so a marker sits between whichever two syllables
-  (or the placeholder) straddle that measure's start tick. Purely a
+  (or the placeholder) straddle that measure's start tick. A bar with no
+  syllable start would then have no width of its own, so its marker
+  keeps a minimum width (1.5em, room for a three-digit number): a run of
+  wordless bars shows its numbers side by side and its bar lines apart,
+  never one number on top of the next (owner report 2026-11-29, Cracker
+  "Low" bar 29). Purely a
   personal orientation aid — it does not affect syllable
   highlighting/centering, which continues to index only the real
   syllable stream.

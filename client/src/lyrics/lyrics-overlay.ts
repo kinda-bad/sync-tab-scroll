@@ -159,6 +159,9 @@ export function createLyricsOverlay(
     const end = measures[i + 1]?.tick ?? Infinity;
     return flat.some((s) => s.tickPosition >= measure.tick && s.tickPosition < end);
   });
+  // An empty bar's marker keeps a minimum width (lyrics.css), so its number
+  // doesn't sit on the next bar's.
+  markerEls.forEach((el, i) => el.classList.toggle('lyrics-measure-marker--empty', !measureStartsSyllable[i]));
 
   let measureMarkers = get(measureMarkersPreference);
 
