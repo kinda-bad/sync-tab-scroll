@@ -55,7 +55,9 @@ starts/resumes/seeks; from that point, each participant's own alphaTab
 instance drives its local clock and cursor independently, rather than the
 server continuously pushing position and the client snapping to it. The
 server still broadcasts `PlaybackState` periodically (`tickPosition` +
-`serverTimestamp`) — unchanged, existing mechanism — and each client uses
+`serverTimestamp`, once a second for each running session; `startPlaybackTickLoop`
+in `server/src/playback-tick-loop.ts`, disposed when the server closes) —
+unchanged, existing mechanism — and each client uses
 that broadcast to correct its alphaTab instance's `tickPosition`/
 `timePosition` if it has drifted against the host's last-reported value —
 a periodic correction, not a continuous drive. This applies uniformly to
@@ -180,7 +182,7 @@ and `PlaybackState` are never persisted, and the server runs unchanged with no
 database configured.
 
 A closed socket triggers an immediate `session-state` broadcast to the
-rest of the session (`server/src/server.ts`'s `close` handler, right
+rest of the session (`server/src/ws-gateway.ts`'s `close` handler, right
 after marking the participant `disconnected`) — remaining participants
 see connectivity changes right away rather than waiting for the next
 periodic `PlaybackState` broadcast to happen to carry the updated
