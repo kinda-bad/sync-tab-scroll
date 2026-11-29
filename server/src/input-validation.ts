@@ -12,6 +12,11 @@
 const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F]/;
 // HTML special characters that could form tags/entities.
 const HTML_SPECIAL_CHARS = /[<>&"']/;
+// Display names may contain an apostrophe or ampersand ("O'Brien", "Tom &
+// Jerry"; feedback-prod-walkthrough-2026-11-28-4c03 F001): names are only
+// ever rendered as text, never as markup. Angle brackets and double quotes
+// stay refused.
+const DISPLAY_NAME_REFUSED_CHARS = /[<>"]/;
 
 export type ValidationResult = { ok: true; value: string } | { ok: false };
 
@@ -33,7 +38,10 @@ export const DISPLAY_NAME_MAX_LENGTH = 64;
 const ACTIVATION_KEY_MAX_LENGTH = 256;
 
 export function validateDisplayName(input: string): ValidationResult {
-  return validateField(input, DISPLAY_NAME_MAX_LENGTH);
+  if (CONTROL_CHARS.test(input) || DISPLAY_NAME_REFUSED_CHARS.test(input) || input.length > DISPLAY_NAME_MAX_LENGTH) {
+    return { ok: false };
+  }
+  return { ok: true, value: input };
 }
 
 export function validateActivationKey(input: string): ValidationResult {
