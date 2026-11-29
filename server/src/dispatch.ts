@@ -81,5 +81,11 @@ export function dispatch(ctx: HandlerContext, socket: WebSocket, raw: unknown): 
       return handleRequestHost(ctx, socket, message);
     case 'host-request-decline':
       return handleHostRequestDecline(ctx, socket, message);
+    default: {
+      // Compile-time exhaustiveness: a new ClientMessage type that has no
+      // case above fails to typecheck here instead of being dropped.
+      const unhandled: never = message;
+      return unhandled;
+    }
   }
 }
