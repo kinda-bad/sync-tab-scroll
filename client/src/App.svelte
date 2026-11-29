@@ -21,7 +21,7 @@
   import { accountStore, authoringModalOpen, loadAccount } from './account';
   import { leaveSession } from './leave-session';
   import { setEngineEarlyStop, setEngineBarsPerRow } from './playback-engine';
-  import { lobbyStatus } from './lobby-status';
+  import { lobbyStatus, readyCount } from './lobby-status';
   import { createSessionToaster } from './session-toasts';
   import { toastStore } from './toast-store';
   import { barTickMap } from './bar-tick';
@@ -165,12 +165,12 @@
   $: catalogSong = $clientStore.catalog.find((s) => s.id === session?.selectedSong);
   $: isHost = session?.hostId === $clientStore.selfParticipantId;
   $: isRunning = session?.playbackState.status === 'running';
-  $: readyCount = session?.participants.filter((p) => p.readiness === 'ready').length ?? 0;
-  $: totalCount = session?.participants.length ?? 0;
+  // Connected participants only (lobby-status.ts readyCount, F004).
+  $: ({ ready: readyNow, total: totalCount } = session ? readyCount(session) : { ready: 0, total: 0 });
   // Aggregate readiness in the Lobby; once actually playing the hazard
   // strip tracks real song position via clientStore.playbackProgress
   // (playback-engine.ts's playerPositionChanged subscription).
-  $: barProgress = $clientStore.view === 'playback' ? $clientStore.playbackProgress : totalCount > 0 ? readyCount / totalCount : 0;
+  $: barProgress = $clientStore.view === 'playback' ? $clientStore.playbackProgress : totalCount > 0 ? readyNow / totalCount : 0;
 
   // The Lobby's status line beside the join code (feedback-lobby-info-
   // placement-8e47 F002): replaces the old Lobby heading and hint, which a
@@ -340,7 +340,7 @@
         title="Copy join code"
         onclick={() => copyJoinCode(session.code)}
       >
-        <span class="bar-code-label">Join code: </span>{session.code}{#if joinCodeCopied}<span class="bar-code-copied">Copied!</span>{/if}
+        <span class="bar-code-label">Join code:{' '}</span>{session.code}{#if joinCodeCopied}<span class="bar-code-copied">Copied!</span>{/if}
       </button>
       {#if statusLine}
         <span class="bar-status-line" title={statusLine}>{statusLine}</span>

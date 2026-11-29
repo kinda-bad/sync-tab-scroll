@@ -42,28 +42,40 @@ Playback, audio and sign-in were not exercised. No console errors were seen.
   Decided (user, 2026-11-28): "Don't allow duplicate names. If the name
   already ends with a Roman numeral, increment it. Otherwise, append II".
   Done in #67 (feat/unique-display-names).
-- [ ] F004 **The ready count includes people who have dropped off.** The Bar's
+- [x] F004 **The ready count includes people who have dropped off.** The Bar's
   "N/M ready" (`client/src/lobby-status.ts`), the readiness fill in
   `App.svelte`, and the "N of M ready" / "Everyone's ready" toasts
   (`client/src/session-toasts.ts`) all count every participant, offline ones
   included. "All ready" can't show until the host removes them. Decide whether
   offline participants count, and keep all three places in step. [artifacts: ui]
-- [ ] F005 **Remove has no confirmation or undo.** One tap on Remove in Menu ›
+  Done (branch fix/walkthrough-ux): only connected participants count, in all
+  three places (`lobby-status.ts` `readyCount`).
+- [x] F005 **Remove has no confirmation or undo.** One tap on Remove in Menu ›
   People drops a participant at once. At phone width Remove sits beside Make host.
   Consider a confirm step (an in-app one, not `window.confirm`) or an undo toast.
   [artifacts: ui]
-- [ ] F006 **"Lyrics: on" shows when there are no in-tab lyrics.** For a song with
+  Done (branch fix/walkthrough-ux): an in-row "Confirm remove" / "Cancel" that
+  times out after five seconds. Undo was set aside: the server forgets a
+  removed participant at once, so it would need server support.
+- [x] F006 **"Lyrics: on" shows when there are no in-tab lyrics.** For a song with
   only a lyric sheet (Supermassive Black Hole), Menu › Lyrics shows the explanation
   "This song has no in-tab lyrics…", but also a dimmed "Lyrics: on" and font size,
   position, scrolling and marker controls that do nothing. Show the toggle as off or
   unavailable, and hide or disable the controls under it. [artifacts: ui]
-- [ ] F007 **The Song & Part dialog jumps while searching.** The dialog stays
+  Done (branch fix/walkthrough-ux): reads "Lyrics: Off" while there's no
+  ticker, and the ticker settings are disabled when the song or part can't
+  show one (they stay usable before a part is picked).
+- [x] F007 **The Song & Part dialog jumps while searching.** The dialog stays
   vertically centered, so it moves as the result list shrinks under the typing
   cursor. Anchor it to the top (or fix its height) while the catalog is shown.
   The search box also isn't focused when Change song opens the catalog; focus it
   on desktop at least. [artifacts: ui]
-- [ ] F008 **The Bar reads "Join code:BAVL".** There's no space between the label
+  Done (branch fix/walkthrough-ux): pinned to the top while the catalog shows;
+  the search box takes focus with a mouse or trackpad, not on touch.
+- [x] F008 **The Bar reads "Join code:BAVL".** There's no space between the label
   and the code. [artifacts: ui]
+  Done (branch fix/walkthrough-ux): the trailing space inside the label's
+  `<span>` didn't render; it's now an explicit `{' '}`.
 
 ## Seen working (no action)
 - A blank or spaces-only name becomes "Bill"; a second blank one becomes

@@ -217,7 +217,11 @@ under the hazard strip. Checked in this order:
    everyone else.
 3. This participant has no part: "Pick your part".
 4. Otherwise the readiness count, "2/3 ready", or "All ready" once
-   everyone is.
+   everyone is. Only connected participants count
+   (feedback-prod-walkthrough-2026-11-28-4c03 F004): someone who has
+   dropped off keeps their seat but isn't counted until they're back, so
+   "All ready" doesn't wait on them. The Bar's readiness fill and the
+   readiness toasts count the same way (`lobby-status.ts` `readyCount`).
 
 It truncates with an ellipsis (full text in its `title`) before the join
 code would. Not a live region: changes are announced by the session
@@ -322,6 +326,11 @@ F001–F003):
   readers, reads "1 song matches", "N songs match" or, as the empty state,
   "No songs match"; it is empty when there is no query. The query is
   local only and clears when a song is picked or the modal closes.
+  While the catalog shows, the modal is pinned to the top of the screen
+  rather than centered, so it doesn't move as the list shrinks under
+  the typing, and the search box takes focus on a device with a mouse
+  or trackpad (not on touch, where the keyboard would cover the list)
+  (feedback-prod-walkthrough-2026-11-28-4c03 F007).
 
 **During playback** (feedback feedback-song-part-control-during-playb-dba8
 F001/F002) the "Song & part" control stays in the bar and opens the same
@@ -604,9 +613,12 @@ The tabs in detail:
     pending request additionally shows a "Decline" control next to "Make
     host", for the host to reject the request without transferring.
   - **The host** also sees a "Remove" control alongside "Make host" on
-    every other participant's row (never their own). Clicking it removes
-    that participant from the session immediately, no confirmation
-    dialog — same terse-host-action pattern as "Make host". The list
+    every other participant's row (never their own). Clicking it asks
+    once more (feedback-prod-walkthrough-2026-11-28-4c03 F005): the row's
+    Make host and Remove become "Confirm remove" and "Cancel", and go
+    back by themselves after five seconds. Confirming removes that
+    participant at once; it's an in-row question, not a browser dialog,
+    and it keeps a mis-tap on a phone from dropping someone. The list
     updates for everyone the moment the resulting `session-state`
     broadcast arrives, same as the other actions on this list — no local
     optimistic update. The removed participant's own client detects this
@@ -754,7 +766,15 @@ The tabs in detail:
     (`client/src/lyrics-availability.ts`): "Pick a part first.", "The
     Lyrics part shows the full lyric sheet instead.", "This song has no
     in-tab lyrics. Pick the Lyrics part to read them." or "This song has
-    no lyrics." (the old accessible-name reasons, as sentences).
+    no lyrics." (the old accessible-name reasons, as sentences). While
+    disabled it reads "Lyrics: Off" whatever the stored preference
+    (nothing would show), and the stored preference is kept for parts
+    that do have a ticker. The ticker settings below it (font size,
+    position, scrolling, anchor, measure markers) are disabled too when
+    the song or part can't show a ticker (the Lyrics part, or a song with
+    no in-tab lyrics); before a song or part is picked they stay usable,
+    so they can be set ahead of time
+    (feedback-prod-walkthrough-2026-11-28-4c03 F006).
   - **Font size**: a personal lyrics ticker font size control, visible to **every**
     participant (not host-gated): four steps — small / medium / large /
     huge — persisted client-side like the theme/Metronome choices

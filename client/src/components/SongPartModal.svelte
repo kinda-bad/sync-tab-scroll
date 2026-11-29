@@ -144,7 +144,7 @@
   }
 </script>
 
-<Modal {open} {dismissible} onClose={handleClose} title="Song & part">
+<Modal {open} {dismissible} onClose={handleClose} title="Song & part" align={session && !pendingSongId && (!session.selectedSong || browsingCatalog) ? 'top' : 'center'}>
   {#if session}
     {#if pendingSongId}
       <div class="confirm-switch" role="alert">
@@ -158,7 +158,7 @@
       <div class="catalog">
         <!-- Search (F003): open to everyone, since everyone can browse. -->
         <div class="catalog-search">
-          <TextInput type="search" label="Search songs" placeholder="Title or artist" bind:value={searchQuery} />
+          <TextInput type="search" label="Search songs" placeholder="Title or artist" bind:value={searchQuery} focusOnOpen />
           <p class="match-count" role="status">{matchCountText}</p>
         </div>
 

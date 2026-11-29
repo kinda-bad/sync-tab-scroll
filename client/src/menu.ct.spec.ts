@@ -326,4 +326,22 @@ test.describe('Settings › Lyrics: Show lyrics', () => {
     await expect(menu(page).getByRole('button', { name: /^Lyrics: / })).toBeDisabled();
     await expect(menu(page).getByText('This song has no in-tab lyrics. Pick the Lyrics part to read them.')).toBeVisible();
   });
+
+  test('reads Off and disables the ticker settings when there is no ticker (F006)', async ({ mount, page }) => {
+    await page.setViewportSize(DESKTOP);
+    await mount(AppHarness);
+    await setStore(page, 'lobby', session('lobby'), 'p1', [{ ...song, lyricsTrackIndex: null }]);
+    await openLyrics(page);
+    // The stored preference is On (the default), but nothing would show.
+    await expect(menu(page).getByRole('button', { name: 'Lyrics: Off' })).toBeDisabled();
+    await expect(menu(page).getByRole('button', { name: 'Large' })).toBeDisabled();
+    await expect(menu(page).getByRole('button', { name: /^Bar numbers: / })).toBeDisabled();
+  });
+
+  test('keeps the ticker settings usable when there is a ticker', async ({ mount, page }) => {
+    await openLobby(page, mount);
+    await openLyrics(page);
+    await expect(menu(page).getByRole('button', { name: 'Lyrics: On' })).toBeEnabled();
+    await expect(menu(page).getByRole('button', { name: 'Large' })).toBeEnabled();
+  });
 });

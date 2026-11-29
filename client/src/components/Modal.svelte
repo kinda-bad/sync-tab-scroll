@@ -5,6 +5,10 @@
   export let title: string;
   export let dismissible: boolean = true;
   export let onClose: (() => void) | undefined = undefined;
+  // 'top' pins the panel to the top instead of centering it, for content
+  // whose height changes as you type (the song search), so the panel
+  // doesn't move under the cursor (feedback-prod-walkthrough-2026-11-28-4c03 F007).
+  export let align: 'center' | 'top' = 'center';
   export let children: Snippet;
 
   function handleBackdropClick() {
@@ -19,6 +23,7 @@
 {#if open}
   <div
     class="modal-backdrop"
+    class:modal-backdrop--top={align === 'top'}
     onclick={handleBackdropClick}
     onkeydown={handleBackdropKeydown}
     role="button"
@@ -65,6 +70,9 @@
        --bar-height-live): at phone widths the Bar wraps onto several rows,
        and it hid a long list's last rows (user, 2026-11-28). */
     padding-bottom: calc(var(--bar-height-live, var(--bar-height)) + var(--space-4));
+  }
+  .modal-backdrop--top {
+    align-items: flex-start;
   }
   .modal-panel {
     background: var(--surface);

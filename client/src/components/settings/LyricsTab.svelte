@@ -31,6 +31,17 @@
     type LyricsTickerFontSize,
   } from '../../lyrics-ticker-font-size-preference';
   import { loadStoredMeasureMarkers, persistMeasureMarkers, type MeasureMarkers } from '../../lyrics-measure-markers-preference';
+  import { clientStore } from '../../store';
+
+  // The ticker's own settings are disabled, under the Off toggle and its
+  // reason, when this song or part can't show a ticker: the Lyrics part, or
+  // a song with no in-tab lyrics (feedback-prod-walkthrough-2026-11-28-4c03
+  // F006). Before a song or part is picked they stay usable, so they can
+  // be set ahead of time.
+  $: session = $clientStore.session;
+  $: self = session?.participants.find((p) => p.id === $clientStore.selfParticipantId);
+  $: song = $clientStore.catalog.find((s) => s.id === session?.selectedSong);
+  $: tickerAvailable = self?.selectedPart !== 'lyrics' && (song === undefined || song.lyricsTrackIndex != null);
 
   let lyricsTickerFontSize: LyricsTickerFontSize = loadStoredLyricsTickerFontSize();
   let measureMarkers: MeasureMarkers = loadStoredMeasureMarkers();
@@ -87,6 +98,7 @@
   <!-- Show lyrics on/off (menu-consolidation): was the Bar's lyrics toggle. -->
   <LyricsVisibilitySetting />
 
+  <fieldset class="ticker-settings" disabled={!tickerAvailable}>
   <p class="hint">How the lyrics ticker over your tab looks and moves. Only your screen changes; the Lyrics part's full lyric sheet keeps its own layout.</p>
 
   <span class="section-label">Font size</span>
@@ -153,4 +165,17 @@
     />
   </div>
   <p class="hint">Marks where each bar starts in the lyrics: a line, the bar's number, or both.</p>
+  </fieldset>
 </div>
+
+<style>
+  .ticker-settings {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .ticker-settings:disabled {
+    opacity: 0.5;
+  }
+</style>
