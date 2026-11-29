@@ -33,12 +33,15 @@ Playback, audio and sign-in were not exercised. No console errors were seen.
   be fully visible whenever the playhead is on it. [artifacts: ui]
 
 ## UX
-- [ ] F003 **Two participants can show the same name.** With an automatic
+- [x] F003 **Two participants can show the same name.** With an automatic
   "Bill II" in the session, a second person typing "Bill II" is let in, and People
   lists two identical "Bill II" rows. Typed duplicates were always possible, but
   default names make them likelier. Options: give a typed duplicate the next
   numeral too (so it becomes "Bill III"), or show some other way to tell them
   apart. [artifacts: ui, datamodel]
+  Decided (user, 2026-11-28): "Don't allow duplicate names. If the name
+  already ends with a Roman numeral, increment it. Otherwise, append II".
+  Done in #67 (feat/unique-display-names).
 - [ ] F004 **The ready count includes people who have dropped off.** The Bar's
   "N/M ready" (`client/src/lobby-status.ts`), the readiness fill in
   `App.svelte`, and the "N of M ready" / "Everyone's ready" toasts
