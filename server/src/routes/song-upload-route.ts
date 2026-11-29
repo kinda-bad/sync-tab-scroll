@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extractLyrics, recordConsent, resolveUnder } from '@sync-tab-scroll/pipeline';
 import { rescanAndBroadcastCatalog } from '../song-catalog/authoring-rescan.js';
+import { isSongDir } from '../song-catalog/catalog-loader.js';
 import type { HandlerContext } from '../context.js';
 import { fail, json, requireOwner } from './http-util.js';
 import { isValidSlug } from '@sync-tab-scroll/shared';
@@ -102,15 +103,6 @@ async function resolveCatalogueDir(catalogRoot: string, catalogueId: string): Pr
     return (await fs.promises.stat(dir)).isDirectory() ? dir : null;
   } catch {
     return null;
-  }
-}
-
-/** True when `dir/meta.json` exists, the loader's mark of a song directory. */
-async function isSongDir(dir: string): Promise<boolean> {
-  try {
-    return (await fs.promises.stat(path.join(dir, 'meta.json'))).isFile();
-  } catch {
-    return false;
   }
 }
 

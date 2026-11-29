@@ -146,7 +146,7 @@ async function exists(p: string): Promise<boolean> {
 }
 
 /** True when `dir` is itself a song directory (has a `meta.json`). */
-function isSongDir(dir: string): Promise<boolean> {
+export function isSongDir(dir: string): Promise<boolean> {
   return exists(path.join(dir, 'meta.json'));
 }
 
