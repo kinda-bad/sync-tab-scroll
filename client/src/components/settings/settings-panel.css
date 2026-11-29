@@ -18,6 +18,17 @@
   margin-top: 0;
 }
 
+/* A sub-group inside a section (Bars per row › Everyone follows me). */
+.settings-panel .sub-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin: var(--space-3) 0 var(--space-2);
+}
+
 /* Host-only marker on a section label (settings-menu-reorganization):
    who can change a control is shown on the control, for everyone. */
 .settings-panel .host-badge {
@@ -48,6 +59,13 @@
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--border);
+}
+
+/* Keeps a bar input next to its "Measure" label when the row wraps. */
+.settings-panel .measure-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* A small visible field label in front of an input ("Measure"). */

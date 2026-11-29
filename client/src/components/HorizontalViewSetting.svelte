@@ -1,42 +1,18 @@
 <script lang="ts">
   // Personal, this-device-only (ui.md Settings View tab, feature
-  // horizontal-scroll-view). One self-contained row so the Settings modal
-  // only has to place it. Flipping it rebuilds this participant's engine in
-  // the other layout (App.svelte reacts to the horizontalView preference).
-  import Button from './Button.svelte';
+  // horizontal-scroll-view). One self-contained row so the View tab only
+  // has to place it; it sits inside the tab's .settings-panel, which styles
+  // the label, row and hint (settings/settings-panel.css). Flipping it
+  // rebuilds this participant's engine in the other layout (the engine
+  // binding reacts to the horizontalView preference).
+  import SettingSection from './settings/SettingSection.svelte';
+  import ToggleButton from './settings/ToggleButton.svelte';
   import { horizontalView } from '../preferences';
 </script>
 
-<span class="section-label">Horizontal view</span>
-<div class="control-row">
-  <Button
-    variant={$horizontalView ? 'riot' : 'ghost'}
-    label={$horizontalView ? 'Horizontal view: On' : 'Horizontal view: Off'}
-    onclick={() => horizontalView.set(!$horizontalView)}
-  />
-</div>
-<p class="hint">One long line of tab scrolling past a fixed playhead, with the lyrics above it. Only your view changes.</p>
-
-<style>
-  /* Same as SettingsModal.svelte's own (scoped there, so repeated here). */
-  .section-label {
-    display: block;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--ink-dim);
-    margin: var(--space-4) 0 var(--space-2);
-  }
-  .hint {
-    color: var(--ink-dim);
-    font-size: 0.875rem;
-  }
-  .control-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    align-items: center;
-  }
-</style>
+<SettingSection label="Horizontal view">
+  <div class="control-row">
+    <ToggleButton label="Horizontal view" on={$horizontalView} onclick={() => horizontalView.update((on) => !on)} />
+  </div>
+  <p class="hint">One long line of tab scrolling past a fixed playhead, with the lyrics above it. Only your view changes.</p>
+</SettingSection>

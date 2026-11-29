@@ -6,11 +6,13 @@
   import { clientStore, isHost } from '../../store';
   import Button from '../Button.svelte';
   import HorizontalViewSetting from '../HorizontalViewSetting.svelte';
+  import SettingSection from './SettingSection.svelte';
+  import ToggleButton from './ToggleButton.svelte';
   import { themePreference, type Theme } from '../../theme';
   import { barsPerRow } from '../../preferences';
 
-  $: session = $clientStore.session;
-  $: wsClient = $clientStore.wsClient;
+  const session = $derived($clientStore.session);
+  const wsClient = $derived($clientStore.wsClient);
 
   const THEME_FAMILIES = ['riot', 'cyberpunk', 'mono'] as const;
   type ThemeFamily = (typeof THEME_FAMILIES)[number];
@@ -20,8 +22,8 @@
   // into the one flat `Theme`/`data-theme` value, the theme preference
   // (theme.ts) — derived from it, never a second source of truth
   // (constitution Principle I). The document and the live tab follow it.
-  $: themeFamily = ($themePreference.startsWith('cyberpunk') ? 'cyberpunk' : $themePreference.startsWith('mono') ? 'mono' : 'riot') as ThemeFamily;
-  $: themeMode = ($themePreference.endsWith('dark') ? 'dark' : 'light') as 'dark' | 'light';
+  const themeFamily: ThemeFamily = $derived($themePreference.startsWith('cyberpunk') ? 'cyberpunk' : $themePreference.startsWith('mono') ? 'mono' : 'riot');
+  const themeMode: 'dark' | 'light' = $derived($themePreference.endsWith('dark') ? 'dark' : 'light');
 
   function setTheme(family: ThemeFamily, mode: 'dark' | 'light'): void {
     themePreference.set(family === 'riot' ? mode : (`${family}-${mode}` as Theme));
@@ -45,9 +47,9 @@
   // stored choice is left alone and comes back when the toggle goes off. The
   // host's own changes are re-sent so everyone follows live.
   const BARS_PER_ROW_OPTIONS = [3, 4, 5, 6];
-  $: following = session?.hostBarsPerRow ?? null;
-  $: followingHost = !$isHost && following !== null;
-  $: shownBarsPerRow = followingHost ? following!.barsPerRow : $barsPerRow;
+  const following = $derived(session?.hostBarsPerRow ?? null);
+  const followingHost = $derived(!$isHost && following !== null);
+  const shownBarsPerRow = $derived(followingHost ? following!.barsPerRow : $barsPerRow);
 
   function setBarsPerRow(n: number | null) {
     barsPerRow.set(n);
@@ -62,55 +64,42 @@
 </script>
 
 <div class="settings-panel">
-  <label class="section-label" for="settings-theme">Theme</label>
-  <div class="control-row">
-    <select id="settings-theme" class="select" value={themeFamily} onchange={onThemeFamilyChange}>
-      {#each THEME_FAMILIES as family (family)}
-        <option value={family}>{THEME_FAMILY_LABELS[family]}</option>
-      {/each}
-    </select>
-    <Button variant="ghost" label={themeMode === 'dark' ? 'Light mode' : 'Dark mode'} onclick={toggleThemeMode} />
-  </div>
-
-  <span class="section-label">Bars per row</span>
-  <div class="control-row" role="group" aria-label="Bars per row">
-    <Button variant={shownBarsPerRow === null ? 'riot' : 'ghost'} label="Auto" disabled={followingHost} onclick={() => setBarsPerRow(null)} />
-    {#each BARS_PER_ROW_OPTIONS as n (n)}
-      <Button variant={shownBarsPerRow === n ? 'riot' : 'ghost'} label={String(n)} disabled={followingHost} onclick={() => setBarsPerRow(n)} />
-    {/each}
-  </div>
-  {#if followingHost}
-    <p class="hint">You're following the host's layout: {barsLabel(following?.barsPerRow ?? null)}. Your own choice comes back when the host turns this off.</p>
-  {:else if $isHost && following !== null}
-    <p class="hint">Everyone follows your bars per row, including each change you make.</p>
-  {:else}
-    <p class="hint">Only your tab layout changes.</p>
-  {/if}
-  {#if session && $isHost}
-    <span class="sub-label">Everyone follows me <span class="host-badge" title="Only the host can change this">Host</span></span>
+  <SettingSection label="Theme" labelFor="settings-theme">
     <div class="control-row">
-      <Button
-        variant={following !== null ? 'riot' : 'ghost'}
-        label={following !== null ? 'Everyone follows me: On' : 'Everyone follows me: Off'}
-        onclick={toggleEveryoneFollows}
-      />
+      <select id="settings-theme" class="select" value={themeFamily} onchange={onThemeFamilyChange}>
+        {#each THEME_FAMILIES as family (family)}
+          <option value={family}>{THEME_FAMILY_LABELS[family]}</option>
+        {/each}
+      </select>
+      <Button variant="ghost" label={themeMode === 'dark' ? 'Light mode' : 'Dark mode'} onclick={toggleThemeMode} />
     </div>
-    <p class="hint">On: everyone else's tab uses your bars per row. Off: each person's own choice comes back.</p>
-  {/if}
+  </SettingSection>
+
+  <SettingSection label="Bars per row">
+    <div class="control-row" role="group" aria-label="Bars per row">
+      <Button variant={shownBarsPerRow === null ? 'riot' : 'ghost'} label="Auto" disabled={followingHost} onclick={() => setBarsPerRow(null)} />
+      {#each BARS_PER_ROW_OPTIONS as n (n)}
+        <Button variant={shownBarsPerRow === n ? 'riot' : 'ghost'} label={String(n)} disabled={followingHost} onclick={() => setBarsPerRow(n)} />
+      {/each}
+    </div>
+    {#if followingHost}
+      <p class="hint">You're following the host's layout: {barsLabel(following?.barsPerRow ?? null)}. Your own choice comes back when the host turns this off.</p>
+    {:else if $isHost && following !== null}
+      <p class="hint">Everyone follows your bars per row, including each change you make.</p>
+    {:else}
+      <p class="hint">Only your tab layout changes.</p>
+    {/if}
+    {#if session && $isHost}
+      <SettingSection label="Everyone follows me" hostOnly sub>
+        <div class="control-row">
+          <ToggleButton label="Everyone follows me" on={following !== null} onclick={toggleEveryoneFollows} />
+        </div>
+        <p class="hint">On: everyone else's tab uses your bars per row. Off: each person's own choice comes back.</p>
+      </SettingSection>
+    {/if}
+  </SettingSection>
 
   <!-- More personal view settings (e.g. Horizontal view) go below this line. -->
   <HorizontalViewSetting />
 </div>
 
-<style>
-  /* A sub-group inside a section (Bars per row › Everyone follows me). */
-  .sub-label {
-    display: block;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--ink-dim);
-    margin: var(--space-3) 0 var(--space-2);
-  }
-</style>

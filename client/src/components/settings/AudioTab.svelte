@@ -6,6 +6,8 @@
   import { clientStore, isHost, isRunning, partNames, selectedSong } from '../../store';
   import Button from '../Button.svelte';
   import TrackRow from '../TrackRow.svelte';
+  import SettingSection from './SettingSection.svelte';
+  import ToggleButton from './ToggleButton.svelte';
   import { audibleMetronome, trackMute, trackMutes, visualMetronome } from '../../preferences';
   import { readable } from 'svelte/store';
   import { isRecordingCapable, type PlaybackSource } from '@sync-tab-scroll/shared';
@@ -89,7 +91,7 @@
 
 <div class="settings-panel">
   {#if session && recordingCapable}
-    <span class="section-label">Audio source <span class="host-badge" title="Only the host can change this">Host</span></span>
+    <SettingSection label="Audio source" hostOnly />
     {#if $isHost}
       <div class="control-row">
         <Button
@@ -117,19 +119,11 @@
     {/if}
   {/if}
 
-  <span class="section-label">Metronome</span>
+  <SettingSection label="Metronome" />
   <div class="control-row" role="group" aria-label="Metronome">
-    <Button
-      variant={$visualMetronome ? 'riot' : 'ghost'}
-      label={$visualMetronome ? 'Visual: On' : 'Visual: Off'}
-      onclick={() => visualMetronome.update((on) => !on)}
-    />
+    <ToggleButton label="Visual" on={$visualMetronome} onclick={() => visualMetronome.update((on) => !on)} />
     {#if !recordingMode}
-      <Button
-        variant={$audibleMetronome ? 'riot' : 'ghost'}
-        label={$audibleMetronome ? 'Audible: On' : 'Audible: Off'}
-        onclick={() => audibleMetronome.update((on) => !on)}
-      />
+      <ToggleButton label="Audible" on={$audibleMetronome} onclick={() => audibleMetronome.update((on) => !on)} />
     {/if}
   </div>
   {#if recordingMode}
@@ -140,7 +134,7 @@
   {/if}
 
   {#if session && session.availableParts.length > 0}
-    <span class="section-label">Tracks</span>
+    <SettingSection label="Tracks" />
     {#if recordingMode}
       <p class="hint">{RECORDING_DISABLED_REASON}</p>
     {:else}
