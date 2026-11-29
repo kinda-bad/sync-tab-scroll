@@ -300,8 +300,9 @@ test.describe('Settings › Lyrics: Show lyrics', () => {
 
   test('a stored Off is applied when the tab loads', async ({ mount, page }) => {
     await page.setViewportSize(DESKTOP);
-    await mount(AppHarness);
+    // Stored by an earlier visit, before the app reads its preferences.
     await page.evaluate(() => localStorage.setItem('sync-tab-scroll:lyrics-visible', 'off'));
+    await mount(AppHarness);
     await setStore(page, 'playback', session('playback'));
     await page.waitForSelector('.lyrics-overlay', { state: 'attached' });
     await page.waitForTimeout(300);

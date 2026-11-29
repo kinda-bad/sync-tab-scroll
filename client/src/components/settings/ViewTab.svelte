@@ -3,32 +3,28 @@
   // reads the session from clientStore and sends its own WS messages, so
   // any shell can place it.
   import './settings-panel.css';
-  import { clientStore } from '../../store';
+  import { clientStore, isHost } from '../../store';
   import Button from '../Button.svelte';
   import HorizontalViewSetting from '../HorizontalViewSetting.svelte';
-  import { applyTheme, loadStoredTheme, persistTheme, type StoredTheme } from '../../theme';
-  import { barsPerRowStore, persistBarsPerRow } from '../../bars-per-row-preference';
+  import { themePreference, type Theme } from '../../theme';
+  import { barsPerRow } from '../../preferences';
 
   $: session = $clientStore.session;
   $: wsClient = $clientStore.wsClient;
-  $: isHost = session?.hostId === $clientStore.selfParticipantId;
 
-  let theme: StoredTheme = loadStoredTheme() ?? 'dark';
   const THEME_FAMILIES = ['riot', 'cyberpunk', 'mono'] as const;
   type ThemeFamily = (typeof THEME_FAMILIES)[number];
   const THEME_FAMILY_LABELS: Record<ThemeFamily, string> = { riot: 'Riot', cyberpunk: 'Cyberpunk', mono: 'Mono' };
 
   // Two orthogonal controls (ui.md Preferences, brand.md Themes) combine
-  // into the one flat `StoredTheme`/`data-theme` value `theme.ts` actually
-  // persists and `applyTheme()` consumes — derived from it on mount/every
-  // change, never a second source of truth (constitution Principle I).
-  $: themeFamily = (theme.startsWith('cyberpunk') ? 'cyberpunk' : theme.startsWith('mono') ? 'mono' : 'riot') as ThemeFamily;
-  $: themeMode = (theme.endsWith('dark') ? 'dark' : 'light') as 'dark' | 'light';
+  // into the one flat `Theme`/`data-theme` value, the theme preference
+  // (theme.ts) — derived from it, never a second source of truth
+  // (constitution Principle I). The document and the live tab follow it.
+  $: themeFamily = ($themePreference.startsWith('cyberpunk') ? 'cyberpunk' : $themePreference.startsWith('mono') ? 'mono' : 'riot') as ThemeFamily;
+  $: themeMode = ($themePreference.endsWith('dark') ? 'dark' : 'light') as 'dark' | 'light';
 
   function setTheme(family: ThemeFamily, mode: 'dark' | 'light'): void {
-    theme = family === 'riot' ? mode : (`${family}-${mode}` as StoredTheme);
-    applyTheme(theme);
-    persistTheme(theme);
+    themePreference.set(family === 'riot' ? mode : (`${family}-${mode}` as Theme));
   }
 
   // A dropdown listing every theme (feedback-settings-playback-and-view-
@@ -50,16 +46,16 @@
   // host's own changes are re-sent so everyone follows live.
   const BARS_PER_ROW_OPTIONS = [3, 4, 5, 6];
   $: following = session?.hostBarsPerRow ?? null;
-  $: followingHost = !isHost && following !== null;
-  $: shownBarsPerRow = followingHost ? following!.barsPerRow : $barsPerRowStore;
+  $: followingHost = !$isHost && following !== null;
+  $: shownBarsPerRow = followingHost ? following!.barsPerRow : $barsPerRow;
 
   function setBarsPerRow(n: number | null) {
-    persistBarsPerRow(n);
-    if (isHost && following !== null) wsClient?.send({ type: 'bars-per-row-set', hostBarsPerRow: { barsPerRow: n } });
+    barsPerRow.set(n);
+    if ($isHost && following !== null) wsClient?.send({ type: 'bars-per-row-set', hostBarsPerRow: { barsPerRow: n } });
   }
 
   function toggleEveryoneFollows() {
-    wsClient?.send({ type: 'bars-per-row-set', hostBarsPerRow: following === null ? { barsPerRow: $barsPerRowStore } : null });
+    wsClient?.send({ type: 'bars-per-row-set', hostBarsPerRow: following === null ? { barsPerRow: $barsPerRow } : null });
   }
 
   const barsLabel = (n: number | null) => (n === null ? 'Auto' : `${n} bars per row`);
@@ -85,12 +81,12 @@
   </div>
   {#if followingHost}
     <p class="hint">You're following the host's layout: {barsLabel(following?.barsPerRow ?? null)}. Your own choice comes back when the host turns this off.</p>
-  {:else if isHost && following !== null}
+  {:else if $isHost && following !== null}
     <p class="hint">Everyone follows your bars per row, including each change you make.</p>
   {:else}
     <p class="hint">Only your tab layout changes.</p>
   {/if}
-  {#if session && isHost}
+  {#if session && $isHost}
     <span class="sub-label">Everyone follows me <span class="host-badge" title="Only the host can change this">Host</span></span>
     <div class="control-row">
       <Button

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ensurePlaybackEngine, renderNowVisible, setEngineTrackMute, setEngineEarlyStop, setEngineLyricsTickerScroll, setEngineBarsPerRow, __getEngineStateForTesting } from '../playback-engine';
+  import { ensurePlaybackEngine, renderNowVisible, setEngineEarlyStop, setEngineBarsPerRow, __getEngineStateForTesting } from '../playback-engine';
+  import { lyricsTickerScroll, trackMute } from '../preferences';
   import { clientStore } from '../store';
+  import { playbackProgress } from '../playback-progress';
   import { barTickMap } from '../bar-tick';
   import { get } from 'svelte/store';
   import type { CatalogSong } from '@sync-tab-scroll/shared';
@@ -43,8 +45,9 @@
     (window as unknown as { __getEngineState: () => unknown }).__getEngineState = () => __getEngineStateForTesting();
     // Test-only: exposes the real clientStore so a CT test can drive
     // isHost/playbackState.status without a real WS server — the reporter
-    // timer under test (playback-engine.ts) reads this store directly.
+    // timer under test (session-sync-binding.ts) reads this store directly.
     (window as unknown as { __clientStore: typeof clientStore }).__clientStore = clientStore;
+    (window as unknown as { __playbackProgress: typeof playbackProgress }).__playbackProgress = playbackProgress;
     // Test-only hook for T007's render-race repro (tasks-session-lifecycle-836f.md):
     // lets the test call the exact production function at a controlled instant,
     // and separately lets the test flip visibility independent of any Svelte
@@ -52,13 +55,15 @@
     (window as unknown as { __renderNowVisible: () => void }).__renderNowVisible = renderNowVisible;
     (window as unknown as { __setEarlyStop: (tick: number | null) => void }).__setEarlyStop = setEngineEarlyStop;
     (window as unknown as { __setBarsPerRow: (n: number | null) => void }).__setBarsPerRow = setEngineBarsPerRow;
-    (window as unknown as { __setLyricsScroll: (scroll: string) => void }).__setLyricsScroll = (scroll) => setEngineLyricsTickerScroll(scroll as never);
+    (window as unknown as { __setLyricsScroll: (scroll: string) => void }).__setLyricsScroll = (scroll) => lyricsTickerScroll.set(scroll as never);
     // settings-menu-reorganization: the loaded song's bars, published for the
     // Settings modal's bar inputs.
     (window as unknown as { __getBarTickMap: () => unknown }).__getBarTickMap = () => get(barTickMap);
-    // Test-only hook for T002 (tasks-part-mute-toggle-f0d4.md): lets a CT
-    // test call the real setEngineTrackMute against this harness's engine.
-    (window as unknown as { __setEngineTrackMute: (trackIndex: number, muted: boolean) => void }).__setEngineTrackMute = setEngineTrackMute;
+    // Test-only hook for T002 (tasks-part-mute-toggle-f0d4.md): sets the
+    // real "mute this part" preference for the harness's song, which the
+    // engine follows.
+    (window as unknown as { __setTrackMute: (trackIndex: number, muted: boolean) => void }).__setTrackMute = (trackIndex, muted) =>
+      trackMute('creep', trackIndex).set(muted);
 
     const song: CatalogSong = {
       id: 'creep',
@@ -83,8 +88,7 @@
     // Test-only: spies on the real api.changeTrackMute (alphaTab's own
     // method — it only mutates internal synth channel state, not readable
     // back off the Track model) by wrapping it right after engine creation,
-    // before scoreLoaded can fire, so both a direct setEngineTrackMute()
-    // call and T003's automatic apply-persisted-mutes-at-scoreLoaded loop
+    // before scoreLoaded can fire, so both a live preference change and T003's automatic apply-persisted-mutes-at-scoreLoaded loop
     // are observable in tests.
     const engineApi = __getEngineStateForTesting()?.api;
     if (engineApi) {

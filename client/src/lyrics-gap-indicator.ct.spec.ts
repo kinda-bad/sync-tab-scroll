@@ -49,7 +49,7 @@ async function mountAndWaitForScoreAndLrc(mount: any, page: import('@playwright/
   await page.waitForFunction(() => (window as unknown as { __getEngineState: () => { scoreLoaded: boolean } | undefined }).__getEngineState()?.scoreLoaded === true, {
     timeout: 20_000,
   });
-  // T003 (feedback F005): playback-engine.ts's playerPositionChanged
+  // T003 (feedback F005): full-lyrics-sheet.ts's playerPositionChanged
   // handler now gates on `api.isReadyForPlayback` (ignoring alphaTab's own
   // internal pre-ready position event) — wait for it explicitly rather than
   // a fixed timeout, so a manually-triggered triggerPosition() in a test

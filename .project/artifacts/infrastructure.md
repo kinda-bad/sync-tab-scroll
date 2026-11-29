@@ -114,7 +114,13 @@ recording-source host advances at the sync-point-derived tempo. These are
 different collections in alphaTab's model — `MasterBar.syncPoints` is
 separate from `MasterBar.tempoAutomations` — so a tempo-automation walk
 **never** sees the recording's effective rate. Confirmed empirically:
-drift accumulates at exactly `elapsed_s × Δbpm × 16` ticks.
+drift accumulates at exactly `elapsed_s × Δbpm × 16` ticks. In practice
+the audio source is session-wide (`Session.playbackSource`), so a
+recording-source host's participants are all on the recording too, and a
+backing-track participant free-runs its own audio instead of projecting
+(`correctDrift`'s `isBackingParticipant`). The client therefore only ever
+projects at the notated tempo; the sync-point-rate projection that served
+the mixed pairing was removed as unreachable (code audit 2026-11-28 F018).
 
 **Two further findings from the Phase 1 diagnosis materially constrain
 this section, and are open work rather than settled design:**
@@ -412,8 +418,8 @@ whether the broadcast's `selfParticipantId` matches the store's current
 `selfParticipantId` (an idempotency guard, so this only fires once) and is
 now absent from `session.participants`. On a match, it pushes a toast,
 clears the persisted session identity (`clearStoredSession()`), resets
-`clientStore` to the same shape `leaveSession()` uses, and closes its own
-socket — while also setting a `suppressReconnect` flag so the socket's
+the client with store.ts's `resetToLanding()` (the same reset
+`leaveSession()` uses), and closes its own socket — while also setting a `suppressReconnect` flag so the socket's
 `'close'` listener does not schedule its usual reconnect-and-rejoin
 attempt (which would otherwise just rejoin the session this participant
 was just removed from). See ui.md's Participants tab and "Removed from
@@ -651,7 +657,7 @@ settings.display.layoutMode = at.LayoutMode.Page;
 settings.display.scale = tabScaleForViewportWidth(window.innerWidth);
 // settings.display.barsPerRow: the host's own value while "Everyone
 // follows me" is on (Session.hostBarsPerRow, datamodel.md), otherwise the
-// participant's own bars-per-row-preference.ts value (client-local,
+// participant's own preferences.ts barsPerRow value (client-local,
 // default Auto) — -1 (auto-wrap) for Auto. Applied live on change
 // (setEngineBarsPerRow: updateSettings() + render(), no rebuild).
 settings.display.staveProfile = isPercussion ? at.StaveProfile.Score : at.StaveProfile.TabMixed;

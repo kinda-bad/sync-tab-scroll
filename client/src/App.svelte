@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
-  import { clientStore } from './store';
-  import { ensurePlaybackEngine, renderNowVisible, dropEngineIfSongChanged, beatWidgetState } from './playback-engine';
-  import { visualMetronomeStore } from './metronome-preference';
-  import { barsPerRowStore, effectiveBarsPerRow } from './bars-per-row-preference';
-  import { horizontalViewStore, persistHorizontalView } from './horizontal-view-preference';
+  import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './store';
+  import { playbackProgress, resetPlaybackProgress } from './playback-progress';
+  import { ensurePlaybackEngine, renderNowVisible, dropEngineIfSongChanged } from './playback-engine';
+  import { beatWidgetState } from './beat-widget-driver';
+  import { barsPerRow, effectiveBarsPerRow, horizontalView, lyricsVisible, visualMetronome } from './preferences';
   import BeatWidget from './components/BeatWidget.svelte';
   import Landing from './views/Landing.svelte';
   import Playback from './views/Playback.svelte';
@@ -76,7 +76,7 @@
   });
 
   $: session = $clientStore.session;
-  $: participant = session?.participants.find((p) => p.id === $clientStore.selfParticipantId);
+  $: participant = $selfParticipant;
   $: isLyricsPart = participant?.selectedPart === 'lyrics';
   // Visible as soon as a part is picked, independent of view or playback
   // state (Lobby or Playback, running/paused/stopped) — not gated to the
@@ -95,7 +95,7 @@
   // tabs-5d21 F004): the host's own choice while everyone follows the host,
   // otherwise this participant's own. Baked in when the engine is built
   // (below) and applied live to an existing one whenever it changes.
-  $: layoutBarsPerRow = effectiveBarsPerRow(session?.hostBarsPerRow ?? null, $barsPerRowStore);
+  $: layoutBarsPerRow = effectiveBarsPerRow(session?.hostBarsPerRow ?? null, $barsPerRow);
   $: setEngineBarsPerRow(layoutBarsPerRow);
 
   // Fires the moment a participant's part is known (song selected +
@@ -103,7 +103,7 @@
   // per-participant loading/readiness (ui.md) resolves before the host
   // starts playback, instead of only after.
   $: if (session && $clientStore.wsClient && hasPart && tabContainer) {
-    const song = $clientStore.catalog.find((s) => s.id === session!.selectedSong);
+    const song = $selectedSong;
     if (song) {
       const part = session!.availableParts.find((p) => p.trackIndex === participant!.selectedPart);
       const trackIndex = isLyricsPart ? (song.lyricsTrackIndex ?? 0) : (part?.trackIndex ?? 0);
@@ -118,7 +118,7 @@
         isLyricsPart,
         session!.playbackSource,
         layoutBarsPerRow,
-        $horizontalViewStore,
+        $horizontalView,
       );
     }
   }
@@ -145,8 +145,8 @@
   // cursor follow. Phones in portrait get a "rotate" prompt over it, plus a
   // best-effort orientation lock (most browsers allow it only in
   // fullscreen, so it usually rejects; the prompt is the real mechanism).
-  $: horizontalActive = $horizontalViewStore && hasPart;
-  $: if (horizontalActive && isRunning && engineContainersEl && !isLyricsPart) {
+  $: horizontalActive = $horizontalView && hasPart;
+  $: if (horizontalActive && $isRunning && engineContainersEl && !isLyricsPart) {
     tick().then(() => engineContainersEl.scrollIntoView({ block: 'start' }));
   }
   $: if (horizontalActive && $clientStore.view === 'playback') {
@@ -162,15 +162,12 @@
   // never a separate top header + bottom transport split. Landing has no
   // bar (its own full-screen moment).
   $: showBar = $clientStore.view === 'lobby' || $clientStore.view === 'playback';
-  $: catalogSong = $clientStore.catalog.find((s) => s.id === session?.selectedSong);
-  $: isHost = session?.hostId === $clientStore.selfParticipantId;
-  $: isRunning = session?.playbackState.status === 'running';
   // Connected participants only (lobby-status.ts readyCount, F004).
   $: ({ ready: readyNow, total: totalCount } = session ? readyCount(session) : { ready: 0, total: 0 });
   // Aggregate readiness in the Lobby; once actually playing the hazard
-  // strip tracks real song position via clientStore.playbackProgress
-  // (playback-engine.ts's playerPositionChanged subscription).
-  $: barProgress = $clientStore.view === 'playback' ? $clientStore.playbackProgress : totalCount > 0 ? readyNow / totalCount : 0;
+  // strip tracks real song position via playbackProgress (playback-progress.ts)
+  // (written by playback-engine.ts on each playerPositionChanged).
+  $: barProgress = $clientStore.view === 'playback' ? $playbackProgress : totalCount > 0 ? readyNow / totalCount : 0;
 
   // The Lobby's status line beside the join code (feedback-lobby-info-
   // placement-8e47 F002): replaces the old Lobby heading and hint, which a
@@ -213,7 +210,7 @@
       // while running pauses, so the band isn't racing on while they look;
       // closing doesn't auto-resume (the host presses Resume). A non-host
       // has no transport control, so their session playback carries on.
-      if (isHost && $clientStore.view === 'playback' && isRunning) {
+      if ($isHost && $clientStore.view === 'playback' && $isRunning) {
         $clientStore.wsClient?.send({ type: 'playback-control', action: 'pause' });
       }
     }
@@ -261,13 +258,13 @@
   }
 
   function togglePause() {
-    $clientStore.wsClient?.send({ type: 'playback-control', action: isRunning ? 'pause' : 'resume' });
+    $clientStore.wsClient?.send({ type: 'playback-control', action: $isRunning ? 'pause' : 'resume' });
   }
 
   function stopPlayback() {
     // Reset so a stale value from a prior playback doesn't briefly show
     // before the first new playerPositionChanged event arrives on replay.
-    clientStore.update((s) => ({ ...s, playbackProgress: 0 }));
+    resetPlaybackProgress();
     $clientStore.wsClient?.send({ type: 'playback-control', action: 'stop' });
   }
 </script>
@@ -284,8 +281,8 @@
   bind:this={engineContainersEl}
   class="engine-containers"
   class:visible={hasPart && !isLyricsPart}
-  class:horizontal={$horizontalViewStore}
-  class:lyrics-overlay-hidden={!$clientStore.lyricsOverlayVisible}
+  class:horizontal={$horizontalView}
+  class:lyrics-overlay-hidden={!$lyricsVisible}
 >
   <!-- First in flow: with the ticker at the top, lyrics-overlay.ts sizes
        this container to the strip so the tab starts beneath it (ui.md
@@ -299,10 +296,10 @@
       <div bind:this={tabContainer} class="tab-container"></div>
     </div>
   </div>
-  {#if $horizontalViewStore}
+  {#if $horizontalView}
     <div class="hview-playhead" aria-hidden="true"></div>
   {/if}
-  {#if !$horizontalViewStore && session?.earlyStopTick !== null && session?.earlyStopTick !== undefined}
+  {#if !$horizontalView && session?.earlyStopTick !== null && session?.earlyStopTick !== undefined}
     <!-- Host early-stop point (host-set-early-stop-point-for): a visual cue,
          for every participant, that an early-stop point IS set — the exact
          enforcement (auto-stop once tickPosition passes earlyStopTick) is
@@ -319,14 +316,14 @@
     <div class="early-stop-dimmed" aria-hidden="true"></div>
   {/if}
 </div>
-<div bind:this={fullLyricsEl} class="full-lyrics-view" class:visible={hasPart && isLyricsPart} class:horizontal={$horizontalViewStore && isLyricsPart}></div>
+<div bind:this={fullLyricsEl} class="full-lyrics-view" class:visible={hasPart && isLyricsPart} class:horizontal={$horizontalView && isLyricsPart}></div>
 {#if horizontalActive && $clientStore.view === 'playback'}
   <!-- Shown only on a phone in portrait (styles/horizontal-view.css media
        query), and only in the Playback view, so the Lobby stays usable;
        covers the tab area, never the Bar. -->
   <div class="hview-rotate-prompt" role="status">
     <p>Turn your phone sideways for the horizontal view.</p>
-    <Button variant="ghost" label="Use the paged view instead" onclick={() => persistHorizontalView(false)} />
+    <Button variant="ghost" label="Use the paged view instead" onclick={() => horizontalView.set(false)} />
   </div>
 {/if}
 
@@ -345,10 +342,10 @@
       {#if statusLine}
         <span class="bar-status-line" title={statusLine}>{statusLine}</span>
       {/if}
-      {#if catalogSong}
+      {#if $selectedSong}
         <span class="bar-song">
-          <strong class="bar-title glitch-text">{catalogSong.name}</strong>
-          <span class="bar-artist"> — {catalogSong.artist}</span>
+          <strong class="bar-title glitch-text">{$selectedSong.name}</strong>
+          <span class="bar-artist"> — {$selectedSong.artist}</span>
         </span>
       {/if}
     {/snippet}
@@ -358,7 +355,7 @@
            personal (the visual metronome setting); renders nothing otherwise. -->
       <BeatWidget
         countInEnabled={session.countInEnabled}
-        metronomeOn={$visualMetronomeStore}
+        metronomeOn={$visualMetronome}
         phase={$beatWidgetState.phase}
         beatInBar={$beatWidgetState.beatInBar}
         beatCount={$beatWidgetState.beatCount}
@@ -372,11 +369,11 @@
       <!-- Settings, Help, About, Show lyrics and Leave session
            (menu-consolidation, ui.md Menu). -->
       <Button variant="ghost" label="Menu" iconOnly icon={MenuIcon} expanded={menuOpen} controls={MENU_ID} onclick={() => (menuOpen = !menuOpen)} />
-      {#if isHost}
+      {#if $isHost}
         {#if $clientStore.view === 'lobby'}
           <Button variant="riot" label="Start" iconOnly icon={Play} disabled={!session.selectedSong} onclick={startPlayback} />
         {:else}
-          <Button variant="ghost" label={isRunning ? 'Pause' : 'Resume'} iconOnly icon={isRunning ? Pause : Play} onclick={togglePause} />
+          <Button variant="ghost" label={$isRunning ? 'Pause' : 'Resume'} iconOnly icon={$isRunning ? Pause : Play} onclick={togglePause} />
           <Button variant="ghost" label="Stop" iconOnly icon={Square} onclick={stopPlayback} />
         {/if}
       {/if}
@@ -477,12 +474,11 @@
   /*
    * T004 (tasks-bottom-bar-icons-47a6.md, feedback F001): toggling the
    * overlay off used to leave this reserved padding-bottom applied even
-   * though `lyrics-overlay.ts`'s setVisible() had already set the overlay
-   * element itself to `display: none` — on `.tab-container`'s solid
-   * canvas-bg, that leftover reserved region read as a persisting
-   * background band. `clientStore.lyricsOverlayVisible` (mirrored from
-   * playback-engine.ts's module-closure `showOverlay` state by
-   * toggleOverlay()) now lets this collapse reactively instead.
+   * though the overlay element itself was already `display: none` — on
+   * `.tab-container`'s solid canvas-bg, that leftover reserved region read
+   * as a persisting background band. The Show lyrics preference
+   * (preferences.ts `lyricsVisible`), which the overlay follows too, now
+   * lets this collapse reactively instead.
    */
   .engine-containers.visible.lyrics-overlay-hidden {
     padding-bottom: 0;

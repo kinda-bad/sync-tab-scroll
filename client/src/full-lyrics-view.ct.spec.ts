@@ -47,7 +47,7 @@ async function mountAndWaitForScore(mount: any, page: import('@playwright/test')
     timeout: 20_000,
   });
   expect((await readEngineState(page))?.scoreLoaded).toBe(true);
-  // T003 (feedback F005): playback-engine.ts's playerPositionChanged
+  // T003 (feedback F005): full-lyrics-sheet.ts's playerPositionChanged
   // handler gates on `api.isReadyForPlayback` — wait for it explicitly
   // (not just a fixed timeout) so a manually-triggered triggerPosition()
   // below isn't racily ignored under CPU contention (many CT workers).
@@ -127,7 +127,7 @@ test('the active line updates (and previous lines deactivate) as playback positi
   await triggerPosition(page, 6_000);
   await expect(page.locator('.lyric-line.active')).toHaveText('a bold one');
 
-  // The trailing [00:08.00] gap entry has empty text, so playback-engine.ts's
+  // The trailing [00:08.00] gap entry has empty text, so full-lyrics-sheet.ts's
   // `.filter((l) => l.text.length > 0)` drops it from lrcLines entirely -
   // the last real line ("a bold one") stays active, it doesn't clear.
   await triggerPosition(page, 8_000);
@@ -141,7 +141,7 @@ test('the active line updates (and previous lines deactivate) as playback positi
  * without ever needing to scroll, which would make this assertion vacuous.
  */
 test('the container auto-scrolls to keep the active line roughly centered as playback advances', async ({ mount, page }) => {
-  // Forces playback-engine.ts's reducedMotion() branch (scrollIntoView's
+  // Forces full-lyrics-sheet.ts's reducedMotion() branch (scrollIntoView's
   // `behavior: 'auto'`, i.e. instant) so this test asserts on the real
   // scroll-to-position logic without racing a CSS-timed smooth-scroll
   // animation under parallel-worker CPU contention (flaky at a fixed

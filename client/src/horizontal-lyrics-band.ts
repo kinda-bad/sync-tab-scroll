@@ -1,10 +1,13 @@
 import type { AlphaTabApi } from '@coderline/alphatab';
 import * as atLib from '@coderline/alphatab';
+import { get } from 'svelte/store';
 import type { LyricsOverlay } from './lyrics-overlay';
 import type { MeasureBoundary } from './lyrics-gap-timing';
 import { layoutBandItems, xAtPosition, type BandAnchor } from './horizontal-lyrics-layout';
-import { loadStoredLyricsTickerFontSize, type LyricsTickerFontSize } from './lyrics-ticker-font-size-preference';
-import { anyMeasureMarker, loadStoredMeasureMarkers, type MeasureMarkers } from './lyrics-measure-markers-preference';
+import { lastIndexAtOrBefore } from './last-index-at-or-before';
+import { onChange } from './persisted';
+import { anyMeasureMarker, lyricsTickerFontSize, lyricsVisible, measureMarkers as measureMarkersPreference } from './preferences';
+import { TICKS_PER_QUARTER_NOTE } from './tempo-lookup';
 
 export interface BandItem {
   text: string;
@@ -17,13 +20,17 @@ export interface HorizontalLyricsBandOptions {
   unit: 'tick' | 'ms';
   /** Measure boundaries (ticks), for the "Measure markers" preference and bar-line clearing. Tick unit only. */
   measures?: MeasureBoundary[];
-  /** Follow the personal "Lyrics ticker font size" preference (the in-tab band). The Lyrics part's band keeps its own size. */
-  followFontSizePreference?: boolean;
+  /**
+   * The horizontal view's in-tab band, in the ticker's place: it follows the
+   * ticker's "Font size" and "Show lyrics" preferences. The Lyrics part's
+   * band (its only lyrics) and the paged ticker's glide band (inside the
+   * ticker, which follows them itself) don't.
+   */
+  followTickerPreferences?: boolean;
 }
 
 /** Base spacing: about four characters of text per quarter note (or per half second of an `.lrc`). */
 const EMS_PER_QUARTER = 4;
-const TICKS_PER_QUARTER = 960;
 const MS_PER_QUARTER_EQUIVALENT = 500;
 /** How far past the last position report the band keeps moving on its own (ms) before it holds. */
 const MAX_EXTRAPOLATION_MS = 400;
@@ -36,9 +43,9 @@ const MAX_EXTRAPOLATION_MS = 400;
  * sung. It follows the playback order like the ticker does, so a repeat
  * sings forward, never back. Motion is per animation frame, extrapolated
  * from alphaTab's position reports at their measured rate, so the band
- * glides rather than stepping each time a report arrives. Same
- * `LyricsOverlay` surface as the ticker, so the engine's toggle, font-size
- * and measure-marker hooks drive it unchanged.
+ * glides rather than stepping each time a report arrives. It follows the
+ * "Measure markers" preference (and, as the in-tab band, the ticker's)
+ * itself, so its owner only destroys it.
  */
 export function createHorizontalLyricsBand(
   api: AlphaTabApi,
@@ -48,7 +55,10 @@ export function createHorizontalLyricsBand(
 ): LyricsOverlay {
   const band = document.createElement('div');
   band.className = 'hview-lyrics';
-  if (options.followFontSizePreference) band.dataset.lyricsSize = loadStoredLyricsTickerFontSize();
+  if (options.followTickerPreferences) {
+    band.dataset.lyricsSize = get(lyricsTickerFontSize);
+    if (!get(lyricsVisible)) band.style.display = 'none';
+  }
   container.appendChild(band);
 
   const track = document.createElement('div');
@@ -77,7 +87,7 @@ export function createHorizontalLyricsBand(
   // The marker element is itself the bar line (its background); the
   // `--no-line` modifier hides that, leaving just the number
   // (ui.md "Measure markers": two settings).
-  let measureMarkers = loadStoredMeasureMarkers();
+  let measureMarkers = get(measureMarkersPreference);
   const applyMarkerVisibility = () => {
     // Bar numbers get their own rail above the words (horizontal-view.css).
     band.classList.toggle('hview-lyrics--bar-numbers', measures.length > 0 && measureMarkers.barNumber);
@@ -94,7 +104,7 @@ export function createHorizontalLyricsBand(
 
   function layout(): void {
     const fontPx = parseFloat(getComputedStyle(band).fontSize) || 16;
-    const unitsPerQuarter = options.unit === 'tick' ? TICKS_PER_QUARTER : MS_PER_QUARTER_EQUIVALENT;
+    const unitsPerQuarter = options.unit === 'tick' ? TICKS_PER_QUARTER_NOTE : MS_PER_QUARTER_EQUIVALENT;
     pxPerUnit = (fontPx * EMS_PER_QUARTER) / unitsPerQuarter;
     const widths = spans.map((span) => span.getBoundingClientRect().width);
     const xs = layoutBandItems(
@@ -113,16 +123,8 @@ export function createHorizontalLyricsBand(
   let activeIndex = -1;
   let currentMeasure = -1;
   function updateHighlight(position: number): void {
-    let index = -1;
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].at <= position) index = i;
-      else break;
-    }
-    let measure = -1;
-    for (let i = 0; i < measures.length; i++) {
-      if (measures[i].tick <= position) measure = i;
-      else break;
-    }
+    const index = lastIndexAtOrBefore(items, (item) => item.at, position);
+    const measure = lastIndexAtOrBefore(measures, (m) => m.tick, position);
     if (measure !== currentMeasure) {
       if (currentMeasure >= 0) markerEls[currentMeasure].classList.remove('lyrics-measure-marker--current');
       if (measure >= 0) markerEls[measure].classList.add('lyrics-measure-marker--current');
@@ -150,9 +152,9 @@ export function createHorizontalLyricsBand(
   let playing = false;
   let frame = 0;
 
-  const positionOf = (e: { currentTick: number; currentTime: number }) => (options.unit === 'tick' ? e.currentTick : e.currentTime);
+  const positionOf = (e: atLib.synth.PositionChangedEventArgs) => (options.unit === 'tick' ? e.currentTick : e.currentTime);
 
-  const onPosition = (e: { currentTick: number; currentTime: number; isSeek: boolean }) => {
+  const onPosition = (e: atLib.synth.PositionChangedEventArgs) => {
     const at = positionOf(e);
     const now = performance.now();
     const elapsed = now - lastNow;
@@ -175,7 +177,7 @@ export function createHorizontalLyricsBand(
     frame = requestAnimationFrame(tickFrame);
   }
 
-  const onState = (e: { state: number }) => {
+  const onState = (e: atLib.synth.PlayerStateChangedEventArgs) => {
     const nowPlaying = e.state === atLib.synth.PlayerState.Playing;
     if (nowPlaying === playing) return;
     playing = nowPlaying;
@@ -214,29 +216,27 @@ export function createHorizontalLyricsBand(
   });
   sizeObserver.observe(band);
 
-  return {
-    setVisible(visible: boolean) {
-      band.style.display = visible ? '' : 'none';
-    },
-    setFontSize(size: LyricsTickerFontSize) {
-      if (!options.followFontSizePreference) return;
-      band.dataset.lyricsSize = size;
-      onResize();
-    },
-    setPosition() {
-      // The band has its own place above the tab; the ticker's top/bottom
-      // preference doesn't apply to it.
-    },
-    setAnchor() {
-      // The ticker's Anchor and Scrolling modes (lyrics-ticker-scroll-modes)
-      // are the ticker's only: the band always glides past the fixed playhead.
-    },
-    setScroll() {},
-    setMeasureMarkers(markers: MeasureMarkers) {
+  const unsubscribers = [
+    onChange(measureMarkersPreference, (markers) => {
       measureMarkers = markers;
       applyMarkerVisibility();
-    },
+    }),
+  ];
+  if (options.followTickerPreferences) {
+    unsubscribers.push(
+      onChange(lyricsVisible, (visible) => {
+        band.style.display = visible ? '' : 'none';
+      }),
+      onChange(lyricsTickerFontSize, (size) => {
+        band.dataset.lyricsSize = size;
+        onResize();
+      }),
+    );
+  }
+
+  return {
     destroy() {
+      for (const unsubscribe of unsubscribers) unsubscribe();
       playing = false;
       cancelAnimationFrame(frame);
       api.playerPositionChanged.off(onPosition);

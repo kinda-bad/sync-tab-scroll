@@ -48,80 +48,19 @@ function stoppedParkToleranceTicks(api: AlphaTabApi, target: number): number {
 }
 
 /**
- * The recording's effective playback rate (BPM) at a given tick, derived
- * from the stored `FlatSyncPoint[]` rather than the notated tempo
- * (infrastructure.md: a backing-track host advances at the sync-point rate,
- * and alphaTab keeps these in `MasterBar.syncPoints`, a collection
- * `localTempoAtTick`'s `tempoAutomations` walk never sees).
- *
- * Each `FlatSyncPoint` pins a bar to a millisecond offset in the recording.
- * Mapping its `barIndex`/`barPosition` to a synth tick (via the same bar-
- * duration walk `localTempoAtTick` uses) yields (tick, ms) anchors; the
- * slope between two adjacent anchors is the effective BPM over that span:
- *
- *   bpm = (Δticks / TICKS_PER_QUARTER_NOTE) / (Δms / 60000)
- *
- * Returns the rate of the segment containing `tick` (the last segment for a
- * tick past the final anchor), or `null` when there are fewer than two sync
- * points — with no segment there is no derivable rate, and the caller should
- * fall back to the notated tempo.
- */
-export function syncPointRateAtTick(
-  score: at.model.Score,
-  syncPoints: at.model.FlatSyncPoint[],
-  tick: number,
-): number | null {
-  if (!syncPoints || syncPoints.length < 2) return null;
-
-  // Cumulative tick at the start of each master bar.
-  const barStartTicks: number[] = [];
-  let cumulative = 0;
-  for (const masterBar of score.masterBars) {
-    barStartTicks.push(cumulative);
-    cumulative += masterBar.calculateDuration();
-  }
-
-  const anchorTick = (p: at.model.FlatSyncPoint): number => {
-    const start = barStartTicks[p.barIndex] ?? cumulative;
-    const duration = score.masterBars[p.barIndex]?.calculateDuration() ?? 0;
-    return start + p.barPosition * duration;
-  };
-
-  const anchors = syncPoints
-    .map((p) => ({ tick: anchorTick(p), ms: p.millisecondOffset }))
-    .sort((a, b) => a.tick - b.tick);
-
-  const bpmOfSegment = (a: { tick: number; ms: number }, b: { tick: number; ms: number }): number => {
-    const dTicks = b.tick - a.tick;
-    const dMs = b.ms - a.ms;
-    if (dMs <= 0) return score.tempo;
-    return (dTicks * 60000) / (TICKS_PER_QUARTER_NOTE * dMs);
-  };
-
-  // The segment whose tick span contains `tick`; clamp to the first/last.
-  for (let i = 0; i < anchors.length - 1; i++) {
-    if (tick < anchors[i + 1].tick || i === anchors.length - 2) {
-      return bpmOfSegment(anchors[i], anchors[i + 1]);
-    }
-  }
-  return bpmOfSegment(anchors[0], anchors[1]);
-}
-
-/**
  * Periodic drift correction (infrastructure.md Session & Real-Time Sync):
  * each participant's alphaTab instance drives its own local clock from
  * playback start; on each PlaybackState broadcast, correct only if drift
  * exceeds a threshold — never a continuous drive from the server. Applies
  * identically whether `api` is a visible or headless instance.
- */
-/**
+ *
  * Returns the tick position this call itself programmatically applied to
  * `api.tickPosition`, or `null` if it didn't touch it — callers use this to
  * distinguish a real user seek from the drift correction's own assignment,
  * which alphaTab's `playerPositionChanged` fires identically (`isSeek: true`)
  * either way.
  *
- * `onApply` (if given) is invoked *synchronously before* each `tickPosition`
+ * `options.onApply` (if given) is invoked *synchronously before* each `tickPosition`
  * assignment below, not after this function returns: assigning
  * `api.tickPosition` fires `playerPositionChanged` synchronously, which a
  * caller-side seek-broadcast listener also reacts to synchronously. A caller
@@ -132,7 +71,7 @@ export function syncPointRateAtTick(
  * through the server and re-triggered another correction, forming a tight
  * feedback loop.
  *
- * `isHost`: the host must never drift-correct against `playbackState`,
+ * `options.isHost`: the host must never drift-correct against `playbackState`,
  * because the host's own client *is* the source of `playbackState.tickPosition`
  * (via its periodic tick-report, at most once/sec) — comparing the host's
  * real, continuously-advancing local position against an echo of its own
@@ -150,19 +89,8 @@ export function syncPointRateAtTick(
  * host — those come from the host's own Start/Pause/Stop actions
  * round-tripping back as a `status` change, not from a tick-value
  * comparison, so they're safe.
- */
-/**
- * `projectionBpm` (T003 rate-keying, infrastructure.md): when the host is on
- * a backing track, the rate its clock advances at is the recording's
- * sync-point-derived rate, not the notated tempo `localTempoAtTick` returns.
- * A caller that knows the host is backing supplies that rate here and the
- * extrapolation (and the tick↔ms threshold conversion, which must use the
- * same rate the participant's own backing clock advances at) projects at it
- * instead. This changes only *which rate value* the projection reads — never
- * the arithmetic below. Omitted / `undefined` keeps the notated-tempo path
- * byte-for-byte, so a synth-host participant is unaffected.
  *
- * `isBackingParticipant` (T004, recording-drift-foundation): a backing-track
+ * `options.isBackingParticipant` (T004, recording-drift-foundation): a backing-track
  * participant's clock *is* its `HTMLAudioElement`, and in a uniform-source
  * session every client plays the identical recording, so the pair is locked
  * together by construction — measured free-running separation is ~0ms,
@@ -181,15 +109,26 @@ export function syncPointRateAtTick(
  * the start/pause/stop status transitions above still run (a host seek is a
  * discrete reposition event, not drift), and `correctDrift`'s projection
  * arithmetic is left entirely untouched — the block is simply not entered.
+ * A projection at a recording's own rate, for a synth participant of a
+ * backing-track host, was removed: the server keeps the audio source
+ * session-wide, so that mixed pairing can't occur.
+ *
+ * `options.spotlightHoldingTick`: while Spotlight mode holds a tick, the
+ * stopped-state park and the drift resync below both stand aside (see the
+ * comments at each).
  */
+export interface CorrectDriftOptions {
+  isHost: boolean;
+  onApply?: (tick: number) => void;
+  isBackingParticipant?: boolean;
+  spotlightHoldingTick?: boolean;
+}
+
+
 export function correctDrift(
   api: AlphaTabApi,
   playbackState: PlaybackState,
-  isHost: boolean,
-  onApply?: (tick: number) => void,
-  projectionBpm?: number,
-  isBackingParticipant?: boolean,
-  spotlightHoldingTick?: boolean,
+  { isHost, onApply, isBackingParticipant, spotlightHoldingTick }: CorrectDriftOptions,
 ): number | null {
   if (!api.isReadyForPlayback) return null;
 
@@ -258,7 +197,7 @@ export function correctDrift(
   // alphaTab emits a late seek event after a Stop's pause() that lands the
   // cursor somewhere else, and only re-checking puts it back. The host's own
   // click is kept from snapping back by the caller passing its clicked tick
-  // as the target until the server echoes it (playback-engine.ts).
+  // as the target until the server echoes it (session-sync-binding.ts).
   if (
     playbackState.status === 'stopped' &&
     !spotlightHoldingTick &&
@@ -326,12 +265,7 @@ export function correctDrift(
   // isReadyForPlayback (checked above) implies a score is loaded in
   // practice, but the type is nullable — fall back to no extrapolation
   // (raw comparison) in the defensive null case rather than throwing.
-  const tempo =
-    projectionBpm !== undefined && projectionBpm > 0
-      ? projectionBpm
-      : api.score
-        ? localTempoAtTick(api.score, playbackState.tickPosition)
-        : 0;
+  const tempo = api.score ? localTempoAtTick(api.score, playbackState.tickPosition) : 0;
   const elapsedTicks = (elapsedMs * TICKS_PER_QUARTER_NOTE * tempo) / 60000;
   const projectedTickPosition = playbackState.tickPosition + elapsedTicks;
 
@@ -354,8 +288,8 @@ export function correctDrift(
  * Wires Session.countInEnabled to alphaTab's native count-in (ui.md) —
  * applied identically whether the participant's alphaTab instance is
  * visible or headless. The metronome is deliberately not here: it's a
- * client-local personal preference (metronome-preference.ts), applied by
- * playback-engine at engine creation and via setEngineMetronome().
+ * client-local personal preference (preferences.ts `audibleMetronome`),
+ * which playback-engine.ts applies at engine creation and follows live.
  */
 export function applyPlaybackSettings(api: AlphaTabApi, session: Session): void {
   // Recording mode forces the synth count-in off regardless of

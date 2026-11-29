@@ -2,13 +2,11 @@
   import { onMount } from 'svelte';
   import * as at from '@coderline/alphatab';
   import type { PlaybackState } from '@sync-tab-scroll/shared';
-  import { correctDrift, syncPointRateAtTick } from '../playback-sync';
+  import { correctDrift } from '../playback-sync';
 
   export let gpFilePath: string;
   export let recordingPath: string;
   export let syncPoints: at.model.FlatSyncPoint[] = [];
-  /** Control mode: run the "participant" on plain synth instead of the backing track. */
-  export let participantSynth = false;
   /** Diagnosis mode: put the HOST on the backing track (the inverse of the default config). */
   export let hostBacking = false;
   /** T004a: vary the synth output buffer to test whether the position lead scales with it. */
@@ -70,23 +68,15 @@
 
     // Participant: backing track, anchored to the recording by sync points.
     const partSettings = baseSettings();
-    if (participantSynth) {
-      partSettings.player.soundFont = '/soundfont/sonivox.sf2';
-    } else {
-      partSettings.player.playerMode = at.PlayerMode.EnabledBackingTrack;
-    }
+    partSettings.player.playerMode = at.PlayerMode.EnabledBackingTrack;
     const participant = new at.AlphaTabApi(participantContainer, partSettings);
     participant.error.on((e) => errors.push('participant:' + String((e as unknown as Error)?.message ?? e)));
 
-    if (participantSynth) {
-      participant.load(gpBytes, [0]);
-    } else {
-      const score = at.importer.ScoreLoader.loadScoreFromBytes(gpBytes, partSettings);
-      score.backingTrack = new at.model.BackingTrack();
-      score.backingTrack.rawAudioFile = mp3Bytes;
-      if (syncPoints.length > 0) score.applyFlatSyncPoints(syncPoints);
-      participant.renderScore(score, [0]);
-    }
+    const score = at.importer.ScoreLoader.loadScoreFromBytes(gpBytes, partSettings);
+    score.backingTrack = new at.model.BackingTrack();
+    score.backingTrack.rawAudioFile = mp3Bytes;
+    if (syncPoints.length > 0) score.applyFlatSyncPoints(syncPoints);
+    participant.renderScore(score, [0]);
 
     const [hostReady, participantReady] = await Promise.all([waitReady(host), waitReady(participant)]);
     status = hostReady && participantReady ? 'ready' : `not-ready host=${hostReady} participant=${participantReady}`;
@@ -95,89 +85,6 @@
     w.__errors = errors;
     w.__host = host;
     w.__participant = participant;
-
-    /**
-     * Drives the real `correctDrift` on the backing-track participant
-     * against the host's own reported tick position, at the production
-     * broadcast cadence (~1/s, playback-engine's tick reporter), and
-     * reports how often a corrective seek actually fired plus how far the
-     * two instances diverged in between.
-     */
-    w.__measureDrift = async (durationMs: number, correct = true) => {
-      const seekTicks: { atMs: number; tick: number }[] = [];
-      const divergences: { atMs: number; ticks: number }[] = [];
-      const startedAt = Date.now();
-
-      host.play();
-      participant.play();
-
-      // The host's tick report is at most once per second (production
-      // cadence) and carries the server timestamp correctDrift extrapolates
-      // from — so between reports the participant is on its own clock.
-      let broadcast: PlaybackState = {
-        status: 'running',
-        tickPosition: host.tickPosition,
-        serverTimestamp: Date.now(),
-        bpm: 120,
-      } as PlaybackState;
-
-      const reporter = setInterval(() => {
-        broadcast = { status: 'running', tickPosition: host.tickPosition, serverTimestamp: Date.now(), bpm: 120 } as PlaybackState;
-      }, 1000);
-
-      // Sample much faster than the broadcast, mirroring the store
-      // subscription that re-runs correctDrift on every store update.
-      const samples: {
-        atMs: number;
-        before: number;
-        after: number;
-        hostTick: number;
-        applied: number | null;
-        // Observation copies of correctDrift's own internal quantities, so
-        // the ROOT CAUSE of a seek is visible rather than just its fact.
-        elapsedMs: number;
-        projected: number;
-        drift: number;
-        hostDrift: number;
-      }[] = [];
-      const sampler = setInterval(() => {
-        const atMs = Date.now() - startedAt;
-        const before = participant.tickPosition;
-        divergences.push({ atMs, ticks: Math.abs(before - host.tickPosition) });
-
-        // Mirror of correctDrift's extrapolation, computed BEFORE calling it
-        // so the numbers describe the same instant the real decision uses.
-        const elapsedMs = Date.now() - broadcast.serverTimestamp;
-        const projected = broadcast.tickPosition + (elapsedMs * 960 * 120) / 60000;
-        const drift = before - projected;
-        // The host's OWN deviation from the same projection: if this is ~0 the
-        // projection faithfully tracks the host, so any participant drift is real.
-        const hostDrift = host.tickPosition - projected;
-
-        const applied = correct ? correctDrift(participant, broadcast, false, undefined) : null;
-        if (applied !== null) seekTicks.push({ atMs, tick: applied });
-        samples.push({ atMs, before, after: participant.tickPosition, hostTick: host.tickPosition, applied, elapsedMs, projected, drift, hostDrift });
-      }, 100);
-
-      await new Promise((r) => setTimeout(r, durationMs));
-      clearInterval(reporter);
-      clearInterval(sampler);
-      host.pause();
-      participant.pause();
-
-      const elapsedSeconds = (Date.now() - startedAt) / 1000;
-      return {
-        elapsedSeconds,
-        seekCount: seekTicks.length,
-        seeksPerSecond: seekTicks.length / elapsedSeconds,
-        secondsPerSeek: seekTicks.length > 0 ? elapsedSeconds / seekTicks.length : Infinity,
-        peakDivergenceTicks: divergences.reduce((m, d) => Math.max(m, d.ticks), 0),
-        finalHostTick: host.tickPosition,
-        finalParticipantTick: participant.tickPosition,
-        errors,
-        samples,
-      };
-    };
 
     /**
      * T001/T002 (recording-drift-foundation): the UNIFORM backing/backing
@@ -190,14 +97,8 @@
      * play -> sustain(>=20s) -> seek -> resume cycle and reports the
      * end-state separation in BOTH ticks and milliseconds, plus each side's
      * own audio.currentTime, so the millisecond gate (the reporting unit
-     * that matters) can be asserted directly.
-     *
-     * `opts.recordingBpm`, when supplied, is fed to `correctDrift` as the
-     * projection *rate input* for the backing-track host (T003 rate-keying):
-     * the host advances at the recording's sync-point-derived rate, not the
-     * notated tempo, and the extrapolation must match or it accumulates
-     * `Δbpm × 16` ticks/s of phantom drift. It changes only which rate value
-     * correctDrift reads — never its arithmetic.
+     * that matters) can be asserted directly. The participant is a
+     * backing-track one, so `correctDrift` lets it free-run (T004).
      */
     const audioEl = (api: at.AlphaTabApi): HTMLAudioElement | undefined =>
       (api.player?.output as unknown as { audioElement?: HTMLAudioElement } | undefined)?.audioElement;
@@ -207,13 +108,11 @@
       resumeMs?: number;
       seekTick?: number;
       correct?: boolean;
-      recordingBpm?: number;
     } = {}) => {
       const sustainMs = opts.sustainMs ?? 20_000;
       const resumeMs = opts.resumeMs ?? 8_000;
       const seekTick = opts.seekTick ?? 20_000;
       const correct = opts.correct ?? true;
-      const recordingBpm = opts.recordingBpm;
 
       const samples: {
         atMs: number;
@@ -246,18 +145,9 @@
         const hostAudioMs = hostAudio ? hostAudio.currentTime * 1000 : null;
         const partAudioMs = partAudio ? partAudio.currentTime * 1000 : null;
 
-        // T003 rate-keying: feed the backing host's sync-point-derived rate
-        // at the broadcast tick to correctDrift as its projection rate input.
-        const projectionBpm =
-          recordingBpm ??
-          (participant.score
-            ? syncPointRateAtTick(participant.score, syncPoints, broadcast.tickPosition) ?? undefined
-            : undefined);
         // T004: the participant is on a backing track (uniform host/participant
         // config), so it free-runs its own audio rather than seek-chasing.
-        const applied = correct
-          ? correctDrift(participant, broadcast, false, undefined, projectionBpm, !participantSynth)
-          : null;
+        const applied = correct ? correctDrift(participant, broadcast, { isHost: false, isBackingParticipant: true }) : null;
         if (applied !== null) seekCount++;
 
         samples.push({
@@ -310,14 +200,13 @@
       };
       const endTickSep = median(tail.map((s) => s.sepTicks));
       const endAudioSepMs = median(tail.filter((s) => s.sepAudioMs !== null).map((s) => s.sepAudioMs as number));
-      const bpmForMs = recordingBpm ?? 120;
-      const endReportedSepMs = (endTickSep * 60000) / (bpmForMs * 960);
+      const endReportedSepMs = (endTickSep * 60000) / (120 * 960);
 
       return {
         elapsedSeconds: (Date.now() - startedAt) / 1000,
         seekCount,
         endTickSep,
-        // Reported-position separation converted to ms at the recording rate.
+        // Reported-position separation converted to ms at the fixture's 120 bpm.
         endReportedSepMs,
         // The true audible separation: difference of the two audios'
         // own currentTime (ground truth, uncontaminated by the projection).

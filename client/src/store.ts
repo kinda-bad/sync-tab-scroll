@@ -1,6 +1,8 @@
-import { writable } from 'svelte/store';
-import type { CatalogSong, Catalogue, Session } from '@sync-tab-scroll/shared';
+import { derived, writable, type Readable } from 'svelte/store';
+import type { CatalogSong, Catalogue, Participant, Session } from '@sync-tab-scroll/shared';
+import { partDisplayNames, type PartDisplayName } from './part-display-name';
 import type { WsClient, ConnectionStatus } from './ws-client';
+import { resetPlaybackProgress } from './playback-progress';
 
 export type ViewState = 'landing' | 'lobby' | 'playback';
 
@@ -17,8 +19,6 @@ export interface ClientState {
   catalogues: Catalogue[];
   /** The single shared WsClient (constitution Principle III) — created once on Landing form submit, read by every later view instead of each view opening its own connection. */
   wsClient: WsClient | null;
-  /** Real playback position (0–1), local to this participant's own alphaTab instance — updated by playback-engine.ts's `playerPositionChanged` subscription. Read by App.svelte's hazard-strip fill while in the Playback view. */
-  playbackProgress: number;
   /**
    * Whether this participant's own tab/lyrics have actually finished
    * rendering — `scoreLoaded` plus (for an instrument part) a real render
@@ -33,16 +33,6 @@ export interface ClientState {
   /** Real WS connection state (ws-client.ts) — drives `ConnectionBanner.svelte`. Defaults to `'connecting'`, since a `WsClient` doesn't exist until `connect()` runs, but the very first connection attempt is already underway by the time anything could read this. */
   connectionStatus: ConnectionStatus;
   /**
-   * Mirrors playback-engine.ts's module-closure `showOverlay` state
-   * (tasks-bottom-bar-icons-47a6.md T004) — the in-tab lyrics overlay's
-   * own visibility is otherwise invisible outside that closure, so
-   * App.svelte had no reactive signal to collapse the strip's reserved
-   * `padding-bottom` once the overlay itself was toggled off, leaving a
-   * persistent background band behind. Defaults `true` to match the
-   * overlay's own initial `showOverlay: true`.
-   */
-  lyricsOverlayVisible: boolean;
-  /**
    * Start negotiation modal flags (explicit-participant-readiness, ui.md
    * Explicit Readiness & Start Negotiation). `startConfirmationOpen`: the
    * host's "N participants are not yet ready, start anyway?" modal — opened
@@ -56,21 +46,57 @@ export interface ClientState {
   hostStartPendingOpen: boolean;
 }
 
-function createClientStore() {
-  const { subscribe, set, update } = writable<ClientState>({
+/** The store's state at page load: the Landing view, no session. A fresh object each call. */
+export function initialClientState(): ClientState {
+  return {
     view: 'landing',
     session: null,
     selfParticipantId: null,
-    catalog: [], catalogues: [],
+    catalog: [],
+    catalogues: [],
     wsClient: null,
-    playbackProgress: 0,
     engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,
     connectionStatus: 'connecting',
-    lyricsOverlayVisible: true,
-  });
-  return { subscribe, set, update };
+  };
 }
 
-export const clientStore = createClientStore();
+export const clientStore = writable<ClientState>(initialClientState());
+
+/**
+ * Back to Landing with no session: the store at its initial state and the
+ * hazard strip's progress at 0. Closing the socket and clearing the stored
+ * session identity stay with the callers (leaveSession, and ws-client's
+ * terminal removal and session-not-found handlers), which each do those
+ * their own way.
+ */
+export function resetToLanding(): void {
+  resetPlaybackProgress();
+  clientStore.set(initialClientState());
+}
+
+// Values derived from the session for this participant (constitution
+// Principle I): one definition each, read as `$isHost` and so on, rather
+// than recomputed in every component that needs one.
+
+/** This participant's own entry in the session, once joined. */
+export const selfParticipant: Readable<Participant | undefined> = derived(clientStore, (s) =>
+  s.session?.participants.find((p) => p.id === s.selfParticipantId),
+);
+
+/** Whether this participant is the session's host. */
+export const isHost: Readable<boolean> = derived(clientStore, (s) => s.session !== null && s.session.hostId === s.selfParticipantId);
+
+/** The catalog entry of the session's selected song, when this client can see it. */
+export const selectedSong: Readable<CatalogSong | undefined> = derived(clientStore, (s) =>
+  s.session?.selectedSong ? s.catalog.find((song) => song.id === s.session!.selectedSong) : undefined,
+);
+
+/** The selected song's parts as displayed (ui.md part-name display rule), in `availableParts` order. */
+export const partNames: Readable<PartDisplayName[]> = derived(clientStore, (s) =>
+  partDisplayNames((s.session?.availableParts ?? []).map((p) => p.instrumentName)),
+);
+
+/** Whether the session's playback is running (not paused or stopped). */
+export const isRunning: Readable<boolean> = derived(clientStore, (s) => s.session?.playbackState.status === 'running');

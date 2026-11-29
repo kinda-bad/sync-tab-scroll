@@ -77,23 +77,23 @@ test('constructs the engine and renders real tab output without crashing', async
  * Regression test for the theme-persistence bug (feedback-theme-persistence-bed6):
  * `ensurePlaybackEngine()` used to hardcode a freshly-created engine's
  * `state.theme` (and the `theme` passed to `createTabRenderer()`) to
- * `'dark'`, ignoring `document.documentElement.dataset.theme` — the same
- * attribute `theme.ts`'s `applyTheme()` sets from the persisted preference
- * at app startup, before any engine exists. Sets that attribute directly via
- * `page.evaluate` (so it's in place before `PlaybackEngineHarness.svelte`'s
- * `onMount` calls `ensurePlaybackEngine`) and asserts the rendered tab's
+ * `'dark'`, ignoring the persisted theme preference. The engine now reads
+ * `theme.ts`'s `themePreference` (which the document palette follows too).
+ * Stores the preference via `page.evaluate` (so it's in place before
+ * `PlaybackEngineHarness.svelte`'s `onMount` calls `ensurePlaybackEngine`)
+ * and asserts the rendered tab's
  * glyph color matches `lightTabColors.foreground`, not the dark default —
  * mirroring `tab-renderer.ct.spec.ts`'s "setTheme visibly changes rendered
  * resource colors" test's computed-style-on-`svg text` assertion style.
  */
-test('a freshly-created engine picks up the document theme instead of hardcoding dark', async ({ mount, page }) => {
+test('a freshly-created engine picks up the stored theme instead of hardcoding dark', async ({ mount, page }) => {
   // Playwright CT's `page` fixture has already navigated to the mount
   // index page by the time the test body runs, so `addInitScript` (which
-  // only affects *future* navigations) is too late here — set the
-  // attribute directly instead, before `mount()` injects/mounts the
+  // only affects *future* navigations) is too late here — store the
+  // preference directly instead, before `mount()` injects/mounts the
   // component into that already-loaded document.
   await page.evaluate(() => {
-    document.documentElement.dataset.theme = 'light';
+    localStorage.setItem('sync-tab-scroll:theme', 'light');
   });
 
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
@@ -121,12 +121,12 @@ test('a freshly-created engine picks up the document theme instead of hardcoding
   expect(actualFill).toBe(expectedFill);
 });
 
-// Mono (brand.md, Themes › Mono): the engine's document-theme read must
-// recognize both Mono values too, not fall back to riot's dark colors.
+// Mono (brand.md, Themes › Mono): the engine's theme read must recognize
+// both Mono values too, not fall back to riot's dark colors.
 for (const [theme, colors] of [['mono-dark', monoDarkTabColors], ['mono-light', monoLightTabColors]] as const) {
   test(`a freshly-created engine renders ${theme}'s ink-colored notation`, async ({ mount, page }) => {
     await page.evaluate((t) => {
-      document.documentElement.dataset.theme = t;
+      localStorage.setItem('sync-tab-scroll:theme', t);
     }, theme);
     const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
     await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
@@ -221,7 +221,7 @@ test('does not report tickPosition when not host', async ({ mount, page }) => {
  * Hazard-bar real playback progress (plan-hazard-bar-progress): a third,
  * narrowly-scoped `playerPositionChanged` subscription (distinct from the
  * lrc-line-matching and seek-broadcast ones already covered above) writes
- * `currentTime / endTime` to `clientStore.playbackProgress` on every real
+ * `currentTime / endTime` to `playbackProgress` (playback-progress.ts) on every real
  * alphaTab instance, unconditionally (no host/session gating).
  *
  * DRIVING NOTE: this test injects a known `currentTime`/`endTime` pair via
@@ -235,17 +235,17 @@ test('does not report tickPosition when not host', async ({ mount, page }) => {
  */
 async function readPlaybackProgress(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
-    const store = (window as unknown as { __clientStore: { subscribe: (fn: (s: unknown) => void) => () => void } }).__clientStore;
+    const store = (window as unknown as { __playbackProgress: { subscribe: (fn: (p: number) => void) => () => void } }).__playbackProgress;
     let value: unknown;
-    const unsub = store.subscribe((s) => {
-      value = (s as { playbackProgress: number }).playbackProgress;
+    const unsub = store.subscribe((p) => {
+      value = p;
     });
     unsub();
     return value as number;
   });
 }
 
-test('tracks real playbackProgress in clientStore from playerPositionChanged', async ({ mount, page }) => {
+test('tracks real playbackProgress from playerPositionChanged', async ({ mount, page }) => {
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
   await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
 
@@ -328,6 +328,44 @@ test('does not report tickPosition when status is not running', async ({ mount, 
     (window as unknown as { __sentMessages: { type: string }[] }).__sentMessages.filter((m) => m.type === 'playback-tick-report'),
   );
   expect(reports).toEqual([]);
+});
+
+/**
+ * Constitution Principle X (feedback-code-audit-2026-11-28 F004): every
+ * engine rebuild used to leave the old engine's clientStore subscription
+ * and its 1 s tick-report interval running, so each rebuild added another
+ * reporter. After two rebuilds only the live engine may report: about one
+ * report a second, not three.
+ */
+test('a rebuilt engine stops the old instance sending playback-tick-report', async ({ mount, page }) => {
+  const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+
+  await page.evaluate((session) => {
+    (window as unknown as { __clientStore: { update: (fn: (s: unknown) => unknown) => void } }).__clientStore.update((s) => ({
+      ...(s as object),
+      selfParticipantId: 'host-1',
+      session,
+    }));
+  }, makeSession({ hostId: 'host-1', status: 'running' }));
+
+  // Two rebuilds (a song change tears the engine down and builds a new one).
+  await page.evaluate(() => {
+    const w = window as unknown as { __switchSong: (id: string, gp: string, trackIndex: number) => void };
+    w.__switchSong('rebuild-1', '/fixture.gp', 0);
+    w.__switchSong('rebuild-2', '/fixture.gp', 0);
+  });
+
+  await page.evaluate(() => {
+    (window as unknown as { __sentMessages: unknown[] }).__sentMessages.length = 0;
+  });
+  await page.waitForTimeout(3_200);
+  const reports = await page.evaluate(
+    () => (window as unknown as { __sentMessages: { type: string }[] }).__sentMessages.filter((m) => m.type === 'playback-tick-report').length,
+  );
+  // One live reporter gives 3 in 3.2 s; three leaked ones would give 9.
+  expect(reports).toBeGreaterThan(0);
+  expect(reports).toBeLessThanOrEqual(4);
 });
 
 /**
@@ -442,30 +480,29 @@ test('clientStore.engineReady flips true only once the tab has actually rendered
 });
 
 /**
- * T002 (tasks-part-mute-toggle-f0d4.md): setEngineTrackMute calls alphaTab's
- * own api.changeTrackMute([track], muted) against the currently loaded
- * engine's score track matching trackIndex. No-op (no throw) both when no
- * engine exists yet, and — separately — when an engine exists but its score
- * hasn't loaded, since changeTrackMute needs real Track objects that only
- * exist once scoreLoaded has fired.
+ * T002 (tasks-part-mute-toggle-f0d4.md): a change to a track's mute
+ * preference calls alphaTab's own api.changeTrackMute([track], muted)
+ * against the loaded engine's score track matching trackIndex. No throw
+ * when the score hasn't loaded yet, since changeTrackMute needs real Track
+ * objects that only exist once scoreLoaded has fired.
  */
-test('setEngineTrackMute calls api.changeTrackMute with the matching loaded track', async ({ mount, page }) => {
+test('a mute preference change calls api.changeTrackMute with the matching loaded track', async ({ mount, page }) => {
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/two-track.gp', trackIndex: 0 } });
   await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
 
-  await page.evaluate(() => (window as unknown as { __setEngineTrackMute: (t: number, m: boolean) => void }).__setEngineTrackMute(1, true));
+  await page.evaluate(() => (window as unknown as { __setTrackMute: (t: number, m: boolean) => void }).__setTrackMute(1, true));
 
   const calls = await page.evaluate(() => (window as unknown as { __changeTrackMuteCalls: { trackIndexes: number[]; mute: boolean }[] }).__changeTrackMuteCalls);
   expect(calls).toEqual([{ trackIndexes: [1], mute: true }]);
 });
 
-test('setEngineTrackMute does not throw when the score has not loaded yet', async ({ mount, page }) => {
+test('a mute preference change does not throw when the score has not loaded yet', async ({ mount, page }) => {
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/two-track.gp', trackIndex: 0, startHidden: true } });
 
   // Call immediately, before scoreLoaded has necessarily fired — must not throw.
   const threw = await page.evaluate(() => {
     try {
-      (window as unknown as { __setEngineTrackMute: (t: number, m: boolean) => void }).__setEngineTrackMute(0, true);
+      (window as unknown as { __setTrackMute: (t: number, m: boolean) => void }).__setTrackMute(0, true);
       return false;
     } catch {
       return true;
@@ -479,7 +516,7 @@ test('setEngineTrackMute does not throw when the score has not loaded yet', asyn
 /**
  * T003 (tasks-part-mute-toggle-f0d4.md): a participant's previously-muted
  * parts must stay muted across a reload/rejoin — every track whose
- * loadStoredTrackMute(song.id, track.index) returns true gets
+ * stored mute preference (preferences.ts `trackMute`) is on gets
  * changeTrackMute([track], true) applied automatically once scoreLoaded
  * fires, not just within the same live engine instance (T002 covers that
  * live-toggle path; this covers persistence surviving a fresh engine).
@@ -665,7 +702,7 @@ test('a session audio-source switch rebuilds the engine as a backing-track playe
 /**
  * T022 (regression guard for the T019-surfaced wiring gap): the recording-
  * mode free-run in `correctDrift` (T004) is reached from production only if
- * `ensurePlaybackEngine`'s real clientStore subscription passes
+ * the engine's real clientStore subscription (now `bindSessionSync`) passes
  * `isBackingParticipant`. Before the fix, `playback-engine.ts` called
  * `correctDrift` with 4 args, so `isBackingParticipant` was always undefined
  * in production and a recording-mode participant seek-chased the notated-tempo

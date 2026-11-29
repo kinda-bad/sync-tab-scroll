@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 import type { ClientMessage, ServerMessage } from '@sync-tab-scroll/shared';
-import { clientStore } from './store';
+import { clientStore, resetToLanding } from './store';
 import { toastStore } from './toast-store';
 import { clearStoredSession } from './session-persistence';
 
@@ -79,109 +79,88 @@ export function createWsClient(url: string, reconnectDelayMs = 2000): WsClient {
 
     socket.addEventListener('message', (event) => {
       const message: ServerMessage = JSON.parse(event.data);
-      if (message.type === 'session-state') {
-        // Self-removal detection (infrastructure.md host-remove-participant):
-        // every session-state broadcast passes through here, including the
-        // one a just-removed participant's own still-attached socket
-        // receives (ConnectionRegistry.broadcast builds it from that
-        // socket's own conn.participantId) — it just won't find itself in
-        // the participant list anymore. The current store's
-        // selfParticipantId check is an idempotency guard: it's cleared by
-        // the reset below, so this only fires once per removal.
-        const current = get(clientStore);
-        const wasRemoved =
-          current.selfParticipantId !== null &&
-          message.selfParticipantId === current.selfParticipantId &&
-          !message.session.participants.some((p) => p.id === current.selfParticipantId);
-
-        if (wasRemoved) {
-          toastStore.push('You were removed from the session by the host');
-          suppressReconnect = true;
-          // Not leaveSession() itself — it calls wsClient?.close(), which
-          // would re-enter this same 'close' listener from within this
-          // message handler. Closing directly and mirroring (not calling)
-          // leaveSession's reset shape avoids that reentrancy.
-          socket.close();
-          clearStoredSession();
-          clientStore.set({
-            view: 'landing',
-            session: null,
-            selfParticipantId: null,
-            catalog: [], catalogues: [],
-            wsClient: null,
-            playbackProgress: 0,
-            engineReady: false,
-    startConfirmationOpen: false,
-    hostStartPendingOpen: false,
-            connectionStatus: 'connecting',
-            lyricsOverlayVisible: true,
-          });
-          return;
-        }
-
-        clientStore.update((s) => {
-          // View transitions (ui.md): landing -> lobby once a session exists,
-          // lobby -> playback once the host has actually started playback —
-          // driven from here since every session-state update passes through
-          // this one place, rather than being duplicated per view.
-          let view = s.view;
-          if (view === 'landing') view = 'lobby';
-          else if (view === 'lobby' && message.session.playbackState.status === 'running') view = 'playback';
-          // A host 'stop' (not 'pause', which stays in Playback) sends
-          // everyone back to the Lobby — the only reverse transition; there's
-          // no other path out of Playback once entered.
-          else if (view === 'playback' && message.session.playbackState.status === 'stopped') view = 'lobby';
-          return { ...s, view, session: message.session, selfParticipantId: message.selfParticipantId };
-        });
-      } else if (message.type === 'start-confirmation-needed') {
-        // Start negotiation (ui.md Explicit Readiness): opens the host's
-        // "start anyway?" modal. The live not-ready count is derived from
-        // session-state broadcasts, not this one-shot message.
-        clientStore.update((s) => ({ ...s, startConfirmationOpen: true }));
-      } else if (message.type === 'host-start-pending') {
-        clientStore.update((s) => ({ ...s, hostStartPendingOpen: true }));
-      } else if (message.type === 'host-start-resolved') {
-        // Auto-dismisses the participant's modal whichever way the host
-        // answered (started true or false alike).
-        clientStore.update((s) => ({ ...s, hostStartPendingOpen: false, startConfirmationOpen: false }));
-      } else if (message.type === 'catalog') {
-        clientStore.update((s) => ({ ...s, catalog: message.songs, catalogues: message.catalogues }));
-      } else if (message.type === 'session-not-found') {
-        // The server — the authority on whether a session exists — says this
-        // session is gone (feedback F001). UNCONDITIONALLY terminal, regardless
-        // of whether this client's own store still holds a (non-null) session:
-        // a persisted stale session that reconnect-rejoins (the open handler
-        // above) storms the 2s rejoin loop forever, resetting the
-        // HTTP/2-coalesced connection and aborting in-flight fetches (the
-        // confirmed sign-out aborter). This replaces F002's `session === null`
-        // heuristic in the `error` handler, which could never terminate a
-        // non-null stale session. Reuses the host-removal terminal-socket shape
-        // (the wasRemoved branch above) — one terminal mechanism, not a second.
-        toastStore.push(`Session ${message.code} not found`);
-        suppressReconnect = true;
-        socket.close();
-        clearStoredSession();
-        clientStore.set({
-          view: 'landing',
-          session: null,
-          selfParticipantId: null,
-          catalog: [], catalogues: [],
-          wsClient: null,
-          playbackProgress: 0,
-          engineReady: false,
-    startConfirmationOpen: false,
-    hostStartPendingOpen: false,
-          connectionStatus: 'connecting',
-          lyricsOverlayVisible: true,
-        });
-      } else if (message.type === 'error') {
-        // Errors (part-not-found, not-host attempts) are toasts, not blocking
-        // modals (ui.md States). A dead-session join now arrives as the typed
-        // `session-not-found` above, so this handler is toast-only again.
-        toastStore.push(message.message);
-      }
+      // A type this build doesn't know (a newer server) is ignored.
+      (handlers[message.type] as ((m: ServerMessage) => void) | undefined)?.(message);
     });
   }
+
+  /**
+   * Ends this client's session for good: no reconnect, no stored identity,
+   * back to Landing. Closes the socket directly rather than calling
+   * leaveSession(), whose wsClient.close() would re-enter the 'close'
+   * listener from inside the message handler.
+   */
+  function endSession(toast: string): void {
+    toastStore.push(toast);
+    suppressReconnect = true;
+    socket.close();
+    clearStoredSession();
+    resetToLanding();
+  }
+
+  /**
+   * One handler per ServerMessage type (constitution Principle IV). Typed
+   * as a full map over the union, so a new server message type fails the
+   * build until it has a handler here.
+   */
+  const handlers: { [K in ServerMessage['type']]: (message: Extract<ServerMessage, { type: K }>) => void } = {
+    'session-state': (message) => {
+      // Self-removal detection (infrastructure.md host-remove-participant):
+      // every session-state broadcast passes through here, including the
+      // one a just-removed participant's own still-attached socket
+      // receives (ConnectionRegistry.broadcast builds it from that
+      // socket's own conn.participantId) — it just won't find itself in
+      // the participant list anymore. The current store's
+      // selfParticipantId check is an idempotency guard: it's cleared by
+      // the reset, so this only fires once per removal.
+      const current = get(clientStore);
+      const wasRemoved =
+        current.selfParticipantId !== null &&
+        message.selfParticipantId === current.selfParticipantId &&
+        !message.session.participants.some((p) => p.id === current.selfParticipantId);
+      if (wasRemoved) {
+        endSession('You were removed from the session by the host');
+        return;
+      }
+
+      clientStore.update((s) => {
+        // View transitions (ui.md): landing -> lobby once a session exists,
+        // lobby -> playback once the host has actually started playback —
+        // driven from here since every session-state update passes through
+        // this one place, rather than being duplicated per view.
+        let view = s.view;
+        if (view === 'landing') view = 'lobby';
+        else if (view === 'lobby' && message.session.playbackState.status === 'running') view = 'playback';
+        // A host 'stop' (not 'pause', which stays in Playback) sends
+        // everyone back to the Lobby — the only reverse transition; there's
+        // no other path out of Playback once entered.
+        else if (view === 'playback' && message.session.playbackState.status === 'stopped') view = 'lobby';
+        return { ...s, view, session: message.session, selfParticipantId: message.selfParticipantId };
+      });
+    },
+    // Start negotiation (ui.md Explicit Readiness): opens the host's "start
+    // anyway?" modal. The live not-ready count is derived from session-state
+    // broadcasts, not this one-shot message.
+    'start-confirmation-needed': () => clientStore.update((s) => ({ ...s, startConfirmationOpen: true })),
+    'host-start-pending': () => clientStore.update((s) => ({ ...s, hostStartPendingOpen: true })),
+    // Auto-dismisses the participant's modal whichever way the host
+    // answered (started true or false alike).
+    'host-start-resolved': () => clientStore.update((s) => ({ ...s, hostStartPendingOpen: false, startConfirmationOpen: false })),
+    catalog: (message) => clientStore.update((s) => ({ ...s, catalog: message.songs, catalogues: message.catalogues })),
+    // The server — the authority on whether a session exists — says this
+    // session is gone (feedback F001). UNCONDITIONALLY terminal, regardless
+    // of whether this client's own store still holds a (non-null) session:
+    // a persisted stale session that reconnect-rejoins (the open handler
+    // above) storms the 2s rejoin loop forever, resetting the
+    // HTTP/2-coalesced connection and aborting in-flight fetches (the
+    // confirmed sign-out aborter). Same terminal mechanism as the
+    // host-removal branch of session-state: endSession.
+    'session-not-found': (message) => endSession(`Session ${message.code} not found`),
+    // Errors (part-not-found, not-host attempts) are toasts, not blocking
+    // modals (ui.md States). A dead-session join arrives as the typed
+    // `session-not-found` above, so this handler is toast-only.
+    error: (message) => toastStore.push(message.message),
+  };
 
   attachSocket();
 

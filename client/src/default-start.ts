@@ -44,7 +44,7 @@ export interface DefaultStartSeedInput {
  * when the session leaves `stopped`. A host click while stopped (even back to
  * bar 1) therefore sticks until the next Stop, and a cleared marker never
  * seeks, so Stop stays on bar 1. Returns the tick to seek to, or null. One
- * seeder lives for the page (playback-engine.ts) so an engine rebuild (part
+ * seeder lives for the page (session-sync-binding.ts) so an engine rebuild (part
  * or audio-source switch) doesn't re-seek either.
  */
 export function createDefaultStartSeeder(): (input: DefaultStartSeedInput) => number | null {
