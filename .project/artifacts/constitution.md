@@ -1,6 +1,63 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 1.7.0 → 1.8.0
+Amended (driver: `.project/audit-2026-11-28.md` §4 items 1–7, owner
+direction 2026-11-28 to amend before the follow-up code changes; tracked as
+feedback-code-audit-2026-11-28-0502 F034):
+- Added Core Principle IX (Validate at the Trust Boundary): runtime
+  validation of every inbound WS message/HTTP body at the boundary,
+  allow-list validation and root confinement for user-derived paths,
+  resource ids decide write location, required secrets fail at boot.
+  Rationale: slug path traversal, uploads landing in the public catalogue,
+  an empty-default cookie secret, unvalidated WS setters (audit §1 B1–B3,
+  B6).
+- Added Core Principle X (Whoever Subscribes Disposes): every
+  subscription/timer/observer/listener has an owner that disposes it;
+  rebuildable things get a rebuild test. Rationale: the engine leaked a
+  store subscription and an interval per rebuild (audit §1 B4).
+- Expanded Principle VI to shared logic and constants (title now "Named
+  Types and Shared Logic Over Inline Duplication"); cross-package logic
+  lives once in `packages/shared`. Rationale: a byte-identical lyric-walk
+  function copied between pipeline and client (audit §3 H3). Material
+  expansion, not a redefinition — the type rule is unchanged.
+- Clarified Principle I: one source per value, narrow single-writer stores
+  permitted, no mirrored copies, one persisted-preference factory.
+  Rationale: lyrics visibility stored three ways; `HandlerContext.catalog`
+  side-channel (audit §2 I).
+- Expanded Principle VIII: CI compares `.env.example` against the keys the
+  config module reads; only the config module reads `process.env`.
+  Rationale: the parity check never ran in CI and would pass vacuously
+  there (audit §2 VIII).
+- Added a Quality Standard: CI runs every tier or the README names
+  exclusions; `.svelte` files are typechecked. Rationale: shared tests,
+  e2e and script tests never ran in CI; `.svelte` was never typechecked.
+- Clarified Principle II: `.project/` ArDD records are history and exempt;
+  anything describing current code is not.
+- PATCH-level corrections folded in: Principle VII's rationale no longer
+  states the long-closed test gap as current; the 1.3.0→1.4.0 report's
+  "not yet implemented" note annotated as since implemented.
+Two new principles plus expansions, none removed or redefined (MINOR).
+
+Previous report (1.6.2 → 1.7.0):
+Version change: 1.6.2 → 1.7.0
+Amended: Quality Standards — added a Svelte idiom rule: new or
+substantially rewritten client code uses Svelte 5 runes (`$props`,
+`$state`, `$derived`, `$effect`, `.svelte.ts` modules for shared reactive
+state); legacy-mode syntax (`export let`, `$:`, `on:` directives) is not
+added in new code, and existing legacy code is migrated incrementally as
+it is touched rather than in one big-bang change. Rationale: the client
+runs Svelte ^5.59 but every component is in deprecated legacy mode, with
+a few Svelte 5 forms (`onclick=`, snippets) and two stray `on:` directives
+mixed in (SongPartModal.svelte) — no rule said which idiom new code should
+use, so the mix was growing. `$:` also conflates derived values with side
+effects, which is part of why App.svelte's ~26 reactive statements are
+hard to follow. Driver: `.project/audit-2026-11-28.md` §4 item 8 (owner
+decision, 2026-11-28: commit to runes, migrate incrementally). New
+Quality Standard (material expansion), no principle removed or redefined
+(MINOR).
+
+Previous report (1.6.1 → 1.6.2):
 Version change: 1.6.1 → 1.6.2
 Amended: Quality Standards — added a requirement that any report
 describing test results as "green"/"passing" must name which tiers
@@ -104,13 +161,15 @@ backend, with no error anywhere. A single `.env` (git-ignored, since it may
 hold real secrets once a public-deployment posture is pursued) plus a
 lint-enforced `.env.example` closes exactly that class of drift going
 forward. Not yet implemented — no `.env`/`.env.example`/lint script exists
-yet; this records the intended design ahead of building it.
+yet; this records the intended design ahead of building it. (Annotated in
+1.8.0: since implemented — `server/.env.example`, `client/.env.example`,
+`scripts/check-env-parity.mjs`, and the pre-commit hook.)
 -->
 
 ---
 name: constitution
 status: stable
-last_updated: 2026-07-23
+last_updated: 2026-11-28
 next_step_prompt: auto
 delegation: eager
 merge_policy: auto
@@ -182,11 +241,30 @@ sides") are permitted as a substitute for the store. If two modules need to
 see the same state, they read from and write through the store — not a
 side-channel object.
 
+"One store per runtime" means one source per value, not literally one
+object. A narrow, purpose-specific store is permitted when it holds state
+that doesn't belong in the main store — high-frequency ephemeral state
+(beat/progress ticks, which would otherwise wake every main-store
+subscriber), or a persisted user preference — provided each value lives in
+exactly one store and has exactly one writer. A value must never be
+mirrored across two stores, a store and a module variable, or a store and
+`localStorage`, with code keeping the copies in step by hand. Persisted
+preferences all go through a single persisted-preference factory, and
+consumers (renderers, engines, components) subscribe to it; none reads
+`localStorage` directly.
+
 *Rationale*: sync-scroll's client had a real reactive store (Alpine) sitting
 unused next to hand-rolled mutable context objects (`LayoutCtx`,
 `HandlerCtx`) threaded through `index.ts` and `ws-handler.ts`. This produced
 non-obvious data flow and a comment explicitly justifying the workaround
-instead of fixing it.
+instead of fixing it. The 1.8.0 clarification came from the 2026-11-28 code
+audit (`.project/audit-2026-11-28.md` §2 I): lyrics visibility was held in
+`localStorage`, an engine-module variable and `clientStore` at once, kept
+in step by hand-paired `persistX()`/`setEngineX()` calls across ten
+copy-pasted preference modules, while the server threaded a mutable
+`catalog` field through a shared `HandlerContext` so HTTP-side rescans
+were "visible" to WS handlers — the exact side-channel this principle
+forbids.
 
 ### II. No Dead Architecture
 
@@ -195,6 +273,13 @@ change — not archived in place, not left "for reference" in a directory
 that no longer exists in practice. Documentation describes only what is
 actually true of the current codebase; a README that references a removed
 directory or an unused dependency is a bug.
+
+ArDD's own records under `.project/` (plans, tasks, feedback, research,
+design drafts and their reviews) are history, not documentation of the
+current code, and are exempt: they describe what was decided when, and
+are never edited to match later code. Anything that claims to describe the
+code *as it is now* — README, artifacts, code comments, and this
+constitution's principles and rationales — is not exempt.
 
 *Rationale*: the tab pipeline pivoted from MIDI-based to Guitar-Pro-based
 rendering. The README still claimed an old pipeline was "preserved... for
@@ -246,19 +331,30 @@ recurring bug class — one that the live-rendering pivot eliminated
 structurally by using alphaTab's built-in cursor instead of reconciling
 against one.
 
-### VI. Named Types Over Inline Duplication
+### VI. Named Types and Shared Logic Over Inline Duplication
 
 Favor named, exported types over inline type literals. If a type is used
 in more than one place, it must be a named type with a single source of
 truth — not independently retyped at each usage site, even if the
 inline shapes happen to match today.
 
+The same holds for logic and constants. A function, algorithm or constant
+needed by more than one workspace package (client, server, pipeline) lives
+once in `packages/shared` and is imported by each; within a package it
+lives in one module. A comment asserting two copies "can't drift apart" is
+not a substitute for there being one copy.
+
 *Rationale*: `Participant.selectedPart` and the `part-select` wire
 message's `part` field were both hand-typed as `number | 'lyrics' | null`
 independently. Nothing enforced they stayed in sync — a future change to
 one could silently drift from the other, since structurally-identical
 inline types give TypeScript no way to flag the mismatch. Surfaced during
-an `/ardd-critique` pass, not by a compile error.
+an `/ardd-critique` pass, not by a compile error. The 1.8.0 extension to
+logic came from the 2026-11-28 code audit: the pipeline's
+`extractSyllablesFromRawLine` and the client's `walkLyricBeatsFromRawLine`
+were byte-for-byte copies whose docblocks each claimed the code was shared
+so the two "can't drift" — and two syllable-to-line mappers had already
+drifted on past-the-end behavior.
 
 ### VII. Test-First Development
 
@@ -279,10 +375,12 @@ feature (`plan-lobby-cursor-modes-2026-07-03.md`) hit a task requiring a
 scripted test with no test runner, no `*.test.ts` file, and no WS test
 harness anywhere in the repo to write it against — every prior "tested"
 handler had only ever been verified manually. This principle closes that
-gap going forward and puts a name on the standing violation it already
-created: the current lack of coverage across `client`, `packages/shared`,
-and all of `server` except one handler is a real, present violation of this
-principle, not a pre-existing condition it grandfathers in.
+gap going forward and named the standing violation it created at the time
+(1.3.0): the then-missing coverage across `client`, `packages/shared`, and
+all of `server` except one handler was treated as a real, present violation,
+not a grandfathered condition. That gap has since been closed — as of the
+2026-11-28 audit nearly every module has a sibling test — and the remaining
+untested modules are tracked as ordinary violations.
 
 ### VIII. Config via `.env`, Synced by Example
 
@@ -300,7 +398,11 @@ or an obvious placeholder for a secret one — never a real secret value. A
 lint check enforces the two files have the same key shape (same keys
 present, neither missing any the other has), run both pre-commit and in
 CI, so a key added to one and forgotten in the other fails loudly instead
-of silently drifting.
+of silently drifting. CI has no `.env`, so there the check compares each
+`.env.example` against the keys that app's config module actually reads —
+a check that passes trivially because a file is absent does not satisfy
+this principle. Only the config module reads `process.env`; CLIs and
+scripts get config through it too.
 
 *Rationale*: config values (server's `PORT`/`CATALOG_ROOT`/
 `HOST_REASSIGN_GRACE_MS`/`REQUIRE_SONG_CONSENT`, client's
@@ -316,7 +418,53 @@ anywhere; it only showed up as a test rendering nothing. A single,
 inspectable `.env` per app, with a lint-enforced example file, closes
 exactly this class of drift going forward — a scattered, inline-default
 config surface is a config-specific instance of Principle I's single-
-source-of-state requirement.
+source-of-state requirement. The 1.8.0 CI clause came from the 2026-11-28
+audit: the parity check ran pre-commit only, and would have passed
+vacuously in CI because the script returns clean when `.env` is absent.
+
+### IX. Validate at the Trust Boundary
+
+Every inbound WebSocket message and HTTP request body is checked at
+runtime against its named shared type, once, at the boundary (`dispatch`
+or the route), before any handler sees it; handlers may assume their input
+is well-formed and never store or broadcast an unchecked value. A
+filesystem path built from user input is built only from values that pass
+an allow-list validator (e.g. a slug pattern such as `^[a-z0-9-]+$`, with
+reserved names refused) — a reject-list of "bad" characters is not
+sufficient for a path — and the resolved path is confirmed to stay under
+its intended root. User-supplied identifiers that select a resource (a
+catalogue id in a URL) decide where that resource is written, and are
+checked to exist first. A secret the running configuration depends on
+(e.g. a cookie-signing key when accounts are enabled) is required at boot:
+the server refuses to start with it empty or too short rather than
+signing with a default.
+
+*Rationale*: the app became publicly reachable and began parsing
+attacker-supplied `.gp` uploads (1.5.0, 1.6.0), but validation was still
+per-handler and reject-list based. The 2026-11-28 audit found a catalogue
+slug of `../x` passed `validateField` into `mkdirSync`, uploads were
+written to the public default catalogue whatever catalogue the URL named,
+`SESSION_COOKIE_SECRET` defaulted to `''` (making ownership-granting invite
+tokens forgeable when unset), and most WS setters broadcast raw values
+from a `JSON.parse` cast.
+
+### X. Whoever Subscribes Disposes
+
+Every subscription, timer, observer, event listener or animation frame is
+created by an owner that keeps its disposer and releases it when the owner
+is torn down. A module that sets such things up returns (or stores) a
+single `dispose()` covering all of them. Anything that can be rebuilt at
+runtime (an engine, renderer or overlay recreated on song/part/view
+change) has a test that rebuilds it and asserts the old instance's
+side effects stop.
+
+*Rationale*: the 2026-11-28 audit found `ensurePlaybackEngine` discarded
+both a `clientStore.subscribe` result and a 1 s `setInterval` handle, so
+every engine rebuild (song, part, source or view change) left the old
+closures running — still sending tick reports and seeking a destroyed
+alphaTab instance — while the lyrics overlay, built with disposers, cleaned
+up correctly. The difference was whether the author happened to keep the
+handle; this makes it a rule.
 
 ## Quality Standards
 
@@ -324,6 +472,11 @@ source-of-state requirement.
   must state which tiers actually ran and name any tier that is currently
   known-red — a claim of overall success while a whole tier is silently
   excluded overstates coverage (feedback-e2e-suite-red-on-main-7b3f F002).
+- CI runs every test tier and lint check the repo contains (each
+  package's unit tests, component tests, e2e, script tests, typecheck,
+  env parity), or the README names each tier CI excludes and why. Every
+  source language is typechecked in `check` — including `.svelte` files
+  (`svelte-check`), not only `.ts`.
 - A `package.json`'s declared `name` and `scripts` must match the actual
   package and files on disk. A stale script entry is treated as a bug, not
   background noise.
@@ -334,6 +487,13 @@ source-of-state requirement.
 - Component/handler references that must survive across a reactive
   framework's lifecycle hooks are documented at the point of definition,
   not left as a bare comment warning future readers not to break them.
+- Client code uses Svelte 5 runes. New components, new `.svelte.ts`
+  modules, and any component substantially rewritten use `$props`,
+  `$state`, `$derived` and `$effect` (with `.svelte.ts` modules for shared
+  reactive state); new code never adds legacy-mode syntax (`export let`,
+  `$:`, `on:` directives, `<slot>`). Existing legacy-mode code is migrated
+  when a change touches it substantially, not in one big-bang pass, and a
+  migrated component is converted whole — never half runes, half `$:`.
 
 ## Development Workflow
 
@@ -354,4 +514,4 @@ repository. Amendments require:
    clarifications or wording fixes.
 4. `last_updated` date updated in frontmatter.
 
-**Version**: 1.6.2 | **Ratified**: 2026-06-30 | **Last Amended**: 2026-07-23
+**Version**: 1.8.0 | **Ratified**: 2026-06-30 | **Last Amended**: 2026-11-28
