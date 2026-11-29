@@ -2,12 +2,12 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { extractLyrics, recordConsent } from '@sync-tab-scroll/pipeline';
+import { extractLyrics, recordConsent, resolveUnder } from '@sync-tab-scroll/pipeline';
 import type { AccountStore } from './accounts/store.js';
 import { rescanAndBroadcastCatalog } from './authoring-rescan.js';
 import type { HandlerContext } from './handlers/context.js';
 import { fail, json, requireOwner } from './http-util.js';
-import { validateField } from './input-validation.js';
+import { validateField, validateSongTextField } from './input-validation.js';
 
 // T010: artist/title/submitterName field cap (implementation-time judgment,
 // following input-validation.ts's precedent — plan's Open Questions). These
@@ -191,15 +191,16 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
 
     // T010: reject (not sanitize) control/HTML-char/over-length input in
     // artist/title/submitterName, same contract as every other validated
-    // surface (infrastructure.md Input Validation) — crucially BEFORE
+    // surface (infrastructure.md Input Validation). artist/title also pass
+    // an allow-list with no path separators (F001, constitution IX), since
     // buildStagedFilename(artist, title) below builds a filesystem path
     // from them.
-    if (!validateField(artist, FIELD_MAX_LENGTH).ok) {
+    if (!validateSongTextField(artist).ok) {
       json(res, 400, { error: 'artist is invalid' });
       req.resume();
       return;
     }
-    if (!validateField(title, FIELD_MAX_LENGTH).ok) {
+    if (!validateSongTextField(title).ok) {
       json(res, 400, { error: 'title is invalid' });
       req.resume();
       return;
@@ -213,7 +214,9 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
     const stagingRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sts-upload-'));
     const stagingCatalogRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sts-upload-catalog-'));
     try {
-      const gpPath = path.join(stagingRoot, buildStagedFilename(artist, title));
+      // The allow-list above already keeps artist/title to one path segment;
+      // resolveUnder confirms it (constitution IX).
+      const gpPath = resolveUnder(stagingRoot, buildStagedFilename(artist, title));
       const staged = await stageUpload(req, gpPath, maxUploadBytes);
       if (!staged.ok) {
         json(res, staged.reason === 'too-large' ? 413 : 400, { error: staged.reason === 'too-large' ? 'upload too large' : 'upload stream error' });

@@ -14,7 +14,11 @@ import { createSongUploadRequestHandler, type SongUploadRouteOptions } from './s
 
 const extractLyricsMock = vi.hoisted(() => vi.fn());
 const recordConsentMock = vi.hoisted(() => vi.fn());
-vi.mock('@sync-tab-scroll/pipeline', () => ({ extractLyrics: extractLyricsMock, recordConsent: recordConsentMock }));
+vi.mock('@sync-tab-scroll/pipeline', async (importActual) => ({
+  ...(await importActual<typeof import('@sync-tab-scroll/pipeline')>()),
+  extractLyrics: extractLyricsMock,
+  recordConsent: recordConsentMock,
+}));
 
 function startServer(overrides: Partial<SongUploadRouteOptions> & { store: AccountStore; catalogRoot: string }) {
   const handler = createSongUploadRequestHandler(overrides);
@@ -147,6 +151,22 @@ describe('song upload route — size limit + staging (T009)', () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error).toMatch(/invalid/i);
+    expect(extractLyricsMock).not.toHaveBeenCalled();
+  });
+
+  // F001 / constitution IX: artist/title go into the staged filename, so a
+  // path separator or traversal can't get through.
+  it.each(['AC/DC', '../../x', '..\\x'])('rejects the artist %j with 400 before touching the request body', async (artist) => {
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    const res = await fetch(`${srv.base}/catalogues/kinda-bad/songs?artist=${encodeURIComponent(artist)}&title=B&submitterName=S`, {
+      method: 'POST',
+      headers: { Cookie: 'sts_session=s' },
+      body: 'x',
+    });
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/artist is invalid/);
     expect(extractLyricsMock).not.toHaveBeenCalled();
   });
 

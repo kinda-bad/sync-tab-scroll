@@ -481,6 +481,20 @@ one). `<`, `>` and `"` stay refused. The Landing view's inline message says
 which rule a name breaks (too long, or a refused character) rather than
 just "invalid".
 
+**Path-forming input uses an allow-list** (constitution IX;
+feedback-code-audit-2026-11-28-0502 F001). `validateField` is a reject-list,
+which is fine for display text but not for anything that becomes a path. A
+catalogue slug (`POST /catalogues`) passes `validateSlug`, which wraps the
+shared `isValidCatalogueSlug` (`^[a-z0-9-]+$`, at most 64 characters,
+`default` reserved). The pipeline's `createCatalogue` applies the same rule.
+An upload's artist and title stay display text (any script and case, so
+"Sigur Rós" survives into `meta.json`), but `validateSongTextField` holds
+them to letters, marks, digits, spaces and punctuation with no `/` or `\`,
+so they can't leave the one path segment `buildStagedFilename` puts them
+in. Every path built from these values also goes through the pipeline's
+`resolveUnder`, which throws unless the result lands strictly under its
+root.
+
 ## Song Catalog Delivery
 
 The catalog (`CatalogSong[]` grouped by `Catalogue`, loaded once at

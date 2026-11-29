@@ -1,21 +1,20 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createCatalogue } from '@sync-tab-scroll/pipeline';
+import { createCatalogue, resolveUnder } from '@sync-tab-scroll/pipeline';
 import type { AccountStore } from './accounts/store.js';
 import { resolveUserIdFromCookie } from './auth/session.js';
 import { signValue, verifySignedValue } from './auth/cookies.js';
 import { rescanAndBroadcastCatalog } from './authoring-rescan.js';
 import type { HandlerContext } from './handlers/context.js';
 import { fail as failRoute, json, readJsonBody, requireOwner } from './http-util.js';
-import { validateField } from './input-validation.js';
+import { validateField, validateSlug } from './input-validation.js';
 
 // T008/T010: Phase 2 authoring field caps (implementation-time judgment,
 // following input-validation.ts's 64/256-char precedent — plan's Open
 // Questions). slug/name/artist/title/submitterName are short display-ish
 // fields; the activation key reuses the same 256-char cap as the WS
 // catalogue-unlock key.
-const SLUG_MAX_LENGTH = 64;
 const NAME_MAX_LENGTH = 128;
 const KEY_MAX_LENGTH = 256;
 
@@ -78,9 +77,10 @@ export function createCatalogueAuthoringRequestHandler(opts: CatalogueAuthoringR
     // T008: reject (not sanitize) control/HTML-char/over-length input in
     // slug/name, same contract as the WS handlers (infrastructure.md Input
     // Validation) — alongside the presence/type checks above.
-    const slugResult = validateField(slug, SLUG_MAX_LENGTH);
-    if (!slugResult.ok) {
-      json(res, 400, { error: 'slug is invalid' });
+    // F001 / constitution IX: the slug names a directory, so it passes the
+    // shared allow-list before anything below touches the filesystem.
+    if (!validateSlug(slug).ok) {
+      json(res, 400, { error: 'slug is invalid: use lowercase letters, digits and hyphens (at most 64), not "default"' });
       return;
     }
     const nameResult = validateField(name, NAME_MAX_LENGTH);
@@ -98,7 +98,7 @@ export function createCatalogueAuthoringRequestHandler(opts: CatalogueAuthoringR
       return;
     }
 
-    if (fs.existsSync(path.join(catalogRoot, slug))) {
+    if (fs.existsSync(resolveUnder(catalogRoot, slug))) {
       json(res, 409, { error: `catalogue "${slug}" already exists` });
       return;
     }

@@ -1,6 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
+import { SLUG_MAX_LENGTH, isValidCatalogueSlug } from '@sync-tab-scroll/shared';
+import { resolveUnder } from './safe-path.js';
 
 export type CatalogueVisibility = 'public' | 'private';
 
@@ -19,7 +21,12 @@ export type CatalogueVisibility = 'public' | 'private';
  * server's request path, so blocking the event loop briefly is fine.
  */
 export function createCatalogue(catalogRoot: string, slug: string, name: string, visibility: CatalogueVisibility, key?: string): void {
-  const catalogueDir = path.join(catalogRoot, slug);
+  // Constitution IX: the slug names a directory, so it must pass the shared
+  // allow-list, and the resolved directory must stay under catalogRoot.
+  if (!isValidCatalogueSlug(slug)) {
+    throw new Error(`Invalid catalogue slug "${slug}": use lowercase letters, digits and hyphens (at most ${SLUG_MAX_LENGTH}), not "default"`);
+  }
+  const catalogueDir = resolveUnder(catalogRoot, slug);
   fs.mkdirSync(catalogueDir, { recursive: true });
 
   if (visibility === 'public') return;
@@ -46,7 +53,9 @@ export function createCatalogue(catalogRoot: string, slug: string, name: string,
  * the catalogue doesn't exist or is public (no key record to rotate).
  */
 export function rotateCatalogueKey(catalogRoot: string, slug: string, newKey: string): void {
-  const catalogueJsonPath = path.join(catalogRoot, slug, 'catalogue.json');
+  // Containment only, not the slug allow-list: an operator may rotate a
+  // catalogue created before the allow-list existed.
+  const catalogueJsonPath = path.join(resolveUnder(catalogRoot, slug), 'catalogue.json');
   if (!fs.existsSync(catalogueJsonPath)) {
     throw new Error(`No private catalogue.json to rotate at ${catalogueJsonPath} (a public catalogue has no key).`);
   }

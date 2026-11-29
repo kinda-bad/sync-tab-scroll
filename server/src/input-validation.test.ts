@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateDisplayName, validateActivationKey, validateField } from './input-validation.js';
+import { validateDisplayName, validateActivationKey, validateField, validateSlug, validateSongTextField } from './input-validation.js';
 
 // T007: validateField is the generalized reject-based helper that
 // validateDisplayName/validateActivationKey (and every Phase 2 authoring
@@ -87,5 +87,27 @@ describe('validateActivationKey', () => {
 
   it('accepts plain valid input unchanged', () => {
     expect(validateActivationKey('secret-key-123')).toEqual({ ok: true, value: 'secret-key-123' });
+  });
+});
+
+// F001 / constitution IX: values that end up in a filesystem path pass an
+// allow-list, not just validateField's reject-list.
+describe('validateSlug', () => {
+  it('accepts a lowercase slug', () => {
+    expect(validateSlug('my-band')).toEqual({ ok: true, value: 'my-band' });
+  });
+
+  it.each(['../x', '..', 'a/b', 'a\\b', 'My Band', 'default', '', 'x'.repeat(65)])('rejects %j', (slug) => {
+    expect(validateSlug(slug)).toEqual({ ok: false });
+  });
+});
+
+describe('validateSongTextField', () => {
+  it.each(['Metallica', 'Guns N Roses', 'Sigur Rós', 'Don\u2019t Stop (Live)', 'Björk', '99 Problems!', 'Pt. 2: Return'])('accepts the display text %j', (text) => {
+    expect(validateSongTextField(text)).toEqual({ ok: true, value: text });
+  });
+
+  it.each(['AC/DC', '..\\x', '../../etc', 'a\u0000b', '<b>x</b>', 'x'.repeat(129)])('rejects %j, which could form path syntax or markup', (text) => {
+    expect(validateSongTextField(text)).toEqual({ ok: false });
   });
 });

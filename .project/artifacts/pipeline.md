@@ -358,6 +358,14 @@ mechanism where the existing shape already covers it). A small CLI,
   output is the only place the operator sees it again, to relay to
   whoever should be able to unlock that catalogue.
 
+`<catalogue-slug>` must pass the shared slug allow-list
+(`isValidCatalogueSlug` in `packages/shared`: `^[a-z0-9-]+$`, at most 64
+characters, `default` reserved), and the directory must resolve under
+`<catalogRoot>` (`resolveUnder`); otherwise `createCatalogue` throws and
+writes nothing (constitution IX; feedback-code-audit-2026-11-28-0502 F001).
+`rotate` checks containment only, so a catalogue named before the allow-list
+can still have its key rotated.
+
 Run once per catalogue, before `extract-lyrics`/`record-consent` are ever
 pointed at its subdirectory — creating the catalogue directory is a
 prerequisite for populating it with songs, not the other way around.
