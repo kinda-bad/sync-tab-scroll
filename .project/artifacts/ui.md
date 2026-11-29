@@ -43,6 +43,11 @@ Someone who leaves it blank is named by the server: the first unnamed
 person in a session is "Bill", the next "Bill II", then "Bill III" and so
 on in Roman numerals, skipping any of those names already taken in the
 session (including one somebody typed) and reusing the lowest free one.
+No two people in a session share a name (`unique-display-names`): a typed
+name someone already has gets a Roman numeral too, so "Ann" becomes
+"Ann II", and a name that already ends in a numeral counts up ("Ann II"
+becomes "Ann III", skipping any taken). Names are compared ignoring case
+and surrounding spaces. A returning participant keeps their own name.
 Persists session code + display name (e.g. to localStorage) so a refresh
 can silently rejoin, bypassing the chooser entirely when a stored session
 exists.
