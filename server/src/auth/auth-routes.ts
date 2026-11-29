@@ -13,7 +13,8 @@ import {
 } from './cookies.js';
 import { constantTimeEqual, createAuthorizationParams } from './oauth-helpers.js';
 import { SESSION_TTL_MS, resolveAuth } from './session.js';
-import type { OAuthProviderName, OAuthProviderRegistry } from './providers.js';
+import type { OAuthProvider } from '@sync-tab-scroll/shared';
+import type { OAuthProviderRegistry } from './providers.js';
 import { fail as failRoute, json } from '../routes/http-util.js';
 
 export interface AuthRouterOptions {
@@ -26,7 +27,7 @@ export interface AuthRouterOptions {
 
 /** Signed OAuth transaction carried in `sts_auth_tx` between `/login` and `/callback`. */
 interface AuthTransaction {
-  provider: OAuthProviderName;
+  provider: OAuthProvider;
   state: string;
   nonce: string;
   codeVerifier: string;
@@ -75,7 +76,7 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
     json(res, 200, { accountsEnabled: store.enabled, user: resolved?.user ?? null, ownedCatalogueIds, songUploadEnabled });
   }
 
-  async function handleLogin(provider: OAuthProviderName, res: ServerResponse): Promise<void> {
+  async function handleLogin(provider: OAuthProvider, res: ServerResponse): Promise<void> {
     const params = createAuthorizationParams();
     const redirectUri = `${config.publicBaseUrl}/auth/${provider}/callback`;
     const authorizeUrl = providers[provider].buildAuthorizeUrl({
@@ -90,7 +91,7 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
     redirect(res, authorizeUrl, [txCookie]);
   }
 
-  async function handleCallback(provider: OAuthProviderName, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+  async function handleCallback(provider: OAuthProvider, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     const home = `${config.publicBaseUrl}/`;
     const txRaw = parseCookies(req.headers.cookie)[AUTH_TX_COOKIE];
     const txJson = txRaw ? verifySignedValue(txRaw, config.sessionCookieSecret) : null;
@@ -181,7 +182,7 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
       }
       const m = path.match(AUTH_ROUTE);
       if (m) {
-        const provider = m[1] as OAuthProviderName;
+        const provider = m[1] as OAuthProvider;
         const action = m[2];
         const run = action === 'login' ? handleLogin(provider, res) : handleCallback(provider, req, res, url);
         run.catch((err) => fail(res, err));

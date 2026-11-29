@@ -7,12 +7,12 @@ import { NullAccountStore } from '../accounts/null-store.js';
 import { PgAccountStore } from '../accounts/pg-store.js';
 import type { AccountStore } from '../accounts/store.js';
 import { createAuthRequestHandler } from './auth-routes.js';
-import type { OAuthProvider, OAuthProviderRegistry } from './providers.js';
+import type { OAuthProviderClient, OAuthProviderRegistry } from './providers.js';
 
 const PUBLIC_BASE_URL = 'http://localhost:5173';
 
 /** A mock provider — no network. Records the params it received and returns a fixed profile. */
-function mockProvider(subject = 'sub-123'): OAuthProvider & { seen: Record<string, unknown> } {
+function mockProvider(subject = 'sub-123'): OAuthProviderClient & { seen: Record<string, unknown> } {
   const seen: Record<string, unknown> = {};
   return {
     seen,
@@ -27,7 +27,7 @@ function mockProvider(subject = 'sub-123'): OAuthProvider & { seen: Record<strin
   };
 }
 
-function registry(google: OAuthProvider): OAuthProviderRegistry {
+function registry(google: OAuthProviderClient): OAuthProviderRegistry {
   return { google, github: google };
 }
 
