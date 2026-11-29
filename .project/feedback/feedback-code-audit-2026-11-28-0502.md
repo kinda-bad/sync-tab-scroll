@@ -303,8 +303,11 @@ Ordering (owner direction, 2026-11-28): land the constitution amendments
   `DATABASE_URL` is set, because it goes through `loadConfig`. Document it in
   the README's command, or exempt the CLI from the secret check.
   Done (branch audit/server-leftovers): `loadCliDatabaseUrl` in `config.ts`.
-- [ ] F043 **Catalogue unlock: hash length and corrupt hashes.** A non-hex
+- [x] F043 **Catalogue unlock: hash length and corrupt hashes.** A non-hex
   hash used to accept any key, and a short hash accepted guessable keys. Both
   are fixed on branch audit/server-leftovers. Left: nothing validates
   `catalogue.json` when the catalog is loaded. Rejecting a malformed record
   there would surface it to the operator instead of failing silently.
+  Done (branch fix/validate-catalogue-json): `parseCatalogueRecord` in the
+  pipeline validates the record. The loader and key rotation both use it, and
+  the loader skips and logs a bad record. Both prod records pass (checked).
