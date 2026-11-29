@@ -2,7 +2,7 @@ import type { AlphaTabApi } from '@coderline/alphatab';
 import * as atLib from '@coderline/alphatab';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 import { correctDrift, applyPlaybackSettings } from './playback-sync';
-import { clientStore } from './store';
+import { clientStore, type ClientState } from './store';
 import type { WsClient } from './ws-client';
 import { debounce } from './debounce';
 import { createDefaultStartSeeder, defaultStartTick } from './default-start';
@@ -60,7 +60,7 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
     if (latestSession.hostId === latestSelfId) wsClient.send({ type: 'playback-control', action: 'stop' });
   };
 
-  const unsubscribe = clientStore.subscribe((s) => {
+  const reconcile = (s: ClientState) => {
     latestSession = s.session;
     latestSelfId = s.selfParticipantId;
     if (!s.session || !api.isReadyForPlayback) return;
@@ -158,7 +158,44 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
       api.tickPosition = s.session.lobbyCursorTick;
       lastProgrammaticTick = s.session.lobbyCursorTick;
     }
+  };
+  // Runs reconcile against the latest state. A park or play inside it can
+  // fire a position event synchronously (backing-track mode does), which
+  // asks for another pass: that pass runs once the current one returns,
+  // never inside it, the way Svelte queues a store update made from a
+  // subscriber.
+  let latestState: ClientState | undefined;
+  let reconciling = false;
+  let again = false;
+  const reconcileLatest = () => {
+    if (!latestState) return;
+    if (reconciling) {
+      again = true;
+      return;
+    }
+    reconciling = true;
+    try {
+      do {
+        again = false;
+        reconcile(latestState);
+      } while (again && !disposed);
+    } finally {
+      reconciling = false;
+    }
+  };
+  const unsubscribe = clientStore.subscribe((s) => {
+    latestState = s;
+    reconcileLatest();
   });
+  // Also reconciled on every position event, not only on a store update:
+  // alphaTab moves the cursor after a Stop's pause (a late position event),
+  // and only the stopped park here puts it back on the session's tick.
+  // This used to happen as a side effect of the engine writing the
+  // playback progress into clientStore on every event; that store is now
+  // separate (playback-progress.ts), so the binding asks for it itself.
+  // Registered ahead of the seek-broadcast listener, so a park this makes
+  // is already recorded as programmatic when that listener sees its echo.
+  const onPosition = reconcileLatest;
 
   // Broadcasts a host's seek to the rest of the session. Guarded against a
   // feedback loop: correctDrift's own `api.tickPosition = ...` assignment
@@ -229,6 +266,7 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
 
   api.playerFinished.on(onFinished);
   api.beatMouseDown.on(onBeatMouseDown);
+  api.playerPositionChanged.on(onPosition);
   api.playerPositionChanged.on(onSeek);
 
   return () => {
@@ -237,6 +275,7 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
     clearInterval(tickReporter);
     api.playerFinished.off(onFinished);
     api.beatMouseDown.off(onBeatMouseDown);
+    api.playerPositionChanged.off(onPosition);
     api.playerPositionChanged.off(onSeek);
   };
 }

@@ -29,7 +29,6 @@
       selfParticipantId,
       catalog, catalogues: [],
       wsClient,
-      playbackProgress: 0,
       engineReady: false,
       connectionStatus: 'connected',
     });

@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
   import { clientStore } from './store';
+  import { playbackProgress, resetPlaybackProgress } from './playback-progress';
   import { ensurePlaybackEngine, renderNowVisible, dropEngineIfSongChanged } from './playback-engine';
   import { beatWidgetState } from './beat-widget-driver';
   import { barsPerRow, effectiveBarsPerRow, horizontalView, lyricsVisible, visualMetronome } from './preferences';
@@ -167,9 +168,9 @@
   // Connected participants only (lobby-status.ts readyCount, F004).
   $: ({ ready: readyNow, total: totalCount } = session ? readyCount(session) : { ready: 0, total: 0 });
   // Aggregate readiness in the Lobby; once actually playing the hazard
-  // strip tracks real song position via clientStore.playbackProgress
+  // strip tracks real song position via playbackProgress (playback-progress.ts)
   // (playback-engine.ts's playerPositionChanged subscription).
-  $: barProgress = $clientStore.view === 'playback' ? $clientStore.playbackProgress : totalCount > 0 ? readyNow / totalCount : 0;
+  $: barProgress = $clientStore.view === 'playback' ? $playbackProgress : totalCount > 0 ? readyNow / totalCount : 0;
 
   // The Lobby's status line beside the join code (feedback-lobby-info-
   // placement-8e47 F002): replaces the old Lobby heading and hint, which a
@@ -266,7 +267,7 @@
   function stopPlayback() {
     // Reset so a stale value from a prior playback doesn't briefly show
     // before the first new playerPositionChanged event arrives on replay.
-    clientStore.update((s) => ({ ...s, playbackProgress: 0 }));
+    resetPlaybackProgress();
     $clientStore.wsClient?.send({ type: 'playback-control', action: 'stop' });
   }
 </script>

@@ -220,7 +220,7 @@ test('does not report tickPosition when not host', async ({ mount, page }) => {
  * Hazard-bar real playback progress (plan-hazard-bar-progress): a third,
  * narrowly-scoped `playerPositionChanged` subscription (distinct from the
  * lrc-line-matching and seek-broadcast ones already covered above) writes
- * `currentTime / endTime` to `clientStore.playbackProgress` on every real
+ * `currentTime / endTime` to `playbackProgress` (playback-progress.ts) on every real
  * alphaTab instance, unconditionally (no host/session gating).
  *
  * DRIVING NOTE: this test injects a known `currentTime`/`endTime` pair via
@@ -234,17 +234,17 @@ test('does not report tickPosition when not host', async ({ mount, page }) => {
  */
 async function readPlaybackProgress(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
-    const store = (window as unknown as { __clientStore: { subscribe: (fn: (s: unknown) => void) => () => void } }).__clientStore;
+    const store = (window as unknown as { __playbackProgress: { subscribe: (fn: (p: number) => void) => () => void } }).__playbackProgress;
     let value: unknown;
-    const unsub = store.subscribe((s) => {
-      value = (s as { playbackProgress: number }).playbackProgress;
+    const unsub = store.subscribe((p) => {
+      value = p;
     });
     unsub();
     return value as number;
   });
 }
 
-test('tracks real playbackProgress in clientStore from playerPositionChanged', async ({ mount, page }) => {
+test('tracks real playbackProgress from playerPositionChanged', async ({ mount, page }) => {
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
   await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
 

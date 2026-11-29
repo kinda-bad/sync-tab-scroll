@@ -3,6 +3,7 @@ import type { ClientMessage, ServerMessage } from '@sync-tab-scroll/shared';
 import { clientStore } from './store';
 import { toastStore } from './toast-store';
 import { clearStoredSession } from './session-persistence';
+import { resetPlaybackProgress } from './playback-progress';
 
 export interface WsClient {
   send(message: ClientMessage): void;
@@ -103,13 +104,13 @@ export function createWsClient(url: string, reconnectDelayMs = 2000): WsClient {
           // leaveSession's reset shape avoids that reentrancy.
           socket.close();
           clearStoredSession();
+          resetPlaybackProgress();
           clientStore.set({
             view: 'landing',
             session: null,
             selfParticipantId: null,
             catalog: [], catalogues: [],
             wsClient: null,
-            playbackProgress: 0,
             engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,
@@ -160,13 +161,13 @@ export function createWsClient(url: string, reconnectDelayMs = 2000): WsClient {
         suppressReconnect = true;
         socket.close();
         clearStoredSession();
+        resetPlaybackProgress();
         clientStore.set({
           view: 'landing',
           session: null,
           selfParticipantId: null,
           catalog: [], catalogues: [],
           wsClient: null,
-          playbackProgress: 0,
           engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,

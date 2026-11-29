@@ -1,6 +1,7 @@
 import { get } from 'svelte/store';
 import { clientStore } from './store';
 import { clearStoredSession } from './session-persistence';
+import { resetPlaybackProgress } from './playback-progress';
 
 /**
  * Leaves the current session: closes the connection, clears the persisted
@@ -12,13 +13,13 @@ import { clearStoredSession } from './session-persistence';
 export function leaveSession(): void {
   get(clientStore).wsClient?.close();
   clearStoredSession();
+  resetPlaybackProgress();
   clientStore.set({
     view: 'landing',
     session: null,
     selfParticipantId: null,
     catalog: [], catalogues: [],
     wsClient: null,
-    playbackProgress: 0,
     engineReady: false,
     startConfirmationOpen: false,
     hostStartPendingOpen: false,

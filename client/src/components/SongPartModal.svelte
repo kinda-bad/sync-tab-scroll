@@ -1,5 +1,6 @@
 <script lang="ts">
   import { clientStore } from '../store';
+  import { resetPlaybackProgress } from '../playback-progress';
   import Modal from './Modal.svelte';
   import PickerRow from './PickerRow.svelte';
   import Button from './Button.svelte';
@@ -111,7 +112,7 @@
     // A song switch from Playback is a Stop (song-select.ts), so reset the
     // hazard strip's progress the way the bar's Stop does (App.svelte
     // stopPlayback), or the next Start briefly shows the old song's value.
-    if (playbackActive) clientStore.update((s) => ({ ...s, playbackProgress: 0 }));
+    if (playbackActive) resetPlaybackProgress();
     wsClient?.send({ type: 'song-select', songId });
     browsingCatalog = false;
     searchQuery = '';

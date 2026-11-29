@@ -166,7 +166,7 @@ test('host confirming a different song during playback sends song-select', async
   await component.getByRole('button', { name: 'Change song' }).click();
   await component.getByRole('button', { name: 'bonus' }).click();
   await page.evaluate(() => {
-    (window as unknown as { __clientStore: { update: (fn: (s: object) => object) => void } }).__clientStore.update((s) => ({ ...s, playbackProgress: 0.6 }));
+    (window as unknown as { __playbackProgress: { set: (p: number) => void } }).__playbackProgress.set(0.6);
   });
   await component.getByRole('button', { name: 'Stop and switch' }).click();
 
@@ -175,7 +175,7 @@ test('host confirming a different song during playback sends song-select', async
   expect(
     await page.evaluate(() => {
       let p = -1;
-      (window as unknown as { __clientStore: { subscribe: (fn: (s: { playbackProgress: number }) => void) => () => void } }).__clientStore.subscribe((s) => (p = s.playbackProgress))();
+      (window as unknown as { __playbackProgress: { subscribe: (fn: (v: number) => void) => () => void } }).__playbackProgress.subscribe((v) => (p = v))();
       return p;
     }),
   ).toBe(0);

@@ -12,6 +12,7 @@ import { createHeadlessPlayer } from './headless-player';
 import { reportAssetReadiness, warmUpAudioOutput } from './readiness';
 import { installCountInCursorGuard } from './playback-sync';
 import { clientStore } from './store';
+import { playbackProgress } from './playback-progress';
 import type { WsClient } from './ws-client';
 import { barTickMap, barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
 import { driveBeatWidget } from './beat-widget-driver';
@@ -300,7 +301,7 @@ export function ensurePlaybackEngine(
   // consistent with how the cursor itself works.
   api.playerPositionChanged.on((e) => {
     const ratio = e.endTime > 0 ? e.currentTime / e.endTime : 0;
-    clientStore.update((s) => ({ ...s, playbackProgress: ratio }));
+    playbackProgress.set(ratio);
   });
 }
 
