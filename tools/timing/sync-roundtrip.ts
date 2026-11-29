@@ -2,7 +2,7 @@
  * with alphaTab's Score.applyFlatSyncPoints and exports them back, to confirm
  * alphaTab accepts every point (barIndex/barOccurence/barPosition) unchanged. */
 import fs from 'node:fs'; import path from 'node:path';
-import { loadScore } from '../../packages/pipeline/src/gp-parser.ts';
+import { loadScore } from '@sync-tab-scroll/pipeline';
 const [d, f] = process.argv.slice(2);
 const gp = fs.readdirSync(d).find((x) => x.endsWith('.gp') && !x.startsWith('._'))!;
 const s = loadScore(path.join(d, gp)); const sp = JSON.parse(fs.readFileSync(f, 'utf8')).syncPoints;

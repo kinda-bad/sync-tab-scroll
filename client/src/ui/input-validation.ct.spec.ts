@@ -122,7 +122,41 @@ test('AuthoringModal create-catalogue form shows inline feedback for an invalid 
   await modal.getByPlaceholder('Slug (e.g. my-band)').fill('<script>');
   await modal.getByPlaceholder('Slug (e.g. my-band)').blur();
 
-  await expect(modal.getByText(/invalid/i)).toBeVisible();
+  await expect(modal.getByText(/lowercase letters, digits and hyphens/i)).toBeVisible();
+});
+
+// F037 (feedback-code-audit-2026-11-28-0502): the slug's inline feedback
+// applies the server's own rule (shared isValidCatalogueSlug), so a slug the
+// server will refuse is flagged here, and one it accepts isn't.
+for (const bad of ['My Band', 'my_band', '../x', 'café', 'x'.repeat(65)]) {
+  test(`AuthoringModal flags a slug the server refuses: ${JSON.stringify(bad.slice(0, 12))}`, async ({ mount }) => {
+    const modal = await mount(AuthoringModal, { props: { open: true, ownedCatalogueIds: [] } });
+    await modal.getByText('Create catalogue').click();
+    const input = modal.getByPlaceholder('Slug (e.g. my-band)');
+    await input.fill(bad);
+    await input.blur();
+    await expect(modal.getByText(/lowercase letters, digits and hyphens/i)).toBeVisible();
+  });
+}
+
+test('AuthoringModal says "default" is a reserved slug', async ({ mount }) => {
+  const modal = await mount(AuthoringModal, { props: { open: true, ownedCatalogueIds: [] } });
+  await modal.getByText('Create catalogue').click();
+  const input = modal.getByPlaceholder('Slug (e.g. my-band)');
+  await input.fill('default');
+  await input.blur();
+  await expect(modal.getByText(/"default" is reserved/)).toBeVisible();
+});
+
+test('AuthoringModal shows no slug feedback for a slug the server accepts', async ({ mount }) => {
+  const modal = await mount(AuthoringModal, { props: { open: true, ownedCatalogueIds: [] } });
+  await modal.getByText('Create catalogue').click();
+  const input = modal.getByPlaceholder('Slug (e.g. my-band)');
+  await input.fill('x'.repeat(64));
+  await input.blur();
+  await input.fill('2024-live-band');
+  await input.blur();
+  await expect(modal.getByText(/lowercase letters, digits and hyphens|reserved|invalid/i)).toHaveCount(0);
 });
 
 test('AuthoringModal create-catalogue form shows inline feedback for an invalid name', async ({ mount }) => {

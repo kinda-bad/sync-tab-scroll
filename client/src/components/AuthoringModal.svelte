@@ -3,7 +3,7 @@
   import Button from './Button.svelte';
   import ListRow from './ListRow.svelte';
   import TextInput from './TextInput.svelte';
-  import { fieldValidationError } from '../ui/input-validation';
+  import { catalogueSlugError, fieldValidationError } from '../ui/input-validation';
   import { createCatalogue, createInvite, fetchOwners, uploadSong, type CatalogueOwner } from '../catalog/authoring-api';
 
   // In-app authoring surface (ui.md In-App Authoring, Phase 2) — a standalone
@@ -33,9 +33,9 @@
   let createError = $state<string | null>(null);
   let creating = $state(false);
 
-  // T009: non-authoritative inline feedback mirroring server/src/routes/
-  // catalogue-authoring-routes.ts's validateField caps — UX only, the actual
-  // enforcement is server-side.
+  // T009: non-authoritative inline feedback — UX only, the actual
+  // enforcement is server-side. The slug uses the server's own shared rule
+  // (catalogueSlugError, F037); name and key mirror validateField's caps.
   let slugError = $state<string | null>(null);
   let nameError = $state<string | null>(null);
   let keyError = $state<string | null>(null);
@@ -242,7 +242,7 @@
     <Button variant="riot" label="Create catalogue" onclick={() => (showCreateForm = true)} />
   {:else}
     <form class="create-form" onsubmit={(e) => void submitCreate(e)}>
-      <TextInput label="Slug" placeholder="Slug (e.g. my-band)" bind:value={slug} required error={slugError} onblur={() => (slugError = fieldValidationError(slug, 64, 'Slug'))} />
+      <TextInput label="Slug" placeholder="Slug (e.g. my-band)" bind:value={slug} required error={slugError} onblur={() => (slugError = catalogueSlugError(slug))} />
       <TextInput label="Display name" placeholder="Display name" bind:value={name} required error={nameError} onblur={() => (nameError = fieldValidationError(name, 128, 'Name'))} />
       <fieldset class="visibility">
         <legend class="file-label">Visibility</legend>

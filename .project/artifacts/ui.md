@@ -155,7 +155,11 @@ distinct activity from picking a song to play, not a mode of either.
 - **Catalogue list** — every catalogue the signed-in user owns, with a
   "Create catalogue" action (name + public/private + key, mirroring the
   CLI's `create-catalogue` arguments) and, per catalogue, an "Add song"
-  action and a song list.
+  action and a song list. The slug field's inline feedback (on blur) uses
+  the same shared rule the server and CLI apply (`isValidCatalogueSlug`):
+  lowercase letters, digits and hyphens, at most `SLUG_MAX_LENGTH`
+  characters, and `default` is reserved — so the form flags exactly the
+  slugs the server would refuse, with a message saying which rule applies.
 - **Add song** — a file picker for a `.gp` file plus the same consent
   fields the CLI's `record-consent` step captures (submitter identifier,
   ToS acceptance) — one form, not two separate steps, since both are
@@ -436,6 +440,15 @@ system back doesn't land on a stale Menu state.
 opened it, normally the Menu button, which carries `aria-expanded` and
 `aria-controls`. Opening focuses the first (phone) or current (desktop)
 section in the list.
+
+**One native `<dialog>` in both layouts** (feedback-code-audit-2026-11-28-0502
+F041), shown with `show()` like the Modals (Small Screens, below), not
+`showModal()`: on a phone, `showModal()`'s top layer would draw over the
+Tooltip (portaled to the body, z-index 1200) and make it inert. So the
+phone page sets `aria-modal="true"` and traps Tab itself, as above. It
+takes no close requests (no `closedby`): a phone's back gesture stays a
+history back, so from a section it returns to the list instead of
+closing the Menu, and Esc is handled as a key press.
 
 **Leave session** lives at the foot of the Menu's list, a text button
 with the `power` icon: rarely used, and better not tapped by accident

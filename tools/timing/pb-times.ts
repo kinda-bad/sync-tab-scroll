@@ -24,7 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as at from '@coderline/alphatab';
-import { loadScore, findLyricsSource, extractSyllables, extractSyllablesFromRawLine } from '../../packages/pipeline/src/gp-parser.ts';
+import { loadScore, findLyricsSource, extractSyllables, extractSyllablesFromRawLine } from '@sync-tab-scroll/pipeline';
 
 const [dir, bar1S, endS] = process.argv.slice(2);
 const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));

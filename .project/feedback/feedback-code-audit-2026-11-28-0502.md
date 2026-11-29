@@ -281,18 +281,24 @@ Ordering (owner direction, 2026-11-28): land the constitution amendments
   route answers 409 for a slug used by any catalogue. The 409 does reveal that
   the slug exists, even in a locked catalogue. Catalogue-scoped ids would
   avoid that.
-- [ ] F037 **AuthoringModal's slug check doesn't match the server.** Use the
+- [x] F037 **AuthoringModal's slug check doesn't match the server.** Use the
   shared `isValidCatalogueSlug` for its inline feedback.
+  Done (branch audit/client-leftovers): `catalogueSlugError` in `ui/input-validation.ts`.
 - [x] F038 **Artists with a hyphen are mis-parsed** from staged filenames.
   This predates the audit. [artifacts: pipeline]
   Done (branch audit/server-leftovers): the upload route passes the submitted
   artist and title through. The CLI still reads them from the filename.
-- [ ] F039 **`tools/timing/*.ts` still import pipeline `src/` by relative
+- [x] F039 **`tools/timing/*.ts` still import pipeline `src/` by relative
   path.** Import through the package entry, as `rebuild-lrc.ts` now does.
-- [ ] F040 **`StartNegotiationModals` and `PeopleTab` are still in legacy
+  Done (branch audit/client-leftovers).
+- [x] F040 **`StartNegotiationModals` and `PeopleTab` are still in legacy
   Svelte syntax.** Convert them to runes when next touched (constitution
   1.7.0).
-- [ ] F041 **Menu's phone page is not a native `<dialog>`**, unlike `Modal`.
+  Done (branch audit/client-leftovers).
+- [x] F041 **Menu's phone page is not a native `<dialog>`**, unlike `Modal`.
+  Done (branch audit/client-leftovers): one native `<dialog>` opened with
+  `show()`. It keeps `aria-modal` and the Tab trap on phone, as ui.md requires,
+  and it doesn't reuse `Modal.svelte`, because the phone page sits above the Bar.
 - [x] F042 **`set-catalogue-owner` now needs `SESSION_COOKIE_SECRET`** when
   `DATABASE_URL` is set, because it goes through `loadConfig`. Document it in
   the README's command, or exempt the CLI from the secret check.

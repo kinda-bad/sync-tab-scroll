@@ -10,8 +10,10 @@ Every script has a usage docstring at the top. Read it before running.
 
 ## Setup
 
-- **TypeScript scripts** import the pipeline (`../../packages/pipeline/src/…`).
-  Run them from `packages/pipeline`:
+- **TypeScript scripts** import the pipeline through its package entry
+  (`@sync-tab-scroll/pipeline`, a root dev dependency that resolves to the
+  built pipeline), so run `pnpm build` first. Then run them from
+  `packages/pipeline`:
   `./node_modules/.bin/tsx ../../tools/timing/<script>.ts <args>`.
 - **Python scripts** need Python 3.11 with torch/torchaudio 2.8, demucs 4.1,
   numpy and scipy. Create the venv outside the repo:

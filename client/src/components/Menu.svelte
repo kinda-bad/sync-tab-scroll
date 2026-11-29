@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import SettingsModal from './SettingsModal.svelte';
   import HelpAboutSections from './HelpAboutSections.svelte';
   import AccountMenu from './AccountMenu.svelte';
@@ -26,27 +26,37 @@
   // The system back gesture walks back through it: opening pushes one
   // history entry, and on a phone opening a section pushes a second. Every
   // close from inside the app unwinds the entries it pushed.
-  export let open: boolean;
-  export let onClose: () => void;
-  export let onLeave: () => void;
+  //
+  // Both layouts are one native <dialog> (F041, like Modal.svelte), shown
+  // with show(), not showModal(): showModal()'s top layer would draw over
+  // the body-portaled Tooltip (z-index above the phone page) and make it
+  // inert. So the phone page keeps its own aria-modal and Tab trap (ui.md
+  // Menu). No `closedby`: a close request (a phone's back gesture) must
+  // stay a history back, so a section page goes back to the list rather
+  // than closing the Menu; Esc is handled by the keydown handler below.
+  let { open, onClose, onLeave }: { open: boolean; onClose: () => void; onLeave: () => void } = $props();
 
   // The section the desktop sidebar shows; People first, as Settings was.
-  let active: MenuSection = 'people';
+  let active = $state<MenuSection>('people');
   // The section page open on a phone; null shows the list.
-  let phoneSection: MenuSection | null = null;
-  // History entries this Menu pushed and still owns.
+  let phoneSection = $state<MenuSection | null>(null);
+  // History entries this Menu pushed and still owns (not rendered).
   let depth = 0;
   let wasOpen = false;
   let returnFocusTo: HTMLElement | null = null;
-  let panelEl: HTMLDivElement | undefined;
-  let headingEl: HTMLHeadingElement | undefined;
+  let panelEl = $state<HTMLDialogElement | undefined>();
+  let headingEl = $state<HTMLHeadingElement | undefined>();
 
-  $: phone = $phoneLayout;
+  const phone = $derived($phoneLayout);
   // Phone with no section open shows the list instead of a section.
-  $: shown = phone ? phoneSection : active;
-  $: shownLabel = SECTIONS.find((s) => s.id === shown)?.label ?? '';
+  const shown = $derived(phone ? phoneSection : active);
+  const shownLabel = $derived(SECTIONS.find((s) => s.id === shown)?.label ?? '');
 
-  $: handleOpenChange(open);
+  // Tracks `open` only: opened()/closed() read and write other state.
+  $effect.pre(() => {
+    const isOpen = open;
+    untrack(() => handleOpenChange(isOpen));
+  });
 
   function handleOpenChange(isOpen: boolean) {
     if (isOpen === wasOpen) return;
@@ -56,11 +66,13 @@
   }
 
   async function opened() {
+    // Before show(), which moves focus into the dialog.
     returnFocusTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     phoneSection = null;
     history.pushState({ stsMenu: 'list' }, '');
     depth = 1;
     await tick();
+    if (panelEl && !panelEl.open) panelEl.show();
     sectionButton(phone ? SECTIONS[0].id : active)?.focus();
   }
 
@@ -70,6 +82,8 @@
       depth = 0;
       history.go(-n);
     }
+    // Still mounted here ($effect.pre runs before the block is removed).
+    if (panelEl?.open) panelEl.close();
     if (returnFocusTo?.isConnected) returnFocusTo.focus();
     returnFocusTo = null;
   }
@@ -157,12 +171,11 @@
 <svelte:window onkeydown={onWindowKeydown} />
 
 {#if open}
-  <div
+  <dialog
     bind:this={panelEl}
     id={MENU_ID}
     class="menu"
     class:phone
-    role="dialog"
     aria-label="Menu"
     aria-modal={phone ? 'true' : undefined}
     tabindex="-1"
@@ -232,7 +245,7 @@
         </section>
       {/if}
     </div>
-  </div>
+  </dialog>
 {/if}
 
 <style>
@@ -246,6 +259,16 @@
     top: 0.75rem;
     right: 0;
     bottom: var(--bar-height-live, var(--bar-height));
+    /* Undo the user-agent <dialog> box (inset-inline: 0, fit-content
+       size, auto margin, padding, border, Canvas colors). */
+    left: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    color: var(--ink);
     width: min(38rem, calc(100vw - 4rem));
     z-index: var(--z-menu);
     display: flex;
