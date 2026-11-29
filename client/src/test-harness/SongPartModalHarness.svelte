@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import SongPartModal from '../components/SongPartModal.svelte';
-  import { clientStore, initialClientState } from '../store';
+  import { clientStore, initialClientState } from '../session/store';
   import { playbackProgress } from '../playback/playback-progress';
-  import type { WsClient } from '../ws-client';
+  import type { WsClient } from '../session/ws-client';
   import type { CatalogSong, Catalogue, Session } from '@sync-tab-scroll/shared';
 
   export let session: Session;

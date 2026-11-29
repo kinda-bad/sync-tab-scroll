@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogSong, Participant, Session } from '@sync-tab-scroll/shared';
 import { createSessionToaster, type ToastContext } from './session-toasts';
-import type { BarTickMap } from './playback/bar-tick';
+import type { BarTickMap } from '../playback/bar-tick';
 
 function participant(id: string, over: Partial<Participant> = {}): Participant {
   return { id, displayName: id[0].toUpperCase() + id.slice(1), role: 'member', connectionStatus: 'connected', selectedPart: 0, readiness: 'loaded', joinedAt: 0, userId: null, ...over };

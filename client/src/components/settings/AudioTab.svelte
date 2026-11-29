@@ -3,7 +3,7 @@
   // the session from clientStore and sends its own WS messages, so any shell
   // can place it.
   import './settings-panel.css';
-  import { clientStore, isHost, isRunning, partNames, selectedSong } from '../../store';
+  import { clientStore, isHost, isRunning, partNames, selectedSong } from '../../session/store';
   import Button from '../Button.svelte';
   import TrackRow from '../TrackRow.svelte';
   import SettingSection from './SettingSection.svelte';

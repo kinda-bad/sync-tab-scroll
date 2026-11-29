@@ -11,14 +11,14 @@ import { onChange } from '../preferences/persisted';
 import { createHeadlessPlayer } from './headless-player';
 import { reportAssetReadiness, warmUpAudioOutput } from './readiness';
 import { installCountInCursorGuard } from './playback-sync';
-import { clientStore } from '../store';
+import { clientStore } from '../session/store';
 import { playbackProgress } from './playback-progress';
-import type { WsClient } from '../ws-client';
+import type { WsClient } from '../session/ws-client';
 import { barTickMap, barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
 import { driveBeatWidget } from './beat-widget-driver';
 import { fitHorizontalView } from '../tab/horizontal-fit';
 import { mountEngineLyrics } from '../lyrics/engine-lyrics';
-import { bindSessionSync } from '../session-sync-binding';
+import { bindSessionSync } from '../session/session-sync-binding';
 
 /**
  * The playback engine: one alphaTab instance (visible renderer or headless

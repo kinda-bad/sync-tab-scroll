@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { clientStore, isHost, partNames, selectedSong, selfParticipant } from '../store';
+  import { clientStore, isHost, partNames, selectedSong, selfParticipant } from '../session/store';
   import { resetPlaybackProgress } from '../playback/playback-progress';
   import Modal from './Modal.svelte';
   import PickerRow from './PickerRow.svelte';

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogSong, Participant, Session } from '@sync-tab-scroll/shared';
-import { clientStore, initialClientState } from '../store';
+import { clientStore, initialClientState } from '../session/store';
 import { bindPlaybackEngine, type EngineBindingDeps, type EngineElements } from './engine-binding';
 
 function fakeStorage() {

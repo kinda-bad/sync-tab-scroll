@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
-import StoreHarness from './test-harness/StoreHarness.svelte';
+import StoreHarness from '../test-harness/StoreHarness.svelte';
 
 test('a mounted component re-renders when clientStore.set is called', async ({ mount, page }) => {
   const component = await mount(StoreHarness);

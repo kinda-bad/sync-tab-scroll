@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { connect } from '../ws-client';
-  import { loadStoredSession } from '../session-persistence';
+  import { connect } from '../session/ws-client';
+  import { loadStoredSession } from '../session/session-persistence';
   import { accountStore, signIn, signOut, authoringModalOpen } from '../account';
   import TextInput from '../components/TextInput.svelte';
   import Button from '../components/Button.svelte';

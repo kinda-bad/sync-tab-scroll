@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
-  import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './store';
+  import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './session/store';
   import { playbackProgress } from './playback/playback-progress';
   import { beatWidgetState } from './playback/beat-widget-driver';
   import { horizontalView, lyricsVisible, visualMetronome } from './preferences/preferences';
@@ -20,7 +20,7 @@
   import StartNegotiationModals from './components/StartNegotiationModals.svelte';
   import AuthoringModal from './components/AuthoringModal.svelte';
   import { accountStore, authoringModalOpen, loadAccount } from './account';
-  import { leaveSession } from './leave-session';
+  import { leaveSession } from './session/leave-session';
   import {
     answerStartConfirmation,
     dismissHostStartPending,
@@ -30,10 +30,10 @@
     sendReady,
     startPlayback,
     stopPlayback,
-  } from './session-actions';
+  } from './session/session-actions';
   import { menuMustClose, songPartAutoOpens, songPartOpenPauses } from './overlay-rules';
-  import { lobbyStatus, readyCount } from './lobby-status';
-  import { createSessionToaster } from './session-toasts';
+  import { lobbyStatus, readyCount } from './session/lobby-status';
+  import { createSessionToaster } from './session/session-toasts';
   import { toastStore } from './toast-store';
   import { barTickMap } from './playback/bar-tick';
   // Bar control icons (tasks-bottom-bar-icons-47a6.md T002/T003,

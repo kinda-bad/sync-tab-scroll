@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import App from '../App.svelte';
-  import { clientStore } from '../store';
+  import { clientStore } from '../session/store';
   import { __getEngineStateForTesting } from '../playback/playback-engine';
   import { beatWidgetState } from '../playback/beat-widget-driver';
   import { visualMetronome } from '../preferences/preferences';
-  import type { WsClient } from '../ws-client';
+  import type { WsClient } from '../session/ws-client';
 
   onMount(() => {
     // Records outgoing messages so CTs can assert client→server round-trips

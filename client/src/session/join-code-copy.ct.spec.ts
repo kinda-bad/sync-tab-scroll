@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { Session } from '@sync-tab-scroll/shared';
-import AppHarness from './test-harness/AppHarness.svelte';
+import AppHarness from '../test-harness/AppHarness.svelte';
 
 // T004 (feedback-join-code-click-to-copy-4971 F001): the Bar identity area's
 // join-code chip is clickable, writes the code to the clipboard, and shows a

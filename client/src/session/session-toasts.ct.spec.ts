@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { Page } from '@playwright/test';
 import type { Session } from '@sync-tab-scroll/shared';
-import AppHarness from './test-harness/AppHarness.svelte';
-import { participant, routeFixtures, session, setSession, setStore } from './test-harness/app-fixtures';
+import AppHarness from '../test-harness/AppHarness.svelte';
+import { participant, routeFixtures, session, setSession, setStore } from '../test-harness/app-fixtures';
 
 // menu-consolidation (user, 2026-11-28): toasts when the Lobby status or a
 // shared setting changes, in addition to the Bar's status line. Never for

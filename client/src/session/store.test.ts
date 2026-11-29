@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 import { clientStore, initialClientState, isHost, isRunning, partNames, resetToLanding, selectedSong, selfParticipant } from './store';
-import { playbackProgress } from './playback/playback-progress';
+import { playbackProgress } from '../playback/playback-progress';
 
 describe('clientStore', () => {
   it('defaults connectionStatus to connecting', () => {

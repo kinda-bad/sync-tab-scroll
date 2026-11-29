@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import { WebSocketServer } from 'ws';
 import type { AddressInfo } from 'node:net';
-import WsClientHarness from './test-harness/WsClientHarness.svelte';
+import WsClientHarness from '../test-harness/WsClientHarness.svelte';
 
 let wss: WebSocketServer;
 let port: number;

@@ -3,7 +3,7 @@
   // and points. Self-contained: reads the session from clientStore and sends
   // its own WS messages, so any shell can place it.
   import './settings-panel.css';
-  import { clientStore, isHost } from '../../store';
+  import { clientStore, isHost } from '../../session/store';
   import Button from '../Button.svelte';
   import MeasureField from './MeasureField.svelte';
   import SettingSection from './SettingSection.svelte';

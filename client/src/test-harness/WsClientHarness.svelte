@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { createWsClient } from '../ws-client';
-  import { clientStore } from '../store';
+  import { createWsClient } from '../session/ws-client';
+  import { clientStore } from '../session/store';
   import { toastStore } from '../toast-store';
 
   export let url: string;

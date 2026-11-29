@@ -3,7 +3,7 @@ import type { Session } from '@sync-tab-scroll/shared';
 import { get } from 'svelte/store';
 import { clientStore, initialClientState } from './store';
 import { STORAGE_KEY } from './session-persistence';
-import { toastStore } from './toast-store';
+import { toastStore } from '../toast-store';
 import { createWsClient, buildWsUrl } from './ws-client';
 
 function fakeLocalStorage() {

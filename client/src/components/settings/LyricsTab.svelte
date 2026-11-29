@@ -20,7 +20,7 @@
     type LyricsTickerAnchor,
     type LyricsTickerScroll,
   } from '../../preferences/preferences';
-  import { selectedSong, selfParticipant } from '../../store';
+  import { selectedSong, selfParticipant } from '../../session/store';
   import { lyricsTickerSettingsUsable } from '../../lyrics/lyrics-availability';
 
   // The ticker's own settings are disabled, under the Off toggle and its

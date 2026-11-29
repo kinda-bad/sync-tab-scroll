@@ -1,4 +1,4 @@
-import type { ViewState } from './store';
+import type { ViewState } from './session/store';
 
 /**
  * When App.svelte's overlays (the Song & part modal, the Menu) open or

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import type { Session } from '@sync-tab-scroll/shared';
 import { clientStore, initialClientState } from './store';
-import { playbackProgress } from './playback/playback-progress';
+import { playbackProgress } from '../playback/playback-progress';
 import {
   answerStartConfirmation,
   dismissHostStartPending,

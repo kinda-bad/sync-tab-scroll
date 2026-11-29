@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { selectedSong, selfParticipant } from '../store';
+  import { selectedSong, selfParticipant } from '../session/store';
   import SettingSection from './settings/SettingSection.svelte';
   import ToggleButton from './settings/ToggleButton.svelte';
   import { lyricsTickerAvailability } from '../lyrics/lyrics-availability';

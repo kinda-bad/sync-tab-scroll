@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import type { ClientMessage, ServerMessage } from '@sync-tab-scroll/shared';
 import { clientStore, resetToLanding } from './store';
-import { toastStore } from './toast-store';
+import { toastStore } from '../toast-store';
 import { clearStoredSession } from './session-persistence';
 
 export interface WsClient {

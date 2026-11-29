@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { clientStore, partNames, selfParticipant } from '../store';
+  import { clientStore, partNames, selfParticipant } from '../session/store';
 
   // Derived from clientStore (constitution Principle I).
   $: participant = $selfParticipant;

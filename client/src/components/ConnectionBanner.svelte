@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { clientStore } from '../store';
+  import { clientStore } from '../session/store';
 </script>
 
 <!-- Gated on the shared WsClient: the banner reflects that one connection's
