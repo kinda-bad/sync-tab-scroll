@@ -22,7 +22,6 @@
     const settings = new at.Settings();
     settings.core.engine = 'svg';
     settings.core.fontDirectory = '/font/';
-    settings.core.scriptFile = new URL('/alphaTab.worker.js', location.origin).href;
     settings.core.useWorkers = false;
     settings.display.layoutMode = at.LayoutMode.Page;
     settings.player.enablePlayer = true;
