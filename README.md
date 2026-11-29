@@ -164,6 +164,8 @@ Run `pnpm build` first (see above). Every command runs from the repo root.
 | Client component tests (Playwright CT) | `pnpm --filter @sync-tab-scroll/client test:ct` | yes |
 | Client end-to-end tests (Playwright) | `pnpm --filter @sync-tab-scroll/client test:e2e` | yes |
 | `.env` against `.env.example` | `pnpm check:env` | no: CI has no `.env` (pre-commit only) |
+| Typecheck of `.svelte` files (`svelte-check`) | none yet | no: not set up yet; planned alongside the Svelte 5 runes migration |
+| Typecheck of `tools/` TypeScript (`rebuild-lrc.ts`, `tools/timing/*.ts`) | none | no: operator-only scripts outside the workspace packages; `pnpm check` doesn't cover them |
 
 The server's account-layer tests start a throwaway Postgres in a
 container (podman or docker) and skip if neither is available. The e2e
