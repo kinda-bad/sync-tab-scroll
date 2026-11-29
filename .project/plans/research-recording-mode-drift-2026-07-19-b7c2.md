@@ -481,6 +481,10 @@ measurement. Not implemented; needs a decision.
 **Current test state:** `recording-drift.ct.spec.ts`'s low-divergence case is
 marked `test.fail()` and genuinely fails on the separation assertion. The
 seek-rate assertion passes. Nothing here should be read as T004 complete.
+Removed 2026-11-28: it measured a synth host against a backing-track
+participant, which can't happen (`Session.playbackSource` is session-wide),
+against a bar its own notes called unreachable; it stays in git history
+(543f190 onward).
 
 ---
 
