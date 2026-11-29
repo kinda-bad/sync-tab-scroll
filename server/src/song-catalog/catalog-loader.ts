@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { CatalogPart, CatalogSong, Catalogue, FlatSyncPoint, PassLyricRawLine } from '@sync-tab-scroll/shared';
+import type { CatalogueRecord } from '@sync-tab-scroll/pipeline';
 import { hasConsent } from './consent.js';
 
 const DEFAULT_CATALOGUE_ID = 'default';
@@ -42,15 +43,6 @@ function readDefaultStartBar(meta: SongMeta, relPath: string): number | undefine
     `[catalog-loader] song "${path.basename(relPath)}" has an invalid defaultStartBar (${JSON.stringify(value)}) in meta.json; ignoring it (expected a 1-based bar number)`,
   );
   return undefined;
-}
-
-/** On-disk `catalogue.json` shape (datamodel.md Catalogue Activation Key) — the raw key material for a private catalogue. */
-interface CatalogueRecord {
-  name: string;
-  salt: string;
-  hash: string;
-  /** Monotonic key generation (datamodel.md); absent ⇒ treated as `1` (pre-epoch records). */
-  epoch?: number;
 }
 
 /**

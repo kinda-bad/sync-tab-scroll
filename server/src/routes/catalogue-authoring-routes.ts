@@ -34,6 +34,16 @@ export interface CatalogueAuthoringRouteOptions {
   sessionCookieSecret: string;
 }
 
+/** Async existence check, so the request path never blocks on `fs.existsSync`. */
+async function pathExists(p: string): Promise<boolean> {
+  try {
+    await fs.promises.access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 interface InviteTokenPayload {
   catalogueId: string;
   exp: number;
@@ -96,13 +106,13 @@ export function createCatalogueAuthoringRequestHandler(opts: CatalogueAuthoringR
       return;
     }
 
-    if (fs.existsSync(resolveUnder(catalogRoot, slug))) {
+    if (await pathExists(resolveUnder(catalogRoot, slug))) {
       json(res, 409, { error: `catalogue "${slug}" already exists` });
       return;
     }
 
     try {
-      createCatalogue(catalogRoot, slug, name, visibility, typeof key === 'string' ? key : undefined);
+      await createCatalogue(catalogRoot, slug, name, visibility, typeof key === 'string' ? key : undefined);
     } catch (err) {
       json(res, 400, { error: err instanceof Error ? err.message : 'failed to create catalogue' });
       return;
