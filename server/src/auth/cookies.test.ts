@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearCookie, parseCookies, serializeCookie, signValue, verifySignedValue } from './cookies.js';
+import { authCookieOptions, clearCookie, parseCookies, serializeCookie, signValue, verifySignedValue } from './cookies.js';
 
 const SECRET = 'a-long-enough-test-secret-for-hmac';
 
@@ -65,5 +65,15 @@ describe('serializeCookie / clearCookie', () => {
 
   it('clears with an empty value and Max-Age=0, keeping the other attributes', () => {
     expect(clearCookie('n', { httpOnly: true, secure: false })).toBe('n=; Path=/; Max-Age=0; HttpOnly');
+  });
+});
+
+describe('authCookieOptions', () => {
+  it('marks the auth cookies Secure when the app is served over https', () => {
+    expect(authCookieOptions('https://app.example')).toEqual({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
+  });
+
+  it('leaves Secure off for a plain-http base URL (local dev)', () => {
+    expect(authCookieOptions('http://localhost:5173').secure).toBe(false);
   });
 });

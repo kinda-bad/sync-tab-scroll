@@ -1129,7 +1129,10 @@ creates an `AuthSession`.
 
 **Session identity (cookie).** The browser holds an **HTTP-only, `Secure`,
 `SameSite`** cookie carrying only the opaque `AuthSession.id` — never user data
-or a signed claim. Every authenticated HTTP request and the WebSocket upgrade
+or a signed claim. `Secure` follows the public base URL: set whenever it is
+https, which production always is, and off for plain-http local dev. Both auth
+cookies take their attributes from `authCookieOptions` (`server/src/auth/cookies.ts`),
+so the session and OAuth transaction cookies always agree. Every authenticated HTTP request and the WebSocket upgrade
 resolve the cookie → `AuthSession`, rejecting it if expired or `revokedAt` is
 set. Server-side revocation is exactly why sessions are a durable table rather
 than a stateless long-lived cookie (§13 S2); logout / logout-everywhere set

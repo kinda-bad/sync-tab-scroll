@@ -171,7 +171,10 @@ describe.skipIf(!containerRuntimeAvailable())('auth routes — full OAuth flow a
       expect(cb.headers.get('location')).toBe(`${PUBLIC_BASE_URL}/`);
       const sessionSetCookie = cb.headers.getSetCookie!().find((c) => c.startsWith('sts_session='))!;
       expect(sessionSetCookie).toMatch(/HttpOnly/i);
-      expect(sessionSetCookie).toMatch(/Secure/i);
+      // Secure follows the public base URL, the same as the tx cookie (F013):
+      // this test serves over http, so neither cookie is Secure.
+      expect(sessionSetCookie).not.toMatch(/Secure/i);
+      expect(txCookie).not.toMatch(/Secure/i);
       expect(sessionSetCookie).toMatch(/SameSite=Lax/i);
       const sessionId = setCookieValue(cb, 'sts_session')!;
       expect(sessionId.length).toBeGreaterThan(10);
@@ -192,7 +195,9 @@ describe.skipIf(!containerRuntimeAvailable())('auth routes — full OAuth flow a
         headers: { cookie: `sts_session=${sessionId}` },
       });
       expect([200, 302]).toContain(logout.status);
-      expect(logout.headers.getSetCookie!().some((c) => c.startsWith('sts_session=') && /Max-Age=0/i.test(c))).toBe(true);
+      const cleared = logout.headers.getSetCookie!().find((c) => c.startsWith('sts_session='));
+      expect(cleared).toMatch(/Max-Age=0/i);
+      expect(cleared).not.toMatch(/Secure/i);
 
       const meAfter = await fetch(`${srv.base}/me`, { headers: { cookie: `sts_session=${sessionId}` } });
       expect((await meAfter.json()).user).toBeNull();

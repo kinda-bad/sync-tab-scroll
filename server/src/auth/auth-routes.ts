@@ -4,6 +4,7 @@ import type { AccountStore } from '../accounts/store.js';
 import {
   AUTH_TX_COOKIE,
   SESSION_COOKIE,
+  authCookieOptions,
   clearCookie,
   parseCookies,
   serializeCookie,
@@ -53,8 +54,7 @@ function redirect(res: ServerResponse, location: string, cookies: string[] = [])
  */
 export function createAuthRequestHandler(opts: AuthRouterOptions): (req: IncomingMessage, res: ServerResponse) => boolean {
   const { store, config, providers, songUploadEnabled = true } = opts;
-  const secure = config.publicBaseUrl.startsWith('https://');
-  const sessionCookieOpts = { httpOnly: true, secure: true, sameSite: 'Lax' as const, path: '/' };
+  const cookieOpts = authCookieOptions(config.publicBaseUrl);
 
   async function handleMe(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const sessionId = parseCookies(req.headers.cookie)[SESSION_COOKIE];
@@ -86,13 +86,7 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
       redirectUri,
     });
     const tx: AuthTransaction = { provider, state: params.state, nonce: params.nonce, codeVerifier: params.codeVerifier };
-    const txCookie = serializeCookie(AUTH_TX_COOKIE, signValue(JSON.stringify(tx), config.sessionCookieSecret), {
-      httpOnly: true,
-      secure,
-      sameSite: 'Lax',
-      path: '/',
-      maxAgeSeconds: TX_TTL_SECONDS,
-    });
+    const txCookie = serializeCookie(AUTH_TX_COOKIE, signValue(JSON.stringify(tx), config.sessionCookieSecret), { ...cookieOpts, maxAgeSeconds: TX_TTL_SECONDS });
     redirect(res, authorizeUrl, [txCookie]);
   }
 
@@ -149,7 +143,7 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
     const session = await store.createAuthSession({ userId: user.id, expiresAt: Date.now() + SESSION_TTL_MS });
     const cookies = [clearTx()];
     if (session) {
-      cookies.push(serializeCookie(SESSION_COOKIE, session.id, { ...sessionCookieOpts, maxAgeSeconds: Math.floor(SESSION_TTL_MS / 1000) }));
+      cookies.push(serializeCookie(SESSION_COOKIE, session.id, { ...cookieOpts, maxAgeSeconds: Math.floor(SESSION_TTL_MS / 1000) }));
     }
     redirect(res, home, cookies);
   }
@@ -157,11 +151,11 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
   async function handleLogout(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const sessionId = parseCookies(req.headers.cookie)[SESSION_COOKIE];
     if (sessionId) await store.revokeAuthSession(sessionId);
-    json(res, 200, { ok: true }, [clearCookie(SESSION_COOKIE, sessionCookieOpts)]);
+    json(res, 200, { ok: true }, [clearCookie(SESSION_COOKIE, cookieOpts)]);
   }
 
   function clearTx(): string {
-    return clearCookie(AUTH_TX_COOKIE, { httpOnly: true, secure, sameSite: 'Lax', path: '/' });
+    return clearCookie(AUTH_TX_COOKIE, cookieOpts);
   }
 
   const fail = (res: ServerResponse, err: unknown) => failRoute(res, err, 'auth');
