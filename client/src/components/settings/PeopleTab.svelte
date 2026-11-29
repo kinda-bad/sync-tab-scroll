@@ -8,7 +8,7 @@
   import Button from '../Button.svelte';
   import ReadinessBadge from '../ReadinessBadge.svelte';
   import ListRow from '../ListRow.svelte';
-  import { formatPartDisplayName } from '../../part-display-name';
+  import { formatPartDisplayName } from '../../catalog/part-display-name';
 
   $: session = $clientStore.session;
   $: wsClient = $clientStore.wsClient;

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { Volume2, VolumeOff } from '@lucide/svelte';
   import Button from './Button.svelte';
-  import { formatPartDisplayName, type PartDisplayName } from '../part-display-name';
+  import { formatPartDisplayName, type PartDisplayName } from '../catalog/part-display-name';
 
   // One Tracks-tab row (ui.md Tracks tab, tasks-settings-ux-bundle-02e8
   // T005): exactly one line — a display-only label (instrument prominent,
