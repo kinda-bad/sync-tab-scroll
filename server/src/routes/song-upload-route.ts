@@ -95,11 +95,11 @@ function stageUpload(req: IncomingMessage, destPath: string, maxUploadBytes: num
  * isn't a valid catalogue slug (which also refuses the reserved, flat
  * `default`) or names no directory under `catalogRoot`.
  */
-function resolveCatalogueDir(catalogRoot: string, catalogueId: string): string | null {
+async function resolveCatalogueDir(catalogRoot: string, catalogueId: string): Promise<string | null> {
   if (!validateSlug(catalogueId).ok) return null;
   const dir = resolveUnder(catalogRoot, catalogueId);
   try {
-    return fs.statSync(dir).isDirectory() ? dir : null;
+    return (await fs.promises.stat(dir)).isDirectory() ? dir : null;
   } catch {
     return null;
   }
@@ -193,7 +193,7 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
     // is written, so it must name an existing catalogue directory. Checked
     // on disk, not in the catalog store, which skips an empty public catalogue.
     // After the owner gate, so a non-owner can't probe which ids exist.
-    const catalogueDir = resolveCatalogueDir(catalogRoot, catalogueId);
+    const catalogueDir = await resolveCatalogueDir(catalogRoot, catalogueId);
     if (!catalogueDir) {
       json(res, 404, { error: 'catalogue not found' });
       req.resume();
@@ -234,8 +234,10 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
       return;
     }
 
-    const stagingRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sts-upload-'));
-    const stagingCatalogRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sts-upload-catalog-'));
+    // Async fs throughout the request path, so one upload never blocks the
+    // event loop for every other client.
+    const stagingRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sts-upload-'));
+    const stagingCatalogRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sts-upload-catalog-'));
     try {
       // The allow-list above already keeps artist/title to one path segment;
       // resolveUnder confirms it (constitution IX).
@@ -258,7 +260,7 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
 
       // extractLyrics succeeded — move its staged output (never the live
       // catalog until this point) into the real catalog directory.
-      const songSlug = fs.readdirSync(stagingCatalogRoot)[0];
+      const songSlug = (await fs.promises.readdir(stagingCatalogRoot))[0];
       if (!songSlug) {
         json(res, 500, { error: 'pipeline produced no output' });
         return;
@@ -266,15 +268,15 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
       // The pipeline slugifies artist-title to ASCII; a title with no ASCII
       // letters or digits yields no usable song id (constitution IX).
       const stagedSongDir = path.join(stagingCatalogRoot, songSlug);
-      if (!isValidSlug(songSlug) || !fs.statSync(stagedSongDir).isDirectory()) {
+      if (!isValidSlug(songSlug) || !(await fs.promises.stat(stagedSongDir)).isDirectory()) {
         json(res, 400, { error: 'artist and title must contain some letters or digits (a–z, 0–9) to form a song id' });
         return;
       }
       // F002: into the target catalogue, never the flat top level (the
       // public `default` catalogue).
       const destDir = resolveUnder(catalogueDir, songSlug);
-      fs.rmSync(destDir, { recursive: true, force: true }); // re-upload of the same song to this catalogue overwrites cleanly
-      fs.renameSync(stagedSongDir, destDir);
+      await fs.promises.rm(destDir, { recursive: true, force: true }); // re-upload of the same song to this catalogue overwrites cleanly
+      await fs.promises.rename(stagedSongDir, destDir);
 
       // T015: same shape/writer the CLI's `record-consent` uses (datamodel.md
       // Consent Record) — one format, two entry points, not a second
