@@ -992,7 +992,9 @@ the Lobby, before Start:
   is mapped through the song's `syncPoints` by alphaTab.
 - **Lyrics** follow the parked position (both the ticker and the lyrics
   view are position-driven); starting before the first lyric shows the
-  usual placeholder until the first syllable.
+  usual placeholder until the first syllable. Once a syllable has been
+  sung, the placeholder doesn't come back: parking before the first lyric
+  moves the ticker to that bar (Playback View, "Empty bars center").
 
 Mechanics: the server holds the marker as a bar and can't map it to a tick
 (it never parses the `.gp`), so the host's client does, once its engine is
@@ -1117,7 +1119,13 @@ identically regardless of which one they're on:
   when markers are shown) until the next syllable starts, which centers
   as usual. A bar whose first syllable starts later in the bar doesn't
   move the strip. This applies whether or not
-  the measure markers are shown.
+  the measure markers are shown. A position **before the first
+  syllable**, once it has been sung (a Stop parking at bar 1, or a
+  click-to-seek into the intro), is held the same way: the placeholder is
+  gone for good, so the strip puts that bar's marker on the anchor
+  (markers shown) or the boundary before the first word (owner report
+  2026-11-29: Stop, and a seek into a wordless intro, used to leave the
+  strip where playback had left it).
 
   **Scroll modes (`lyrics-ticker-scroll-modes`, 2026-11-27)**: two
   personal preferences (Settings › Lyrics, above) change how the strip
