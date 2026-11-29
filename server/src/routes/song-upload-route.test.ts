@@ -19,8 +19,10 @@ vi.mock('@sync-tab-scroll/pipeline', async (importActual) => ({
   recordConsent: recordConsentMock,
 }));
 
-function startServer(overrides: Partial<SongUploadRouteOptions> & { store: AccountStore; catalogRoot: string }) {
-  const handler = createSongUploadRequestHandler(overrides);
+/** Mounts the routes on a throwaway server. `store` becomes the context's account store unless the test passes its own `ctx`. */
+function startServer(overrides: Partial<Omit<SongUploadRouteOptions, 'ctx'>> & { store: AccountStore; catalogRoot: string; ctx?: HandlerContext }) {
+  const { store, ctx = makeTestContext({ accountStore: store }), ...rest } = overrides;
+  const handler = createSongUploadRequestHandler({ ...rest, ctx } as SongUploadRouteOptions);
   const server = http.createServer((req, res) => {
     if (handler(req, res)) return;
     res.writeHead(404).end();
@@ -268,12 +270,12 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
       fs.writeFileSync(path.join(songDir, 'song.gp'), '');
     });
 
-    const ctx: HandlerContext = makeTestContext({ catalogStore: CatalogStore.fromDisk(catalogRoot) });
+    const ctx: HandlerContext = makeTestContext({ accountStore: ownerStore(), catalogStore: CatalogStore.fromDisk(catalogRoot) });
     const broadcasts: unknown[] = [];
     ctx.sessionStore.create('host-1');
     ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));
 
-    srv = startServer({ store: ownerStore(), catalogRoot, ctx });
+    srv = startServer({ store: ctx.accountStore, catalogRoot, ctx });
 
     const res = await fetch(`${srv.base}/catalogues/kinda-bad/songs?artist=A&title=B&submitterName=S`, {
       method: 'POST',

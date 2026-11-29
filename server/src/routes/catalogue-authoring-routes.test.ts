@@ -6,10 +6,14 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NullAccountStore } from '../accounts/null-store.js';
 import type { AccountStore } from '../accounts/store.js';
+import type { HandlerContext } from '../context.js';
+import { makeTestContext } from '../test-context.js';
 import { createCatalogueAuthoringRequestHandler, type CatalogueAuthoringRouteOptions } from './catalogue-authoring-routes.js';
 
-function startServer(overrides: Partial<CatalogueAuthoringRouteOptions> & { store: AccountStore; catalogRoot: string }) {
-  const handler = createCatalogueAuthoringRequestHandler(overrides as CatalogueAuthoringRouteOptions);
+/** Mounts the routes on a throwaway server. `store` becomes the context's account store unless the test passes its own `ctx`. */
+function startServer(overrides: Partial<Omit<CatalogueAuthoringRouteOptions, 'ctx'>> & { store: AccountStore; catalogRoot: string; ctx?: HandlerContext }) {
+  const { store, ctx = makeTestContext({ accountStore: store }), ...rest } = overrides;
+  const handler = createCatalogueAuthoringRequestHandler({ ...rest, ctx } as CatalogueAuthoringRouteOptions);
   const server = http.createServer((req, res) => {
     if (handler(req, res)) return;
     res.writeHead(404).end();

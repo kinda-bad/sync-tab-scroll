@@ -53,19 +53,15 @@ export function createServer(config: ServerConfig): http.Server {
   // "Upload trust surface") — mounted after auth (it resolves the session
   // cookie itself via the same seam) and before the catalog/static/404 chain.
   const songUploadHandler = createSongUploadRequestHandler({
-    store: accountStore,
-    catalogRoot: config.catalogRoot,
     ctx,
-    requireSongConsent: config.requireSongConsent,
+    catalogRoot: config.catalogRoot,
     songUploadEnabled: config.songUploadEnabled,
   });
   // T012/T016/T017 — create-catalogue + invite generate/redeem. Mounted
   // alongside the upload trust surface, same auth seam and position in the chain.
   const catalogueAuthoringHandler = createCatalogueAuthoringRequestHandler({
-    store: accountStore,
-    catalogRoot: config.catalogRoot,
     ctx,
-    requireSongConsent: config.requireSongConsent,
+    catalogRoot: config.catalogRoot,
     sessionCookieSecret: config.account.sessionCookieSecret,
   });
   const catalogHandler = createCatalogRequestHandler(config.catalogRoot);

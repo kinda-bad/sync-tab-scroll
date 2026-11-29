@@ -3,7 +3,6 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extractLyrics, recordConsent, resolveUnder } from '@sync-tab-scroll/pipeline';
-import type { AccountStore } from '../accounts/store.js';
 import { rescanAndBroadcastCatalog } from '../song-catalog/authoring-rescan.js';
 import type { HandlerContext } from '../context.js';
 import { fail, json, requireOwner } from './http-util.js';
@@ -25,12 +24,10 @@ const DEFAULT_MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MiB
 const DEFAULT_PARSE_TIMEOUT_MS = 30_000;
 
 export interface SongUploadRouteOptions {
-  store: AccountStore;
+  /** The shared server context: its account store backs the owner gate, and its catalog store is rescanned after an upload lands. */
+  ctx: HandlerContext;
   /** The LIVE catalog root — staging never writes here until a validated result is moved in. */
   catalogRoot: string;
-  /** Present in production; omitted only by the T008-scoped auth-gate tests, which never reach the file-handling path. */
-  ctx?: HandlerContext;
-  requireSongConsent?: boolean;
   maxUploadBytes?: number;
   parseTimeoutMs?: number;
   /** T014: gates this route's availability (default true — see config.ts's `songUploadEnabled`). `false` makes every request 503, before the auth/ownership checks even run. */
@@ -172,10 +169,8 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<{ ok: true; va
  */
 export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (req: IncomingMessage, res: ServerResponse) => boolean {
   const {
-    store,
-    catalogRoot,
     ctx,
-    requireSongConsent = false,
+    catalogRoot,
     maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
     parseTimeoutMs = DEFAULT_PARSE_TIMEOUT_MS,
     songUploadEnabled = true,
@@ -192,7 +187,7 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
     }
 
     // 401/403 drain any body the client sends anyway.
-    if (!(await requireOwner(store, req, res, catalogueId))) return;
+    if (!(await requireOwner(ctx.accountStore, req, res, catalogueId))) return;
 
     // F002 / constitution IX: the URL's catalogue id decides where the song
     // is written, so it must name an existing catalogue directory. Checked
@@ -287,7 +282,7 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
       // discarded/staged-only upload never gets a consent record either.
       recordConsent(catalogueDir, songSlug, submitterName);
 
-      if (ctx) rescanAndBroadcastCatalog(ctx);
+      rescanAndBroadcastCatalog(ctx);
 
       json(res, 200, { ok: true, songId: songSlug });
     } catch (err) {
