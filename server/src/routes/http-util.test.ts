@@ -1,8 +1,8 @@
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NullAccountStore } from './accounts/null-store.js';
-import type { AccountStore } from './accounts/store.js';
+import { NullAccountStore } from '../accounts/null-store.js';
+import type { AccountStore } from '../accounts/store.js';
 import { fail, json, readJsonBody, requireOwner } from './http-util.js';
 
 function startServer(handler: (req: http.IncomingMessage, res: http.ServerResponse) => void) {

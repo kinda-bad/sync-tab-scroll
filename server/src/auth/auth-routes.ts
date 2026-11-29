@@ -4,6 +4,7 @@ import type { AccountStore } from '../accounts/store.js';
 import {
   AUTH_TX_COOKIE,
   SESSION_COOKIE,
+  authCookieOptions,
   clearCookie,
   parseCookies,
   serializeCookie,
@@ -12,8 +13,9 @@ import {
 } from './cookies.js';
 import { constantTimeEqual, createAuthorizationParams } from './oauth-helpers.js';
 import { SESSION_TTL_MS, resolveAuth } from './session.js';
-import type { OAuthProviderName, OAuthProviderRegistry } from './providers.js';
-import { fail as failRoute, json } from '../http-util.js';
+import type { OAuthProvider } from '@sync-tab-scroll/shared';
+import type { OAuthProviderRegistry } from './providers.js';
+import { fail as failRoute, json } from '../routes/http-util.js';
 
 export interface AuthRouterOptions {
   store: AccountStore;
@@ -25,7 +27,7 @@ export interface AuthRouterOptions {
 
 /** Signed OAuth transaction carried in `sts_auth_tx` between `/login` and `/callback`. */
 interface AuthTransaction {
-  provider: OAuthProviderName;
+  provider: OAuthProvider;
   state: string;
   nonce: string;
   codeVerifier: string;
@@ -53,8 +55,7 @@ function redirect(res: ServerResponse, location: string, cookies: string[] = [])
  */
 export function createAuthRequestHandler(opts: AuthRouterOptions): (req: IncomingMessage, res: ServerResponse) => boolean {
   const { store, config, providers, songUploadEnabled = true } = opts;
-  const secure = config.publicBaseUrl.startsWith('https://');
-  const sessionCookieOpts = { httpOnly: true, secure: true, sameSite: 'Lax' as const, path: '/' };
+  const cookieOpts = authCookieOptions(config.publicBaseUrl);
 
   async function handleMe(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const sessionId = parseCookies(req.headers.cookie)[SESSION_COOKIE];
@@ -75,7 +76,7 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
     json(res, 200, { accountsEnabled: store.enabled, user: resolved?.user ?? null, ownedCatalogueIds, songUploadEnabled });
   }
 
-  async function handleLogin(provider: OAuthProviderName, res: ServerResponse): Promise<void> {
+  async function handleLogin(provider: OAuthProvider, res: ServerResponse): Promise<void> {
     const params = createAuthorizationParams();
     const redirectUri = `${config.publicBaseUrl}/auth/${provider}/callback`;
     const authorizeUrl = providers[provider].buildAuthorizeUrl({
@@ -86,17 +87,11 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
       redirectUri,
     });
     const tx: AuthTransaction = { provider, state: params.state, nonce: params.nonce, codeVerifier: params.codeVerifier };
-    const txCookie = serializeCookie(AUTH_TX_COOKIE, signValue(JSON.stringify(tx), config.sessionCookieSecret), {
-      httpOnly: true,
-      secure,
-      sameSite: 'Lax',
-      path: '/',
-      maxAgeSeconds: TX_TTL_SECONDS,
-    });
+    const txCookie = serializeCookie(AUTH_TX_COOKIE, signValue(JSON.stringify(tx), config.sessionCookieSecret), { ...cookieOpts, maxAgeSeconds: TX_TTL_SECONDS });
     redirect(res, authorizeUrl, [txCookie]);
   }
 
-  async function handleCallback(provider: OAuthProviderName, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+  async function handleCallback(provider: OAuthProvider, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     const home = `${config.publicBaseUrl}/`;
     const txRaw = parseCookies(req.headers.cookie)[AUTH_TX_COOKIE];
     const txJson = txRaw ? verifySignedValue(txRaw, config.sessionCookieSecret) : null;
@@ -149,7 +144,7 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
     const session = await store.createAuthSession({ userId: user.id, expiresAt: Date.now() + SESSION_TTL_MS });
     const cookies = [clearTx()];
     if (session) {
-      cookies.push(serializeCookie(SESSION_COOKIE, session.id, { ...sessionCookieOpts, maxAgeSeconds: Math.floor(SESSION_TTL_MS / 1000) }));
+      cookies.push(serializeCookie(SESSION_COOKIE, session.id, { ...cookieOpts, maxAgeSeconds: Math.floor(SESSION_TTL_MS / 1000) }));
     }
     redirect(res, home, cookies);
   }
@@ -157,11 +152,11 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
   async function handleLogout(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const sessionId = parseCookies(req.headers.cookie)[SESSION_COOKIE];
     if (sessionId) await store.revokeAuthSession(sessionId);
-    json(res, 200, { ok: true }, [clearCookie(SESSION_COOKIE, sessionCookieOpts)]);
+    json(res, 200, { ok: true }, [clearCookie(SESSION_COOKIE, cookieOpts)]);
   }
 
   function clearTx(): string {
-    return clearCookie(AUTH_TX_COOKIE, { httpOnly: true, secure, sameSite: 'Lax', path: '/' });
+    return clearCookie(AUTH_TX_COOKIE, cookieOpts);
   }
 
   const fail = (res: ServerResponse, err: unknown) => failRoute(res, err, 'auth');
@@ -187,7 +182,7 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
       }
       const m = path.match(AUTH_ROUTE);
       if (m) {
-        const provider = m[1] as OAuthProviderName;
+        const provider = m[1] as OAuthProvider;
         const action = m[2];
         const run = action === 'login' ? handleLogin(provider, res) : handleCallback(provider, req, res, url);
         run.catch((err) => fail(res, err));

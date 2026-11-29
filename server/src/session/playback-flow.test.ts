@@ -1,15 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { ReadinessStatus, ServerMessage } from '@sync-tab-scroll/shared';
-import { NullAccountStore } from './accounts/null-store.js';
-import { SessionStore } from './session-store.js';
-import { ConnectionRegistry } from './connections.js';
-import type { HandlerContext } from './handlers/context.js';
-import { handlePlaybackControl } from './handlers/playback-control.js';
-import { handleStartConfirmationAnswer } from './handlers/start-confirmation-answer.js';
-import { handleReadySet } from './handlers/ready-set.js';
+import type { HandlerContext } from '../context.js';
+import { handlePlaybackControl } from '../handlers/playback-control.js';
+import { handleStartConfirmationAnswer } from '../handlers/start-confirmation-answer.js';
+import { handleReadySet } from '../handlers/ready-set.js';
 import { handleDisconnect } from './disconnect.js';
+import { runStartFlow, runStopFlow } from './playback-flow.js';
+import { makeTestContext } from '../test-context.js';
 
+// playback-flow.ts owns the start and stop transitions and the start
+// negotiation's resolution; these tests drive them through the handlers that
+// call them.
+//
 // Start negotiation (T004, infrastructure.md Start Negotiation): a host
 // `start` while any CONNECTED participant isn't `ready` is held behind a
 // confirmation exchange; the happy path (everyone ready) starts exactly as
@@ -27,7 +30,7 @@ function types(received: ServerMessage[]): string[] {
 }
 
 function setup(participants: { id: string; role: 'host' | 'member'; readiness: ReadinessStatus; connected?: boolean }[]) {
-  const ctx: HandlerContext = { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues: [], songs: [] } };
+  const ctx: HandlerContext = makeTestContext();
   const session = ctx.sessionStore.create(participants.find((p) => p.role === 'host')!.id);
   const sockets = new Map<string, { socket: WebSocket; received: ServerMessage[] }>();
   for (const p of participants) {
@@ -205,5 +208,38 @@ describe('start negotiation', () => {
 
     expect(session.playbackState.status).toBe('stopped');
     expect(types(sockets.get('host-1')!.received)).toContain('error');
+  });
+});
+
+describe('runStartFlow / runStopFlow', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('runStartFlow sets running, clears the lobby cursor and Spotlight, and stamps serverTimestamp', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(5_000);
+    const { session } = setup([{ id: 'h', role: 'host', readiness: 'ready' }]);
+    session.lobbyCursorTick = 480;
+    session.spotlightMode = true;
+    vi.setSystemTime(6_000);
+
+    runStartFlow(session);
+
+    expect(session.playbackState).toMatchObject({ status: 'running', serverTimestamp: 6_000 });
+    expect(session.lobbyCursorTick).toBeNull();
+    expect(session.spotlightMode).toBe(false);
+  });
+
+  it('runStopFlow sets stopped, rewinds to tick 0 and stamps serverTimestamp', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(5_000);
+    const { session } = setup([{ id: 'h', role: 'host', readiness: 'ready' }]);
+    session.playbackState = { ...session.playbackState, status: 'running', tickPosition: 9600 };
+    vi.setSystemTime(7_000);
+
+    runStopFlow(session);
+
+    expect(session.playbackState).toMatchObject({ status: 'stopped', tickPosition: 0, serverTimestamp: 7_000 });
   });
 });

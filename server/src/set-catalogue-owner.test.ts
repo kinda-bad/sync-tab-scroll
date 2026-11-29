@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { containerRuntimeAvailable, withTestDatabase } from './accounts/pg-test-container.js';
 import { PgAccountStore } from './accounts/pg-store.js';
-import { membershipDerivedUnlocks } from './membership-unlock.js';
-import type { LoadedCatalogue } from './catalog-loader.js';
+import { membershipDerivedUnlocks } from './session/membership-unlock.js';
+import type { LoadedCatalogue } from './song-catalog/catalog-loader.js';
 import { setCatalogueOwner } from './set-catalogue-owner.js';
 
 const KINDA_BAD: LoadedCatalogue = { id: 'kinda-bad', name: 'Kinda Bad', public: false, salt: 's', hash: 'h', epoch: 2 };

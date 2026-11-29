@@ -2,13 +2,12 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createCatalogue, resolveUnder } from '@sync-tab-scroll/pipeline';
-import type { AccountStore } from './accounts/store.js';
-import { resolveUserIdFromCookie } from './auth/session.js';
-import { signValue, verifySignedValue } from './auth/cookies.js';
-import { rescanAndBroadcastCatalog } from './authoring-rescan.js';
-import type { HandlerContext } from './handlers/context.js';
+import { resolveUserIdFromCookie } from '../auth/session.js';
+import { signValue, verifySignedValue } from '../auth/cookies.js';
+import { rescanAndBroadcastCatalog } from '../song-catalog/authoring-rescan.js';
+import type { HandlerContext } from '../context.js';
 import { fail as failRoute, json, readJsonBody, requireOwner } from './http-util.js';
-import { validateField, validateSlug } from './input-validation.js';
+import { validateField, validateSlug } from '../input-validation.js';
 
 // T008/T010: Phase 2 authoring field caps (implementation-time judgment,
 // following input-validation.ts's 64/256-char precedent — plan's Open
@@ -27,14 +26,22 @@ const OWNERS_ROUTE = /^\/catalogues\/([^/]+)\/owners$/;
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface CatalogueAuthoringRouteOptions {
-  store: AccountStore;
+  /** The shared server context: its account store backs auth and ownership, and its catalog store is rescanned after a create. */
+  ctx: HandlerContext;
   /** The LIVE catalog root — same directory `catalog-static.ts`/`catalog-loader.ts` already serve/scan. */
   catalogRoot: string;
-  /** Present in production; omitted only by narrowly-scoped tests that never reach the rescan/broadcast step. */
-  ctx?: HandlerContext;
-  requireSongConsent?: boolean;
   /** Signs/verifies invite tokens — the same secret `sts_auth_tx` already uses (auth/cookies.ts), no new secret to provision. */
   sessionCookieSecret: string;
+}
+
+/** Async existence check, so the request path never blocks on `fs.existsSync`. */
+async function pathExists(p: string): Promise<boolean> {
+  try {
+    await fs.promises.access(p);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 interface InviteTokenPayload {
@@ -52,7 +59,8 @@ interface InviteTokenPayload {
  * `GET /catalogues/:id/owners` (T018 — the co-owners roster, owner-only).
  */
 export function createCatalogueAuthoringRequestHandler(opts: CatalogueAuthoringRouteOptions): (req: IncomingMessage, res: ServerResponse) => boolean {
-  const { store, catalogRoot, ctx, requireSongConsent = false, sessionCookieSecret } = opts;
+  const { ctx, catalogRoot, sessionCookieSecret } = opts;
+  const store = ctx.accountStore;
 
   async function handleCreateCatalogue(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const userId = await resolveUserIdFromCookie(store, req.headers.cookie);
@@ -98,13 +106,13 @@ export function createCatalogueAuthoringRequestHandler(opts: CatalogueAuthoringR
       return;
     }
 
-    if (fs.existsSync(resolveUnder(catalogRoot, slug))) {
+    if (await pathExists(resolveUnder(catalogRoot, slug))) {
       json(res, 409, { error: `catalogue "${slug}" already exists` });
       return;
     }
 
     try {
-      createCatalogue(catalogRoot, slug, name, visibility, typeof key === 'string' ? key : undefined);
+      await createCatalogue(catalogRoot, slug, name, visibility, typeof key === 'string' ? key : undefined);
     } catch (err) {
       json(res, 400, { error: err instanceof Error ? err.message : 'failed to create catalogue' });
       return;
@@ -120,7 +128,7 @@ export function createCatalogueAuthoringRequestHandler(opts: CatalogueAuthoringR
     }
     await store.upsertMembership({ userId, catalogueId: slug, grantedVia: 'owner', keyEpoch: null });
 
-    if (ctx) rescanAndBroadcastCatalog(ctx, catalogRoot, requireSongConsent);
+    rescanAndBroadcastCatalog(ctx);
 
     json(res, 200, { ok: true, catalogueId: slug });
   }

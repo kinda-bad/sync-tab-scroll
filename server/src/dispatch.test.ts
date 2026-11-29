@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
-import { NullAccountStore } from './accounts/null-store.js';
-import { ConnectionRegistry } from './connections.js';
 import { dispatch } from './dispatch.js';
-import type { HandlerContext } from './handlers/context.js';
-import { SessionStore } from './session-store.js';
+import type { HandlerContext } from './context.js';
+import { makeTestContext } from './test-context.js';
 
 function setup() {
-  const ctx: HandlerContext = { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues: [], songs: [] } };
+  const ctx: HandlerContext = makeTestContext();
   const socket = { send: () => {} } as unknown as WebSocket;
   const sent: unknown[] = [];
   ctx.connections.send = (_socket, message) => {

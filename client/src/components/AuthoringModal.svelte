@@ -25,8 +25,8 @@
   let createError: string | null = null;
   let creating = false;
 
-  // T009: non-authoritative inline feedback mirroring server/src/catalogue-
-  // authoring-routes.ts's validateField caps — UX only, the actual
+  // T009: non-authoritative inline feedback mirroring server/src/routes/
+  // catalogue-authoring-routes.ts's validateField caps — UX only, the actual
   // enforcement is server-side.
   let slugError: string | null = null;
   let nameError: string | null = null;
@@ -90,8 +90,8 @@
   let songUploadState: SongUploadState = 'idle';
   let songUploadError: string | null = null;
 
-  // T011: non-authoritative inline feedback mirroring server/src/song-
-  // upload-route.ts's validateField caps — UX only.
+  // T011: non-authoritative inline feedback mirroring server/src/routes/
+  // song-upload-route.ts's validateField caps — UX only.
   let artistError: string | null = null;
   let titleError: string | null = null;
   let submitterNameError: string | null = null;

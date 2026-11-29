@@ -3,11 +3,9 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ServerMessage } from '@sync-tab-scroll/shared';
-import { SessionStore } from './session-store.js';
-import { ConnectionRegistry } from './connections.js';
-import { NullAccountStore } from './accounts/null-store.js';
-import type { HandlerContext } from './handlers/context.js';
-import { loadCatalog } from './catalog-loader.js';
+import type { HandlerContext } from '../context.js';
+import { makeTestContext } from '../test-context.js';
+import { CatalogStore } from './catalog-store.js';
 import { rescanAndBroadcastCatalog } from './authoring-rescan.js';
 
 let catalogRoot: string;
@@ -30,27 +28,22 @@ function writeSong(dirName: string) {
   fs.writeFileSync(path.join(songDir, 'song.gp'), '');
 }
 
-function makeCtx(): HandlerContext {
-  return {
-    sessionStore: new SessionStore(),
-    connections: new ConnectionRegistry(),
-    accountStore: new NullAccountStore(),
-    catalog: loadCatalog(catalogRoot),
-  };
+function makeCtx(requireSongConsent = false): HandlerContext {
+  return makeTestContext({ catalogStore: CatalogStore.fromDisk(catalogRoot, requireSongConsent) });
 }
 
 describe('rescanAndBroadcastCatalog (T005)', () => {
-  it('reassigns ctx.catalog and re-broadcasts `catalog` to a session whose visible set grew', () => {
+  it('rescans the catalog store and re-broadcasts `catalog` to a session whose visible set grew', () => {
     const ctx = makeCtx();
     const session = ctx.sessionStore.create('host-1');
     const broadcasts: ServerMessage[] = [];
     ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));
 
-    writeSong('creep'); // added to the filesystem AFTER ctx.catalog was built
+    writeSong('creep'); // added to the filesystem AFTER the store's first scan
 
-    rescanAndBroadcastCatalog(ctx, catalogRoot);
+    rescanAndBroadcastCatalog(ctx);
 
-    expect(ctx.catalog.songs.map((s) => s.id)).toEqual(['creep']);
+    expect(ctx.catalogStore.get().songs.map((s) => s.id)).toEqual(['creep']);
     expect(broadcasts).toHaveLength(1);
     expect(broadcasts[0]).toMatchObject({ type: 'catalog' });
     expect((broadcasts[0] as { songs: { id: string }[] }).songs.map((s) => s.id)).toEqual(['creep']);
@@ -63,20 +56,20 @@ describe('rescanAndBroadcastCatalog (T005)', () => {
     const broadcasts: ServerMessage[] = [];
     ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));
 
-    rescanAndBroadcastCatalog(ctx, catalogRoot); // re-scan finds the same songs
+    rescanAndBroadcastCatalog(ctx); // re-scan finds the same songs
 
     expect(broadcasts).toEqual([]);
   });
 
-  it('threads requireSongConsent through to the re-scan', () => {
-    const ctx = makeCtx();
+  it("rescans with the store's requireSongConsent setting", () => {
+    const ctx = makeCtx(true);
     ctx.sessionStore.create('host-1');
     ctx.connections.broadcast = () => {};
 
     writeSong('creep'); // no consent record written
 
-    rescanAndBroadcastCatalog(ctx, catalogRoot, true);
+    rescanAndBroadcastCatalog(ctx);
 
-    expect(ctx.catalog.songs).toEqual([]); // dropped — requireSongConsent enabled
+    expect(ctx.catalogStore.get().songs).toEqual([]); // dropped — requireSongConsent enabled
   });
 });

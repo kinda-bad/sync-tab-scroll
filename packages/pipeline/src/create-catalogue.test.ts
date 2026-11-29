@@ -17,13 +17,13 @@ afterEach(() => {
 
 describe('createCatalogue', () => {
   // F001 / constitution IX: the slug names a directory under catalogRoot.
-  it.each(['../x', 'a/b', 'My Band', 'default', ''])('refuses the slug %j and creates nothing', (slug) => {
-    expect(() => createCatalogue(catalogRoot, slug, 'Name', 'public')).toThrow(/slug/i);
+  it.each(['../x', 'a/b', 'My Band', 'default', ''])('refuses the slug %j and creates nothing', async (slug) => {
+    await expect(createCatalogue(catalogRoot, slug, 'Name', 'public')).rejects.toThrow(/slug/i);
     expect(fs.readdirSync(catalogRoot)).toEqual([]);
   });
 
-  it('writes a catalogue.json with name, salt, and a scrypt hash of the key for a private catalogue', () => {
-    createCatalogue(catalogRoot, 'premium-pack', 'Premium Pack', 'private', 's3cr3t');
+  it('writes a catalogue.json with name, salt, and a scrypt hash of the key for a private catalogue', async () => {
+    await createCatalogue(catalogRoot, 'premium-pack', 'Premium Pack', 'private', 's3cr3t');
 
     const record = JSON.parse(fs.readFileSync(path.join(catalogRoot, 'premium-pack', 'catalogue.json'), 'utf8'));
     expect(record.name).toBe('Premium Pack');
@@ -34,9 +34,9 @@ describe('createCatalogue', () => {
     expect(record.hash).toBe(expected);
   });
 
-  it('generates a distinct random salt per catalogue', () => {
-    createCatalogue(catalogRoot, 'pack-a', 'Pack A', 'private', 'key');
-    createCatalogue(catalogRoot, 'pack-b', 'Pack B', 'private', 'key');
+  it('generates a distinct random salt per catalogue', async () => {
+    await createCatalogue(catalogRoot, 'pack-a', 'Pack A', 'private', 'key');
+    await createCatalogue(catalogRoot, 'pack-b', 'Pack B', 'private', 'key');
 
     const a = JSON.parse(fs.readFileSync(path.join(catalogRoot, 'pack-a', 'catalogue.json'), 'utf8'));
     const b = JSON.parse(fs.readFileSync(path.join(catalogRoot, 'pack-b', 'catalogue.json'), 'utf8'));
@@ -44,26 +44,27 @@ describe('createCatalogue', () => {
     expect(a.hash).not.toBe(b.hash);
   });
 
-  it('creates the directory but writes no catalogue.json for a public catalogue', () => {
-    createCatalogue(catalogRoot, 'free-pack', 'Free Pack', 'public');
+  it('creates the directory but writes no catalogue.json for a public catalogue', async () => {
+    await createCatalogue(catalogRoot, 'free-pack', 'Free Pack', 'public');
 
     expect(fs.existsSync(path.join(catalogRoot, 'free-pack'))).toBe(true);
     expect(fs.existsSync(path.join(catalogRoot, 'free-pack', 'catalogue.json'))).toBe(false);
   });
 
-  it('throws when a private catalogue is requested without a key', () => {
-    expect(() => createCatalogue(catalogRoot, 'premium-pack', 'Premium Pack', 'private')).toThrow();
+  it('rejects when a private catalogue is requested without a key, creating no directory', async () => {
+    await expect(createCatalogue(catalogRoot, 'premium-pack', 'Premium Pack', 'private')).rejects.toThrow();
+    expect(fs.readdirSync(catalogRoot)).toEqual([]);
   });
 
-  it('writes epoch 1 on a new private catalogue (datamodel.md Activation Key epoch, T012)', () => {
-    createCatalogue(catalogRoot, 'premium-pack', 'Premium Pack', 'private', 's3cr3t');
+  it('writes epoch 1 on a new private catalogue (datamodel.md Activation Key epoch, T012)', async () => {
+    await createCatalogue(catalogRoot, 'premium-pack', 'Premium Pack', 'private', 's3cr3t');
     const record = JSON.parse(fs.readFileSync(path.join(catalogRoot, 'premium-pack', 'catalogue.json'), 'utf8'));
     expect(record.epoch).toBe(1);
   });
 
   describe('rotateCatalogueKey (T012 — key rotation bumps epoch + regenerates salt/hash)', () => {
-    it('increments epoch and regenerates salt/hash for the new key', () => {
-      createCatalogue(catalogRoot, 'premium-pack', 'Premium Pack', 'private', 'old-key');
+    it('increments epoch and regenerates salt/hash for the new key', async () => {
+      await createCatalogue(catalogRoot, 'premium-pack', 'Premium Pack', 'private', 'old-key');
       const before = JSON.parse(fs.readFileSync(path.join(catalogRoot, 'premium-pack', 'catalogue.json'), 'utf8'));
 
       rotateCatalogueKey(catalogRoot, 'premium-pack', 'new-key');
@@ -92,8 +93,8 @@ describe('createCatalogue', () => {
       expect(after.epoch).toBe(2);
     });
 
-    it('throws for a non-existent or public catalogue (nothing to rotate)', () => {
-      createCatalogue(catalogRoot, 'free-pack', 'Free Pack', 'public');
+    it('throws for a non-existent or public catalogue (nothing to rotate)', async () => {
+      await createCatalogue(catalogRoot, 'free-pack', 'Free Pack', 'public');
       expect(() => rotateCatalogueKey(catalogRoot, 'free-pack', 'k')).toThrow();
       expect(() => rotateCatalogueKey(catalogRoot, 'missing', 'k')).toThrow();
     });

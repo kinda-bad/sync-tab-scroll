@@ -4,13 +4,12 @@ import * as path from 'node:path';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NullAccountStore } from './accounts/null-store.js';
-import type { AccountStore } from './accounts/store.js';
-import { SessionStore } from './session-store.js';
-import { ConnectionRegistry } from './connections.js';
-import type { HandlerContext } from './handlers/context.js';
-import { loadCatalog } from './catalog-loader.js';
+import { NullAccountStore } from '../accounts/null-store.js';
+import type { AccountStore } from '../accounts/store.js';
+import type { HandlerContext } from '../context.js';
+import { CatalogStore } from '../song-catalog/catalog-store.js';
 import { createSongUploadRequestHandler, type SongUploadRouteOptions } from './song-upload-route.js';
+import { makeTestContext } from '../test-context.js';
 
 const extractLyricsMock = vi.hoisted(() => vi.fn());
 const recordConsentMock = vi.hoisted(() => vi.fn());
@@ -20,8 +19,10 @@ vi.mock('@sync-tab-scroll/pipeline', async (importActual) => ({
   recordConsent: recordConsentMock,
 }));
 
-function startServer(overrides: Partial<SongUploadRouteOptions> & { store: AccountStore; catalogRoot: string }) {
-  const handler = createSongUploadRequestHandler(overrides);
+/** Mounts the routes on a throwaway server. `store` becomes the context's account store unless the test passes its own `ctx`. */
+function startServer(overrides: Partial<Omit<SongUploadRouteOptions, 'ctx'>> & { store: AccountStore; catalogRoot: string; ctx?: HandlerContext }) {
+  const { store, ctx = makeTestContext({ accountStore: store }), ...rest } = overrides;
+  const handler = createSongUploadRequestHandler({ ...rest, ctx } as SongUploadRouteOptions);
   const server = http.createServer((req, res) => {
     if (handler(req, res)) return;
     res.writeHead(404).end();
@@ -269,12 +270,12 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
       fs.writeFileSync(path.join(songDir, 'song.gp'), '');
     });
 
-    const ctx: HandlerContext = { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: loadCatalog(catalogRoot) };
+    const ctx: HandlerContext = makeTestContext({ accountStore: ownerStore(), catalogStore: CatalogStore.fromDisk(catalogRoot) });
     const broadcasts: unknown[] = [];
     ctx.sessionStore.create('host-1');
     ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));
 
-    srv = startServer({ store: ownerStore(), catalogRoot, ctx });
+    srv = startServer({ store: ctx.accountStore, catalogRoot, ctx });
 
     const res = await fetch(`${srv.base}/catalogues/kinda-bad/songs?artist=A&title=B&submitterName=S`, {
       method: 'POST',
@@ -288,7 +289,7 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
     expect(fs.existsSync(path.join(catalogRoot, 'kinda-bad', 'a-b', 'meta.json'))).toBe(true);
     expect(fs.existsSync(path.join(catalogRoot, 'a-b'))).toBe(false);
     expect(broadcasts.some((m) => (m as { type: string }).type === 'catalog')).toBe(true);
-    expect(ctx.catalog.songs.find((s) => s.id === 'a-b')?.catalogueId).toBe('kinda-bad');
+    expect(ctx.catalogStore.get().songs.find((s) => s.id === 'a-b')?.catalogueId).toBe('kinda-bad');
     // T015: writes a Consent Record using the same shared writer the CLI's
     // record-consent uses — into the LIVE directory, after the move.
     expect(recordConsentMock).toHaveBeenCalledWith(path.join(catalogRoot, 'kinda-bad'), 'a-b', 'S');

@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { ServerMessage } from '@sync-tab-scroll/shared';
-import { SessionStore } from './session-store.js';
-import { ConnectionRegistry } from './connections.js';
-import { NullAccountStore } from './accounts/null-store.js';
-import type { HandlerContext } from './handlers/context.js';
-import type { LoadedCatalog, LoadedCatalogue } from './catalog-loader.js';
+import { NullAccountStore } from '../accounts/null-store.js';
+import type { HandlerContext } from '../context.js';
+import type { LoadedCatalog, LoadedCatalogue } from '../song-catalog/catalog-loader.js';
 import { resolveOwnedCatalogueIds, sendOwnerVisibleCatalog } from './owner-visibility.js';
+import { makeTestContext } from '../test-context.js';
 
 const CATALOGUES: LoadedCatalogue[] = [
   { id: 'default', name: 'default', public: true },
@@ -19,7 +18,7 @@ function ctxWithOwnerships(catalogueIds: string[]) {
     catalogueIds.map((catalogueId) => ({ id: 'o', catalogueId, ownerId, createdAt: 0 })),
   );
   const catalog: LoadedCatalog = { catalogues: CATALOGUES, songs: [] };
-  const ctx = { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: store, catalog } satisfies HandlerContext;
+  const ctx = makeTestContext({ accountStore: store, catalog });
   return ctx;
 }
 

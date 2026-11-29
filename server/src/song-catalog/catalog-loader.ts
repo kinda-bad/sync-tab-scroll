@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { CatalogPart, CatalogSong, Catalogue, FlatSyncPoint, PassLyricRawLine, Session } from '@sync-tab-scroll/shared';
+import type { CatalogPart, CatalogSong, Catalogue, FlatSyncPoint, PassLyricRawLine } from '@sync-tab-scroll/shared';
+import type { CatalogueRecord } from '@sync-tab-scroll/pipeline';
 import { hasConsent } from './consent.js';
 
 const DEFAULT_CATALOGUE_ID = 'default';
@@ -44,22 +45,13 @@ function readDefaultStartBar(meta: SongMeta, relPath: string): number | undefine
   return undefined;
 }
 
-/** On-disk `catalogue.json` shape (datamodel.md Catalogue Activation Key) — the raw key material for a private catalogue. */
-interface CatalogueRecord {
-  name: string;
-  salt: string;
-  hash: string;
-  /** Monotonic key generation (datamodel.md); absent ⇒ treated as `1` (pre-epoch records). */
-  epoch?: number;
-}
-
 /**
  * A catalogue as held in server memory: the client-safe `Catalogue`
  * (id/name/public) plus, for a private catalogue, the raw `salt`/`hash`
  * key material used to verify `catalogue-unlock` attempts server-side, and the
  * activation-key `epoch` (datamodel.md; §13 S5) a persisted `CatalogueMembership`
  * must match to still grant access. `salt`/`hash`/`epoch` are never sent to any
- * client — `visibleCatalog` strips them before delivery.
+ * client — `visibleCatalog` (visible-catalog.ts) strips them before delivery.
  */
 export interface LoadedCatalogue extends Catalogue {
   salt?: string;
@@ -68,10 +60,14 @@ export interface LoadedCatalogue extends Catalogue {
   epoch?: number;
 }
 
-/** What `loadCatalog` returns: the server-global catalogue list plus every loaded song, catalogue-tagged. */
+/**
+ * What `loadCatalog` returns: the server-global catalogue list plus every
+ * loaded song, catalogue-tagged. Read-only: `CatalogStore` holds the one
+ * current scan and replaces it whole on a rescan, so nothing edits it in place.
+ */
 export interface LoadedCatalog {
-  catalogues: LoadedCatalogue[];
-  songs: CatalogSong[];
+  readonly catalogues: readonly Readonly<LoadedCatalogue>[];
+  readonly songs: readonly CatalogSong[];
 }
 
 /**
@@ -165,7 +161,7 @@ function tryLoadSong(catalogRoot: string, relPath: string, catalogueId: string, 
 }
 
 /**
- * Scans `CATALOG_ROOT` at server startup and builds the server-global
+ * Scans `CATALOG_ROOT` (at startup and on each `CatalogStore.rescan()`) and builds the server-global
  * catalogue set: a list of `Catalogue`s and every song tagged with its
  * `catalogueId`. Two directory layouts are supported, distinguished by
  * marker files rather than names (datamodel.md, infrastructure.md Song
@@ -251,56 +247,6 @@ export function loadCatalog(catalogRoot: string, requireSongConsent = false): Lo
   if (hasDefaultSong) {
     catalogues.unshift({ id: DEFAULT_CATALOGUE_ID, name: DEFAULT_CATALOGUE_ID, public: true });
   }
-
-  return { catalogues, songs };
-}
-
-/**
- * Re-scans `catalogRoot` and reassigns `ctx.catalog` in place (Phase 2 in-app
- * authoring; infrastructure.md "Mutation model"). `HandlerContext.catalog` is
- * built once at `createServer()` at boot; this is what makes it mutable at
- * runtime — called after a successful authoring write (T005) so the in-memory
- * catalog is a **store**, not a build-once snapshot. No behavior change beyond
- * that: this task only makes the re-scan re-invokable post-startup.
- */
-export function rescanCatalog(ctx: { catalog: LoadedCatalog }, catalogRoot: string, requireSongConsent = false): void {
-  ctx.catalog = loadCatalog(catalogRoot, requireSongConsent);
-}
-
-/**
- * Filters the server-global catalogue set down to what a single session may
- * actually receive (infrastructure.md Song Catalog Delivery). A **locked,
- * not-yet-unlocked** private catalogue is withheld **entirely** — not only its
- * songs but its metadata (`id`/`name`) too — so the client never learns it
- * exists (that's what makes the picker hide it, and it's why a `catalogue-unlock`
- * carries only a key, never an id). A public catalogue, and a private catalogue
- * this session has already unlocked, are included; the raw `salt`/`hash` are
- * always stripped, never reaching a client.
- *
- * `ownedCatalogueIds` (Phase 2 in-app authoring; infrastructure.md "Per-user
- * visibility") is the third parameter datamodel.md/infrastructure.md describe
- * as `visibleCatalog(catalog, session, userId)`: a catalogue the requesting
- * participant owns (`CatalogueOwnership`, looked up via the `ownerId` index) is
- * visible to *them* even before anyone has unlocked it. `visibleCatalog` itself
- * stays a pure, synchronous filter — callers resolve `userId`'s owned catalogue
- * ids via `ctx.accountStore.getOwnershipsByOwner(userId)` first (async, same
- * pre-resolve-then-filter shape `membershipDerivedUnlocks` already uses for
- * `unlockedCatalogueIds`) and pass the resulting array in here.
- */
-export function visibleCatalog(
-  catalog: LoadedCatalog,
-  session: Pick<Session, 'unlockedCatalogueIds'>,
-  ownedCatalogueIds: string[] = [],
-): { catalogues: Catalogue[]; songs: CatalogSong[] } {
-  const unlocked = new Set(session.unlockedCatalogueIds);
-  const owned = new Set(ownedCatalogueIds);
-  const isVisible = (c: LoadedCatalogue): boolean => c.public || unlocked.has(c.id) || owned.has(c.id);
-
-  const catalogues: Catalogue[] = catalog.catalogues
-    .filter(isVisible)
-    .map(({ id, name, public: isPublic }) => ({ id, name, public: isPublic }));
-  const visibleIds = new Set(catalogues.map((c) => c.id));
-  const songs = catalog.songs.filter((s) => visibleIds.has(s.catalogueId));
 
   return { catalogues, songs };
 }

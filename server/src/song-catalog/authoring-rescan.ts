@@ -1,9 +1,9 @@
-import type { HandlerContext } from './handlers/context.js';
-import { rescanCatalog, visibleCatalog } from './catalog-loader.js';
+import type { HandlerContext } from '../context.js';
+import { visibleCatalog } from './visible-catalog.js';
 
 /**
  * Called after a successful in-app authoring write (Phase 3's upload route;
- * infrastructure.md "Mutation model"): re-scans `catalogRoot` and re-broadcasts
+ * infrastructure.md "Mutation model"): re-scans the catalog store and re-broadcasts
  * a fresh `catalog` message to every live session whose visible set actually
  * changed — reusing the exact `{ type: 'catalog', ...visibleCatalog(...) }`
  * broadcast shape `catalogue-unlock`/membership-unlock already use when a
@@ -12,14 +12,14 @@ import { rescanCatalog, visibleCatalog } from './catalog-loader.js';
  * per-recipient concern handled separately, owner-visibility.ts) so the
  * before/after comparison is meaningful.
  */
-export function rescanAndBroadcastCatalog(ctx: HandlerContext, catalogRoot: string, requireSongConsent = false): void {
-  const before = new Map(ctx.sessionStore.all().map((session) => [session.code, visibleCatalog(ctx.catalog, session)]));
+export function rescanAndBroadcastCatalog(ctx: HandlerContext): void {
+  const before = new Map(ctx.sessionStore.all().map((session) => [session.code, visibleCatalog(ctx.catalogStore.get(), session)]));
 
-  rescanCatalog(ctx, catalogRoot, requireSongConsent);
+  ctx.catalogStore.rescan();
 
   for (const session of ctx.sessionStore.all()) {
     const previous = before.get(session.code);
-    const next = visibleCatalog(ctx.catalog, session);
+    const next = visibleCatalog(ctx.catalogStore.get(), session);
     const unchanged =
       previous &&
       sameIds(

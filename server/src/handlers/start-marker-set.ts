@@ -1,6 +1,8 @@
 import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './context.js';
+import { broadcastSessionState } from '../session/session-broadcast.js';
+import type { HandlerContext } from '../context.js';
+import { withHostSession } from './with-session.js';
 
 /**
  * Host-only start marker (ui.md "Start marker", per-song-default-start-point) —
@@ -13,26 +15,18 @@ import type { HandlerContext } from './context.js';
  * marker and seeks to it (playback-engine.ts).
  */
 export function handleStartMarkerSet(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'start-marker-set' }>): void {
-  const conn = ctx.connections.get(socket);
-  if (!conn) return;
-  const session = ctx.sessionStore.get(conn.sessionCode);
-  if (!session) return;
+  withHostSession(ctx, socket, 'Only the host can set the start marker', (session) => {
+    const { bar } = message;
+    if (bar !== null && !(Number.isInteger(bar) && bar >= 1)) {
+      ctx.connections.send(socket, { type: 'error', message: 'Start marker must be a bar number (1 or more)' });
+      return;
+    }
 
-  if (session.hostId !== conn.participantId) {
-    ctx.connections.send(socket, { type: 'error', message: 'Only the host can set the start marker' });
-    return;
-  }
-
-  const { bar } = message;
-  if (bar !== null && !(Number.isInteger(bar) && bar >= 1)) {
-    ctx.connections.send(socket, { type: 'error', message: 'Start marker must be a bar number (1 or more)' });
-    return;
-  }
-
-  session.startMarkerBar = bar;
-  if (bar === null && session.playbackState.status === 'stopped') {
-    session.playbackState.tickPosition = 0;
-    session.playbackState.serverTimestamp = Date.now();
-  }
-  ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
+    session.startMarkerBar = bar;
+    if (bar === null && session.playbackState.status === 'stopped') {
+      session.playbackState.tickPosition = 0;
+      session.playbackState.serverTimestamp = Date.now();
+    }
+    broadcastSessionState(ctx, session);
+  });
 }

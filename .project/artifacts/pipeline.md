@@ -364,10 +364,15 @@ mechanism where the existing shape already covers it). A small CLI,
 `<catalogue-slug>` must pass the shared slug allow-list
 (`isValidCatalogueSlug` in `packages/shared`: `^[a-z0-9-]+$`, at most 64
 characters, `default` reserved), and the directory must resolve under
-`<catalogRoot>` (`resolveUnder`); otherwise `createCatalogue` throws and
+`<catalogRoot>` (`resolveUnder`); otherwise `createCatalogue` rejects and
 writes nothing (constitution IX; feedback-code-audit-2026-11-28-0502 F001).
 `rotate` checks containment only, so a catalogue named before the allow-list
 can still have its key rotated.
+
+`createCatalogue` is async (async `scrypt` and `fs`), since the server's
+`POST /catalogues` route also calls it in its request path. The record's shape
+is the exported `CatalogueRecord` type, which the server's catalog loader
+imports rather than redefining (constitution VI).
 
 Run once per catalogue, before `extract-lyrics`/`record-consent` are ever
 pointed at its subdirectory — creating the catalogue directory is a

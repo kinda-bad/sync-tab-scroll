@@ -1,5 +1,6 @@
 import type { Session } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './handlers/context.js';
+import { broadcastSessionState } from './session-broadcast.js';
+import type { HandlerContext } from '../context.js';
 import { rederiveHostMembershipUnlocks } from './membership-unlock.js';
 
 /**
@@ -44,7 +45,7 @@ export function promoteNextHost(ctx: HandlerContext, code: string): void {
   const nextHost = candidates.reduce((longest, p) => (p.joinedAt < longest.joinedAt ? p : longest));
   transferHost(session, nextHost.id);
 
-  ctx.connections.broadcast(session.code, (selfParticipantId) => ({ type: 'session-state', session, selfParticipantId }));
+  broadcastSessionState(ctx, session);
 
   // Host changed → re-derive the membership-unlock slice from the NEW host's
   // memberships (§13 S4): a catalogue unlocked only by the departed host's

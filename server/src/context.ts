@@ -1,13 +1,18 @@
-import type { SessionStore } from '../session-store.js';
-import type { ConnectionRegistry } from '../connections.js';
-import type { LoadedCatalog } from '../catalog-loader.js';
-import type { AccountStore } from '../accounts/store.js';
+import type { SessionStore } from './session/session-store.js';
+import type { ConnectionRegistry } from './connections.js';
+import type { CatalogStore } from './song-catalog/catalog-store.js';
+import type { AccountStore } from './accounts/store.js';
 
 export interface HandlerContext {
   sessionStore: SessionStore;
   connections: ConnectionRegistry;
-  /** Server-global catalogue set (`{ catalogues, songs }`), loaded once at startup by `loadCatalog`. Per-session visibility filtering happens at send time via `visibleCatalog`. */
-  catalog: LoadedCatalog;
+  /**
+   * The server-global catalogue set (`{ catalogues, songs }`). Read it with
+   * `catalogStore.get()` when it's needed: an authoring write replaces it via
+   * `rescan()`. Per-session visibility filtering happens at send time via
+   * `visibleCatalog`.
+   */
+  catalogStore: CatalogStore;
   /**
    * Durable account store (datamodel.md Account Layer). The {@link NullAccountStore}
    * when no `DATABASE_URL` is configured, so handlers that touch it degrade to

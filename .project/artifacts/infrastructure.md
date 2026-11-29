@@ -55,7 +55,9 @@ starts/resumes/seeks; from that point, each participant's own alphaTab
 instance drives its local clock and cursor independently, rather than the
 server continuously pushing position and the client snapping to it. The
 server still broadcasts `PlaybackState` periodically (`tickPosition` +
-`serverTimestamp`) — unchanged, existing mechanism — and each client uses
+`serverTimestamp`, once a second for each running session; `startPlaybackTickLoop`
+in `server/src/playback-tick-loop.ts`, disposed when the server closes) —
+unchanged, existing mechanism — and each client uses
 that broadcast to correct its alphaTab instance's `tickPosition`/
 `timePosition` if it has drifted against the host's last-reported value —
 a periodic correction, not a continuous drive. This applies uniformly to
@@ -180,7 +182,7 @@ and `PlaybackState` are never persisted, and the server runs unchanged with no
 database configured.
 
 A closed socket triggers an immediate `session-state` broadcast to the
-rest of the session (`server/src/server.ts`'s `close` handler, right
+rest of the session (`server/src/ws-gateway.ts`'s `close` handler, right
 after marking the participant `disconnected`) — remaining participants
 see connectivity changes right away rather than waiting for the next
 periodic `PlaybackState` broadcast to happen to carry the updated
@@ -361,7 +363,7 @@ each reimplementing it:
   (`Session.hostId` moves to the new host, their `role` becomes `'host'`,
   the outgoing host's `role` becomes `'member'`, seat/`joinedAt` otherwise
   unchanged) through one function (`transferHost(session, toParticipantId)`
-  in `server/src/host-succession.ts`, exported and reused by
+  in `server/src/session/host-succession.ts`, exported and reused by
   `host-delegate`'s and Host Succession's own promotion handler alike) —
   not three independently hand-written copies of the same swap.
   `host-request-decline` never calls it, since declining performs no
@@ -508,16 +510,18 @@ root.
 
 ## Song Catalog Delivery
 
-The catalog (`CatalogSong[]` grouped by `Catalogue`, loaded once at
-startup by `catalog-loader.ts`, datamodel.md) is server-global — it isn't
-part of any one `Session` and isn't re-scanned per request. A client
+The catalog (`CatalogSong[]` grouped by `Catalogue`, scanned by
+`catalog-loader.ts`'s `loadCatalog` and held by the server's one
+`CatalogStore`, datamodel.md) is server-global — it isn't part of any one
+`Session` and isn't re-scanned per request; only an authoring write
+re-scans it (In-App Authoring, "Mutation model"). A client
 receives the catalog once, right after its `session-create`/`session-join`
 succeeds, as its own message distinct from `session-state` (which only
 ever carries one session's state, not the server-wide catalog). A **public** `Catalogue`'s metadata (`id`, `name`, `public`) and its
 `CatalogSong[]` are always included. A **private, not-yet-unlocked**
 catalogue is withheld **entirely** — not just its songs but its metadata
 (`id`, `name`) too — so the client never learns a locked catalogue exists,
-its id, or its name (`visibleCatalog` in `catalog-loader.ts` omits it from the
+its id, or its name (`visibleCatalog` in `song-catalog/visible-catalog.ts` omits it from the
 emitted `catalogues`). Only once `Session.unlockedCatalogueIds` contains that
 catalogue for this session does it appear — metadata and songs together — in
 the delivered catalog. See Catalogue Activation Key Unlock, below, for the one
@@ -1128,7 +1132,10 @@ creates an `AuthSession`.
 
 **Session identity (cookie).** The browser holds an **HTTP-only, `Secure`,
 `SameSite`** cookie carrying only the opaque `AuthSession.id` — never user data
-or a signed claim. Every authenticated HTTP request and the WebSocket upgrade
+or a signed claim. `Secure` follows the public base URL: set whenever it is
+https, which production always is, and off for plain-http local dev. Both auth
+cookies take their attributes from `authCookieOptions` (`server/src/auth/cookies.ts`),
+so the session and OAuth transaction cookies always agree. Every authenticated HTTP request and the WebSocket upgrade
 resolve the cookie → `AuthSession`, rejecting it if expired or `revokedAt` is
 set. Server-side revocation is exactly why sessions are a durable table rather
 than a stateless long-lived cookie (§13 S2); logout / logout-everywhere set
@@ -1179,17 +1186,20 @@ Outputs On Disk already documents, so `catalog-static.ts` (which already
 serves that volume) needs no change. There is exactly one on-disk format
 for song content, whether it arrived via CLI or web upload.
 
-**Mutation model.** `HandlerContext.catalog` (Song Catalog Delivery,
-above) — built once at `createServer()` today — becomes mutable at
-runtime: an authoring write triggers `loadCatalog()` to re-scan (or a
-narrower incremental update, an implementation detail for the plan, not
-a design commitment here) and the server re-broadcasts `catalog` to every
-session whose visible set changed, reusing the same broadcast shape
-`catalogue-unlock` already uses when a session's unlocked set grows. This
-is the first place the in-memory catalog is a **store**, not a
-build-once snapshot (constitution Principle I still applies — one
-authoritative in-memory catalog store server-side, not per-request
-re-derivation).
+**Mutation model.** The in-memory catalog is a store, not a build-once
+snapshot: `HandlerContext.catalogStore`, a `CatalogStore`
+(`server/src/song-catalog/catalog-store.ts`) owned alongside `SessionStore`
+(constitution Principle I, feedback-code-audit-2026-11-28-0502 F007). It
+scans once at `createServer()` and is the catalog's only writer. An
+authoring write calls `rescanAndBroadcastCatalog`, which runs
+`catalogStore.rescan()` (a fresh `loadCatalog()` of the same root with the
+same consent setting) and re-broadcasts `catalog` to every session whose
+visible set changed, reusing the same broadcast shape `catalogue-unlock`
+already uses when a session's unlocked set grows. Readers call
+`catalogStore.get()` when they need the catalog instead of holding a copy,
+and `LoadedCatalog` is read-only, so nothing edits it in place.
+`loadCatalog` stays a pure scan, and `visibleCatalog`
+(`server/src/song-catalog/visible-catalog.ts`) a pure filter.
 
 **Per-user visibility.** An owner must see their own not-yet-published
 catalogue when *they* join a session, even before anyone unlocks it —
@@ -1201,7 +1211,7 @@ participant's `userId` has a `CatalogueOwnership` row for it — checked via
 the index on `CatalogueOwnership.ownerId` (datamodel.md).
 
 **Shared route plumbing.** The authoring, upload and auth routes share one
-`server/src/http-util.ts` (feedback-code-audit-2026-11-28-0502 F009): `json`
+`server/src/routes/http-util.ts` (feedback-code-audit-2026-11-28-0502 F009): `json`
 for replies, `fail` for the 500 fallback, `requireOwner` for the owner gate
 (401 for anonymous, 403 for a non-owner, any request body drained), and
 `readJsonBody`, which caps a JSON body at `DEFAULT_MAX_JSON_BODY_BYTES`
@@ -1225,7 +1235,7 @@ submit a malformed or oversized file, deliberately or not.
 feedback-code-audit-2026-11-28-0502 F002). After the owner gate,
 `POST /catalogues/:catalogueId/songs` checks that `:catalogueId` is a valid
 catalogue slug naming an existing directory under the catalog root, on disk
-rather than in `HandlerContext.catalog` (the loader skips an empty public
+rather than in the `CatalogStore` (the loader skips an empty public
 catalogue). Otherwise it answers 404 before staging anything; the reserved
 `default` catalogue has no directory, so uploads to it get 404 too. The
 validated song directory then moves to `<catalogRoot>/<catalogueId>/<song-slug>/`,

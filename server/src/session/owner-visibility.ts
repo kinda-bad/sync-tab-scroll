@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import type { Session } from '@sync-tab-scroll/shared';
-import type { HandlerContext } from './handlers/context.js';
-import { visibleCatalog } from './catalog-loader.js';
+import type { HandlerContext } from '../context.js';
+import { visibleCatalog } from '../song-catalog/visible-catalog.js';
 
 /**
  * The owned-catalogue-ids slice `visibleCatalog`'s third parameter needs
@@ -41,8 +41,8 @@ export async function sendOwnerVisibleCatalog(
   const ownedCatalogueIds = await resolveOwnedCatalogueIds(ctx, userId);
   if (ownedCatalogueIds.length === 0) return;
 
-  const withoutOwnership = visibleCatalog(ctx.catalog, session);
-  const withOwnership = visibleCatalog(ctx.catalog, session, ownedCatalogueIds);
+  const withoutOwnership = visibleCatalog(ctx.catalogStore.get(), session);
+  const withOwnership = visibleCatalog(ctx.catalogStore.get(), session, ownedCatalogueIds);
   if (withOwnership.catalogues.length === withoutOwnership.catalogues.length) return; // ownership added nothing new
 
   ctx.connections.send(socket, { type: 'catalog', ...withOwnership });

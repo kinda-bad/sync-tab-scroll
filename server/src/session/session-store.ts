@@ -18,6 +18,18 @@ export function isValidJoinCodeFormat(code: string): boolean {
   return JOIN_CODE_PATTERN.test(code);
 }
 
+/**
+ * The one session-code normalization (constitution I). Join codes are
+ * generated uppercase-only (generateJoinCode), but the client's entry box
+ * only visually uppercases input via CSS (text-transform), not the
+ * underlying typed value, so a code can arrive in any case. Every
+ * `SessionStore` method keys its maps through this, so any caller reaches
+ * the same session state whatever case it holds the code in.
+ */
+function normalizeCode(code: string): string {
+  return code.toUpperCase();
+}
+
 function generateJoinCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -87,27 +99,19 @@ export class SessionStore {
 
   /** Records that `catalogueId` was unlocked by a typed activation key this session (the sticky slice, §13 S4). */
   recordKeyUnlock(code: string, catalogueId: string): void {
-    const key = code.toUpperCase();
+    const key = normalizeCode(code);
     if (!this.keyUnlocked.has(key)) this.keyUnlocked.set(key, new Set());
     this.keyUnlocked.get(key)!.add(catalogueId);
   }
 
   /** The key-typed unlock slice for a session (survives host change). */
   keyUnlockedIds(code: string): string[] {
-    return [...(this.keyUnlocked.get(code.toUpperCase()) ?? [])];
+    return [...(this.keyUnlocked.get(normalizeCode(code)) ?? [])];
   }
 
-  /**
-   * Join codes are generated uppercase-only (generateJoinCode), but the
-   * client's entry box only visually uppercases input via CSS
-   * (text-transform), not the underlying typed value — a code typed in
-   * lowercase or mixed case previously failed to find its session even
-   * though it was displayed correctly. Normalizing the lookup here (the
-   * single source of truth for code matching, constitution Principle I)
-   * fixes this regardless of what case any caller sends.
-   */
+  /** The session with this join code, in any case (normalizeCode). */
   get(code: string): Session | undefined {
-    return this.sessions.get(code.toUpperCase());
+    return this.sessions.get(normalizeCode(code));
   }
 
   all(): Session[] {
@@ -116,21 +120,22 @@ export class SessionStore {
 
   /** Records the pending start negotiation's counted participant ids (replaces any prior one). */
   setPendingStart(code: string, notReadyIds: string[]): void {
-    this.pendingStarts.set(code.toUpperCase(), notReadyIds);
+    this.pendingStarts.set(normalizeCode(code), notReadyIds);
   }
 
   /** The pending start negotiation's counted participant ids, if one is open. */
   getPendingStart(code: string): string[] | undefined {
-    return this.pendingStarts.get(code.toUpperCase());
+    return this.pendingStarts.get(normalizeCode(code));
   }
 
   /** Clears the pending start negotiation (resolved or cancelled). */
   clearPendingStart(code: string): void {
-    this.pendingStarts.delete(code.toUpperCase());
+    this.pendingStarts.delete(normalizeCode(code));
   }
 
   /** Cancels any pending grace-period destruction — a participant is present again. */
-  markActive(code: string): void {
+  markActive(rawCode: string): void {
+    const code = normalizeCode(rawCode);
     const timer = this.graceTimers.get(code);
     if (timer) {
       clearTimeout(timer);
@@ -139,7 +144,8 @@ export class SessionStore {
   }
 
   /** Starts the empty-session idle-TTL timer if the session has no connected participants. */
-  markPossiblyEmpty(code: string): void {
+  markPossiblyEmpty(rawCode: string): void {
+    const code = normalizeCode(rawCode);
     const session = this.sessions.get(code);
     if (!session) return;
     const hasConnected = session.participants.some((p) => p.connectionStatus === 'connected');
@@ -159,7 +165,8 @@ export class SessionStore {
    * Succession) — a no-op if one is already pending for this session, so
    * the host disconnecting twice in a row doesn't reset the clock.
    */
-  scheduleHostReassignment(code: string, onGraceExpired: () => void): void {
+  scheduleHostReassignment(rawCode: string, onGraceExpired: () => void): void {
+    const code = normalizeCode(rawCode);
     if (this.hostReassignTimers.has(code)) return;
     const timer = setTimeout(() => {
       this.hostReassignTimers.delete(code);
@@ -169,7 +176,8 @@ export class SessionStore {
   }
 
   /** Cancels a pending host-succession timer — the host reconnected within the grace period. */
-  cancelHostReassignment(code: string): void {
+  cancelHostReassignment(rawCode: string): void {
+    const code = normalizeCode(rawCode);
     const timer = this.hostReassignTimers.get(code);
     if (timer) {
       clearTimeout(timer);
