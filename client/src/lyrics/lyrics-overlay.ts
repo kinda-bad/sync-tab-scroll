@@ -5,7 +5,7 @@ import type { MeasureBoundary } from './lyrics-gap-timing';
 import { get } from 'svelte/store';
 import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
 import { lastIndexAtOrBefore } from './last-index-at-or-before';
-import { onChange } from './preferences/persisted';
+import { onChange } from '../preferences/persisted';
 import {
   anyMeasureMarker,
   lyricsTickerAnchor,
@@ -16,7 +16,7 @@ import {
   measureMarkers as measureMarkersPreference,
   type LyricsTickerAnchor,
   type LyricsTickerScroll,
-} from './preferences/preferences';
+} from '../preferences/preferences';
 
 /**
  * A lyrics display the engine mounted: the in-tab ticker, or either

@@ -5,9 +5,9 @@ import type { LyricsOverlay } from './lyrics-overlay';
 import type { MeasureBoundary } from './lyrics-gap-timing';
 import { layoutBandItems, xAtPosition, type BandAnchor } from './horizontal-lyrics-layout';
 import { lastIndexAtOrBefore } from './last-index-at-or-before';
-import { onChange } from './preferences/persisted';
-import { anyMeasureMarker, lyricsTickerFontSize, lyricsVisible, measureMarkers as measureMarkersPreference } from './preferences/preferences';
-import { TICKS_PER_QUARTER_NOTE } from './tempo-lookup';
+import { onChange } from '../preferences/persisted';
+import { anyMeasureMarker, lyricsTickerFontSize, lyricsVisible, measureMarkers as measureMarkersPreference } from '../preferences/preferences';
+import { TICKS_PER_QUARTER_NOTE } from '../tempo-lookup';
 
 export interface BandItem {
   text: string;

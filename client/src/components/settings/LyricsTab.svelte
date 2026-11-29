@@ -21,7 +21,7 @@
     type LyricsTickerScroll,
   } from '../../preferences/preferences';
   import { selectedSong, selfParticipant } from '../../store';
-  import { lyricsTickerSettingsUsable } from '../../lyrics-availability';
+  import { lyricsTickerSettingsUsable } from '../../lyrics/lyrics-availability';
 
   // The ticker's own settings are disabled, under the Off toggle and its
   // reason, when this song or part can't show a ticker: the Lyrics part, or

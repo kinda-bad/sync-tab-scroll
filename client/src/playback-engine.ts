@@ -17,7 +17,7 @@ import type { WsClient } from './ws-client';
 import { barTickMap, barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
 import { driveBeatWidget } from './beat-widget-driver';
 import { fitHorizontalView } from './horizontal-fit';
-import { mountEngineLyrics } from './engine-lyrics';
+import { mountEngineLyrics } from './lyrics/engine-lyrics';
 import { bindSessionSync } from './session-sync-binding';
 
 /**

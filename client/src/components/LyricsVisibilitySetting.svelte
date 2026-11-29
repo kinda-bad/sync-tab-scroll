@@ -2,7 +2,7 @@
   import { selectedSong, selfParticipant } from '../store';
   import SettingSection from './settings/SettingSection.svelte';
   import ToggleButton from './settings/ToggleButton.svelte';
-  import { lyricsTickerAvailability } from '../lyrics-availability';
+  import { lyricsTickerAvailability } from '../lyrics/lyrics-availability';
   import { lyricsVisible } from '../preferences/preferences';
 
   // Show lyrics (Settings › Lyrics, menu-consolidation; rendered first in

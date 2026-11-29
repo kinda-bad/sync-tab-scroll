@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { Page } from '@playwright/test';
 import * as at from '@coderline/alphatab';
-import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
+import PlaybackEngineHarness from '../test-harness/PlaybackEngineHarness.svelte';
 
 /**
  * Top-positioned lyrics ticker takes its own space (ui.md "Lyrics ticker

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { Page } from '@playwright/test';
-import LyricsOverlayHarness from './test-harness/LyricsOverlayHarness.svelte';
+import LyricsOverlayHarness from '../test-harness/LyricsOverlayHarness.svelte';
 
 function drive(page: Page, tick: number) {
   return page.evaluate((t) => (window as unknown as { __drive: (tick: number) => void }).__drive(t), tick);

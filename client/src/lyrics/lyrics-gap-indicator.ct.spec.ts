@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/experimental-ct-svelte';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
+import PlaybackEngineHarness from '../test-harness/PlaybackEngineHarness.svelte';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Same fixture as full-lyrics-view.ct.spec.ts: a real (not mocked) GP file,
@@ -11,7 +11,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // below are chosen relative to that real 2000ms measure length, since
 // findLyricGaps (lyrics-gap-timing.ts) reads the *actual* loaded score, not
 // a mock — this CT spec exercises the real T001-T003 wiring end to end.
-const GP_PATH = path.resolve(__dirname, '../test-fixtures/synthetic-song.gp');
+const GP_PATH = path.resolve(__dirname, '../../test-fixtures/synthetic-song.gp');
 const gpBuffer = fs.readFileSync(GP_PATH);
 
 // Leading gap (0 -> 2500ms) and inter-line gap (3000ms -> 6000ms) both

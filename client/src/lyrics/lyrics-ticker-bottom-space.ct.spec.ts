@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import * as at from '@coderline/alphatab';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
-import AppHarness from './test-harness/AppHarness.svelte';
+import AppHarness from '../test-harness/AppHarness.svelte';
 
 // A long generated score (64 bars, one sung syllable per beat) so the page
 // has real scroll room and the end of the song sits at the bottom edge.

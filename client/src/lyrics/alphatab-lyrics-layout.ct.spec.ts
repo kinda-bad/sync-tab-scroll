@@ -3,12 +3,12 @@ import type { Page } from '@playwright/test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import TabRendererHarness from './test-harness/TabRendererHarness.svelte';
+import TabRendererHarness from '../test-harness/TabRendererHarness.svelte';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // A syllable on every eighth note, plus a second lyric line from
 // bar 3 (scripts/generate-dense-lyrics-fixture.mjs).
-const GP_PATH = path.resolve(__dirname, '../test-fixtures/dense-lyrics.gp');
+const GP_PATH = path.resolve(__dirname, '../../test-fixtures/dense-lyrics.gp');
 const gpBuffer = fs.readFileSync(GP_PATH);
 
 test.beforeEach(async ({ page }) => {

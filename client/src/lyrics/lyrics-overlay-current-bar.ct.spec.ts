@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { Page } from '@playwright/test';
-import LyricsOverlayHarness from './test-harness/LyricsOverlayHarness.svelte';
+import LyricsOverlayHarness from '../test-harness/LyricsOverlayHarness.svelte';
 
 /**
  * Current-bar highlight in the in-tab ticker

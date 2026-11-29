@@ -1,7 +1,7 @@
 import type * as at from '@coderline/alphatab';
 import type { LrcLine } from './lrc-parser';
 import type { MasterBarPlay } from '@sync-tab-scroll/shared';
-import { localTempoAtTick, ticksToMs } from './tempo-lookup';
+import { localTempoAtTick, ticksToMs } from '../tempo-lookup';
 
 export interface GapTimingResult {
   /** Whether this gap's real-time duration exceeds one local measure (ui.md Gap timing indicator). */
