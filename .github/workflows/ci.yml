@@ -76,3 +76,8 @@ jobs:
 
       - name: Test client (component tests)
         run: pnpm --filter @sync-tab-scroll/client test:ct
+
+      # Builds the client and starts its own server (port 6081, the committed
+      # fixture catalog) and preview (6001); see client/playwright.config.ts.
+      - name: Test client (e2e)
+        run: pnpm --filter @sync-tab-scroll/client test:e2e
