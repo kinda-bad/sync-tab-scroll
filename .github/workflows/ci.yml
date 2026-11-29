@@ -41,6 +41,18 @@ jobs:
       - name: Typecheck
         run: pnpm check
 
+      # Constitution Principle VIII. CI has no .env, so this compares each
+      # .env.example with the keys that app's config reads (server:
+      # config.ts, which must be the only server file reading process.env;
+      # client: VITE_* reads in src/ and vite.config.ts, minus the
+      # build-injected VITE_APP_COMMIT). It fails rather than passing
+      # vacuously when a file is missing or nothing is read.
+      - name: Env parity
+        run: pnpm check:env:source
+
+      - name: Test scripts
+        run: pnpm test:scripts
+
       # The account-layer DB tests spin up a throwaway Postgres via the
       # container harness (server/src/accounts/pg-test-container.ts, design
       # §12.3). It prefers podman, falls back to docker — pre-installed on
@@ -54,6 +66,9 @@ jobs:
 
       - name: Test pipeline
         run: pnpm --filter @sync-tab-scroll/pipeline test
+
+      - name: Test shared
+        run: pnpm --filter @sync-tab-scroll/shared test
 
       - name: Install Playwright browsers
         working-directory: client
