@@ -27,3 +27,15 @@ export function lyricsTickerAvailability(selectedPart: SelectedPart | undefined,
   }
   return { available: true, reason: null };
 }
+
+/**
+ * Whether Settings › Lyrics' ticker settings (font size, position, …) can be
+ * changed: when the ticker is available, and also before a part is picked,
+ * so they can be set ahead of time — unless the song already picked has no
+ * in-tab lyrics (feedback-prod-walkthrough-2026-11-28-4c03 F006). Built on
+ * lyricsTickerAvailability, so the two rules can't drift.
+ */
+export function lyricsTickerSettingsUsable(selectedPart: SelectedPart | undefined, song: CatalogSong | undefined): boolean {
+  if (selectedPart == null) return song === undefined || song.lyricsTrackIndex != null;
+  return lyricsTickerAvailability(selectedPart, song).available;
+}

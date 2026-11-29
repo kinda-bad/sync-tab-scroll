@@ -134,7 +134,8 @@ test('host modal: Esc closes without sending any answer — the negotiation stay
   const dialog = page.getByRole('dialog', { name: 'Start anyway?' });
   await expect(dialog).toBeVisible();
 
-  await page.locator('.modal-backdrop').first().focus();
+  // Focus is inside the dialog, as in real use (F005): opening moved it there.
+  expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');
 
   await expect(dialog).toHaveCount(0);

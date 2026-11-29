@@ -1,6 +1,7 @@
 <script lang="ts">
   import { selectedSong, selfParticipant } from '../store';
-  import Button from './Button.svelte';
+  import SettingSection from './settings/SettingSection.svelte';
+  import ToggleButton from './settings/ToggleButton.svelte';
   import { lyricsTickerAvailability } from '../lyrics-availability';
   import { lyricsVisible } from '../preferences';
 
@@ -11,24 +12,19 @@
   // with the reason as the hint below it (was the toggle's name/title).
   // The ticker and the horizontal band follow the preference themselves.
 
-  $: availability = lyricsTickerAvailability($selfParticipant?.selectedPart, $selectedSong);
+  const availability = $derived(lyricsTickerAvailability($selfParticipant?.selectedPart, $selectedSong));
 
   function toggle() {
     lyricsVisible.update((visible) => !visible);
   }
 </script>
 
-<span class="section-label">Show lyrics</span>
+<SettingSection label="Show lyrics" />
 <div class="control-row">
   <!-- Unavailable reads Off, whatever the saved preference: nothing shows
        (feedback-prod-walkthrough-2026-11-28-4c03 F006). The preference is
        kept for parts and songs that do have in-tab lyrics. -->
-  <Button
-    variant={$lyricsVisible && availability.available ? 'riot' : 'ghost'}
-    label={$lyricsVisible && availability.available ? 'Lyrics: On' : 'Lyrics: Off'}
-    disabled={!availability.available}
-    onclick={toggle}
-  />
+  <ToggleButton label="Lyrics" on={$lyricsVisible && availability.available} disabled={!availability.available} onclick={toggle} />
 </div>
 <p class="hint">{availability.reason ?? 'Shows the lyrics ticker over your tab. Only your screen changes.'}</p>
 

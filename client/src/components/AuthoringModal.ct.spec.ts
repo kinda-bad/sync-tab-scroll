@@ -135,3 +135,15 @@ test('"Co-owners" lists current owners and generates an invite link', async ({ m
   await modal.getByRole('button', { name: 'Generate invite link' }).click();
   await expect(modal.locator('.invite-link')).toHaveValue(/invite=tok123/);
 });
+
+// F022: fields are labeled (not by placeholder alone), and the catalogue list
+// holds only <li> children, open panels included.
+test('authoring fields have labels, and the catalogue list stays valid list markup', async ({ mount }) => {
+  const modal = await mount(AuthoringModal, { props: { open: true, ownedCatalogueIds: ['my-band'] } });
+  await modal.getByRole('button', { name: 'Add song' }).click();
+  for (const label of ['Guitar Pro file', 'Artist', 'Title', 'Submitter name']) await expect(modal.getByLabel(label, { exact: true })).toBeVisible();
+  await modal.getByText('Create catalogue').click();
+  for (const label of ['Slug', 'Display name']) await expect(modal.getByLabel(label, { exact: true })).toBeVisible();
+  const nonItems = await modal.locator('.catalogue-list').evaluate((ul) => [...ul.children].filter((c) => c.tagName !== 'LI').length);
+  expect(nonItems).toBe(0);
+});

@@ -35,7 +35,9 @@ test('song/part selection sync between host and member', async ({ page, browser 
   await page.getByRole('button', { name: 'Guitar', exact: true }).click(); // host: the (only) instrument part
   await memberPage.getByRole('button', { name: 'Guitar', exact: true }).click(); // member: same part, auto-closes their own modal
   await memberPage.getByRole('button', { name: 'Menu', exact: true }).click();
-  await expect(memberPage.locator('.badge').first()).toHaveText('LOADING', { timeout: 10_000 });
+  // Under load the host can finish loading before the member opens the Menu,
+  // so either badge proves the host's part choice reached the member.
+  await expect(memberPage.locator('.badge').first()).toHaveText(/^\s*LOAD(ING|ED)$/, { timeout: 10_000 });
 
   await memberContext.close();
 });
@@ -63,7 +65,7 @@ test('Spotlight mode: lobby cursor readout syncs to the member, and both fields 
   await expect(memberPage.getByText('Host is pointing at bar 2.')).toBeVisible({ timeout: 10_000 });
 
   await page.getByRole('button', { name: /Spotlight mode:/ }).click();
-  await expect(page.getByRole('button', { name: 'Spotlight mode: on' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Spotlight mode: On', exact: true })).toBeVisible();
 
   await sendAsParticipant(hostSession, { type: 'readiness-update', readiness: 'ready' });
   const memberSession = await readStoredSession(memberPage);
@@ -82,7 +84,7 @@ test('Spotlight mode: lobby cursor readout syncs to the member, and both fields 
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Playback', exact: true }).click();
   await expect(page.getByText('No lobby cursor set.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Spotlight mode: off' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Spotlight mode: Off', exact: true })).toBeVisible();
 
   await memberContext.close();
 });

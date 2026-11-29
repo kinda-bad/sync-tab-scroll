@@ -10,9 +10,9 @@
   import { collapsedCatalogues } from '../preferences';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-  export let open: boolean;
-  export let dismissible: boolean;
-  export let onClose: (() => void) | undefined = undefined;
+  import type { SelectedPart } from '@sync-tab-scroll/shared';
+
+  let { open, dismissible, onClose }: { open: boolean; dismissible: boolean; onClose?: () => void } = $props();
 
   // "Change song" needs to show the catalog picker again without touching
   // `session.selectedSong` until the host actually picks something —
@@ -21,60 +21,59 @@
   // never actually showed the list. Local-only, not synced: reset whenever
   // a real pick is made or the modal is closed, so reopening later starts
   // back at the "song selected" summary rather than wherever it was left.
-  let browsingCatalog = false;
+  let browsingCatalog = $state(false);
 
   // A different song mid-song (playback running or paused) is a full stop
   // and reset for everyone (song-select.ts stops playback; there is no
   // position to resume in the new song), so the host confirms first. Holds
   // the song awaiting that confirm; local-only, cleared on any outcome.
   // Feedback feedback-song-part-control-during-playb-dba8 F002.
-  let pendingSongId: string | null = null;
+  let pendingSongId = $state<string | null>(null);
 
   // Host-only standalone activation-key entry: whether the key field is open,
   // and its in-progress value. Not attached to any catalogue group — the host
   // no longer picks which locked catalogue to unlock (locked catalogues are
   // never sent to the client), they just type a key and the server resolves it
   // (ui.md, infrastructure.md). Reset on submit.
-  let showUnlock = false;
-  let keyInput = '';
+  let showUnlock = $state(false);
+  let keyInput = $state('');
   // Non-authoritative inline feedback (T004/T005) — shown once the field is
   // blurred, mirroring the server's reject rules; UX only.
-  let keyError: string | null = null;
+  let keyError = $state<string | null>(null);
   function handleKeyBlur() {
     keyError = activationKeyError(keyInput);
   }
 
-  $: session = $clientStore.session;
-  $: wsClient = $clientStore.wsClient;
-  $: catalog = $clientStore.catalog;
-  $: catalogues = $clientStore.catalogues;
-
+  const session = $derived($clientStore.session);
+  const wsClient = $derived($clientStore.wsClient);
+  const catalog = $derived($clientStore.catalog);
+  const catalogues = $derived($clientStore.catalogues);
 
   // The server only ever sends catalogues this session may see (public +
   // already-unlocked — infrastructure.md `visibleCatalog`), so grouping and the
   // song lists work off the visible set directly; there is no locked group.
   // Only group under catalogue headers when more than one visible catalogue
   // exists (ui.md) — a lone default catalogue keeps today's flat list.
-  $: grouped = catalogues.length > 1;
-  $: groups = catalogues.map((c) => ({
-    catalogue: c,
-    songs: catalog.filter((s) => s.catalogueId === c.id),
-  }));
+  const grouped = $derived(catalogues.length > 1);
+  const groups = $derived(
+    catalogues.map((c) => ({
+      catalogue: c,
+      songs: catalog.filter((s) => s.catalogueId === c.id),
+    })),
+  );
 
   // Song search (feedback song-catalog-picker-unwieldy-7c3e F003): local
   // only, cleared on a pick or close like browsingCatalog. Groups with no
   // matching song are hidden while searching.
-  let searchQuery = '';
-  $: searching = normalizeForSearch(searchQuery) !== '';
-  $: visibleSongs = filterSongs(catalog, searchQuery);
-  $: visibleGroups = groups
-    .map((g) => ({ ...g, songs: filterSongs(g.songs, searchQuery) }))
-    .filter((g) => !searching || g.songs.length > 0);
-  $: matchCountText = !searching
-    ? ''
-    : visibleSongs.length === 0
-      ? 'No songs match'
-      : `${visibleSongs.length} ${visibleSongs.length === 1 ? 'song matches' : 'songs match'}`;
+  let searchQuery = $state('');
+  const searching = $derived(normalizeForSearch(searchQuery) !== '');
+  const visibleSongs = $derived(filterSongs(catalog, searchQuery));
+  const visibleGroups = $derived(
+    groups.map((g) => ({ ...g, songs: filterSongs(g.songs, searchQuery) })).filter((g) => !searching || g.songs.length > 0),
+  );
+  const matchCountText = $derived(
+    !searching ? '' : visibleSongs.length === 0 ? 'No songs match' : `${visibleSongs.length} ${visibleSongs.length === 1 ? 'song matches' : 'songs match'}`,
+  );
 
   // Collapsed catalogue sections (F002), remembered per browser. Every
   // section starts expanded until the user collapses it.
@@ -88,8 +87,8 @@
     collapsedCatalogues.set(next);
   }
 
-  $: playbackActive = session?.playbackState.status !== undefined && session.playbackState.status !== 'stopped';
-  $: pendingSong = catalog.find((s) => s.id === pendingSongId);
+  const playbackActive = $derived(session?.playbackState.status !== undefined && session.playbackState.status !== 'stopped');
+  const pendingSong = $derived(catalog.find((s) => s.id === pendingSongId));
 
   function selectSong(songId: string) {
     // Re-selecting the current song is a server no-op, so it never warns.
@@ -111,7 +110,8 @@
     pendingSongId = null;
   }
 
-  function submitUnlock() {
+  function submitUnlock(event: SubmitEvent) {
+    event.preventDefault();
     // Key only — the server resolves which locked catalogue it matches
     // (infrastructure.md). Success/failure is handled server-side: a correct
     // key re-broadcasts session-state + a wider catalog (the newly-unlocked
@@ -123,7 +123,7 @@
     showUnlock = false;
   }
 
-  function selectPart(part: import('@sync-tab-scroll/shared').SelectedPart) {
+  function selectPart(part: SelectedPart) {
     wsClient?.send({ type: 'part-select', part });
     handleClose();
   }
@@ -184,7 +184,7 @@
                 class="catalog-section"
                 data-testid="catalog-section"
                 open={searching || !$collapsedCatalogues.has(group.catalogue.id)}
-                on:toggle={(e) => handleSectionToggle(group.catalogue.id, e.currentTarget.open)}
+                ontoggle={(e) => handleSectionToggle(group.catalogue.id, e.currentTarget.open)}
               >
                 <summary class="section-label catalog-heading" data-testid="catalog-heading">
                   <ChevronRight size={14} aria-hidden="true" class="chevron" />
@@ -217,7 +217,7 @@
           -->
           <div class="unlock-control">
             {#if showUnlock}
-              <form class="unlock-form" on:submit|preventDefault={submitUnlock}>
+              <form class="unlock-form" onsubmit={submitUnlock}>
                 <TextInput label="Activation key" bind:value={keyInput} placeholder="Enter activation key" error={keyError} onblur={handleKeyBlur} />
                 <Button type="submit" variant="riot" label="Unlock" disabled={!!keyError} />
               </form>
@@ -263,7 +263,7 @@
   .section-label {
     display: block;
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: var(--text-xs);
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -290,7 +290,7 @@
 
   .song-name {
     font-family: var(--font-display);
-    font-size: 1.25rem;
+    font-size: var(--text-xl);
     margin: 0;
   }
 
@@ -315,7 +315,7 @@
   .match-count {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     color: var(--ink-dim);
   }
 

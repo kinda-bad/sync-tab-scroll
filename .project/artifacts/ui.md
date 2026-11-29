@@ -1474,14 +1474,19 @@ every rule below assumes):
   screen), and stacked lyric lines are 8 apart
   (`display.lyricLinesPaddingBetween`, alphaTab's default is 5).
 - **Modals**: the shell clamps to viewport width (backdrop padding +
-  `width: 100%`), caps height at `85dvh` (`dvh`, not `vh`, so mobile
-  URL-bar chrome doesn't eat the panel) and at the space above the Bar
+  `width: 100%`), caps height at the space above the Bar
   (the backdrop's bottom padding is the Bar's real height,
   `--bar-height-live`; the Bar stays on top and usable, e.g. to copy the
   join code), and scrolls vertically inside `.modal-body` (which may
   shrink: `min-height: 0`), so a long list's last row is always
   reachable (user, 2026-11-28). Content must genuinely fit the width — wrapping child
   rows, not `overflow-x` guards.
+  The shell is a native `<dialog>` (audit B5, F005): opening moves focus
+  into it, Esc closes it from anywhere inside, and closing returns focus
+  to whatever opened it. It is shown with `show()`, not `showModal()`,
+  because `showModal()` makes the rest of the page inert and draws over
+  the Bar, which must stay usable; so there is no focus trap, and Tab can
+  reach the Bar.
 
 ## States
 

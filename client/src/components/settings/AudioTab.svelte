@@ -6,8 +6,11 @@
   import { clientStore, isHost, isRunning, partNames, selectedSong } from '../../store';
   import Button from '../Button.svelte';
   import TrackRow from '../TrackRow.svelte';
+  import SettingSection from './SettingSection.svelte';
+  import ToggleButton from './ToggleButton.svelte';
   import { audibleMetronome, trackMute, trackMutes, visualMetronome } from '../../preferences';
-  import { isRecordingCapable } from '@sync-tab-scroll/shared';
+  import { readable } from 'svelte/store';
+  import { isRecordingCapable, type PlaybackSource } from '@sync-tab-scroll/shared';
 
   const session = $derived($clientStore.session);
   const wsClient = $derived($clientStore.wsClient);
@@ -33,8 +36,9 @@
   // The live engine follows each one itself.
   const songId = $derived(session?.selectedSong ?? null);
   const parts = $derived(session?.availableParts ?? []);
-  const mutesStore = $derived(songId ? trackMutes(songId, parts.map((p) => p.trackIndex)) : null);
-  const mutes = $derived(mutesStore ? $mutesStore : {});
+  const NO_MUTES = readable<Record<number, boolean>>({});
+  const mutesStore = $derived(songId ? trackMutes(songId, parts.map((p) => p.trackIndex)) : NO_MUTES);
+  const mutes = $derived($mutesStore);
 
   function setMuted(trackIndex: number, muted: boolean) {
     if (songId) trackMute(songId, trackIndex).set(muted);
@@ -79,7 +83,7 @@
   // T017: host-only session-wide audio-source switch (datamodel.md
   // Session.playbackSource). Guarded against sending while playback runs — the
   // control is also disabled in that state, but the guard keeps the send honest.
-  function setPlaybackSource(source: 'synth' | 'recording') {
+  function setPlaybackSource(source: PlaybackSource) {
     if ($isRunning) return;
     wsClient?.send({ type: 'playback-source-set', source });
   }
@@ -87,7 +91,7 @@
 
 <div class="settings-panel">
   {#if session && recordingCapable}
-    <span class="section-label">Audio source <span class="host-badge" title="Only the host can change this">Host</span></span>
+    <SettingSection label="Audio source" hostOnly />
     {#if $isHost}
       <div class="control-row">
         <Button
@@ -115,19 +119,11 @@
     {/if}
   {/if}
 
-  <span class="section-label">Metronome</span>
+  <SettingSection label="Metronome" />
   <div class="control-row" role="group" aria-label="Metronome">
-    <Button
-      variant={$visualMetronome ? 'riot' : 'ghost'}
-      label={$visualMetronome ? 'Visual: On' : 'Visual: Off'}
-      onclick={() => visualMetronome.update((on) => !on)}
-    />
+    <ToggleButton label="Visual" on={$visualMetronome} onclick={() => visualMetronome.update((on) => !on)} />
     {#if !recordingMode}
-      <Button
-        variant={$audibleMetronome ? 'riot' : 'ghost'}
-        label={$audibleMetronome ? 'Audible: On' : 'Audible: Off'}
-        onclick={() => audibleMetronome.update((on) => !on)}
-      />
+      <ToggleButton label="Audible" on={$audibleMetronome} onclick={() => audibleMetronome.update((on) => !on)} />
     {/if}
   </div>
   {#if recordingMode}
@@ -138,7 +134,7 @@
   {/if}
 
   {#if session && session.availableParts.length > 0}
-    <span class="section-label">Tracks</span>
+    <SettingSection label="Tracks" />
     {#if recordingMode}
       <p class="hint">{RECORDING_DISABLED_REASON}</p>
     {:else}

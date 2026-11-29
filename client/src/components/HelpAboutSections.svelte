@@ -5,7 +5,9 @@
   // menu-consolidation): static content, no server round-trip. The old
   // modal's Info tab is folded into About, since the Menu lists only Help
   // and About.
-  export let section: 'help' | 'about';
+  import type { HelpAboutSection } from '../menu-sections';
+
+  let { section }: { section: HelpAboutSection } = $props();
 </script>
 
 {#if section === 'about'}

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type MenuSection = 'people' | 'playback' | 'view' | 'lyrics' | 'audio' | 'help' | 'about';
+  export type { MenuSection } from '../menu-sections';
   /** The Menu's element id, for the Bar's Menu button's aria-controls. */
   export const MENU_ID = 'app-menu';
 </script>
@@ -11,6 +11,7 @@
   import AccountMenu from './AccountMenu.svelte';
   import { phoneLayout } from '../layout-breakpoint';
   import { accountStore, signIn, signOut, authoringModalOpen } from '../account';
+  import { MENU_SECTIONS as SECTIONS, isMenuSection, isSettingsSection, type MenuSection } from '../menu-sections';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Power from '@lucide/svelte/icons/power';
@@ -28,17 +29,6 @@
   export let open: boolean;
   export let onClose: () => void;
   export let onLeave: () => void;
-
-  const SECTIONS: { id: MenuSection; label: string }[] = [
-    { id: 'people', label: 'People' },
-    { id: 'playback', label: 'Playback' },
-    { id: 'view', label: 'View' },
-    { id: 'lyrics', label: 'Lyrics' },
-    { id: 'audio', label: 'Audio' },
-    { id: 'help', label: 'Help' },
-    { id: 'about', label: 'About' },
-  ];
-  const SETTINGS_SECTIONS = new Set<MenuSection>(['people', 'playback', 'view', 'lyrics', 'audio']);
 
   // The section the desktop sidebar shows; People first, as Settings was.
   let active: MenuSection = 'people';
@@ -114,10 +104,10 @@
       const left = phoneSection;
       phoneSection = null;
       if (left) tick().then(() => sectionButton(left)?.focus());
-    } else {
+    } else if (isMenuSection(state)) {
       depth = 2;
-      phoneSection = state as MenuSection;
-      active = phoneSection;
+      phoneSection = state;
+      active = state;
     }
   }
 
@@ -234,10 +224,10 @@
           {#if !phone}
             <h2 class="section-title">{shownLabel}</h2>
           {/if}
-          {#if SETTINGS_SECTIONS.has(shown)}
-            <SettingsModal activeTab={shown as 'people' | 'playback' | 'view' | 'lyrics' | 'audio'} />
+          {#if isSettingsSection(shown)}
+            <SettingsModal activeTab={shown} />
           {:else}
-            <HelpAboutSections section={shown as 'help' | 'about'} />
+            <HelpAboutSections section={shown} />
           {/if}
         </section>
       {/if}
@@ -248,16 +238,16 @@
 <style>
   /* Desktop: a side panel from just under the hazard strip down to the
      Bar's real top (--bar-height-live), so the Bar's transport is never
-     under it. z-index 1005: above the lyrics strip (1001), below modals,
-     toasts and the connection banner (1010), so a start-negotiation modal
-     or a toast is never hidden behind it. */
+     under it. Above the lyrics strip, below modals, toasts and the
+     connection banner, so a start-negotiation modal or a toast is never
+     hidden behind it (tokens.css stacking order). */
   .menu {
     position: fixed;
     top: 0.75rem;
     right: 0;
     bottom: var(--bar-height-live, var(--bar-height));
     width: min(38rem, calc(100vw - 4rem));
-    z-index: 1005;
+    z-index: var(--z-menu);
     display: flex;
     flex-direction: column;
     background: var(--surface);
@@ -265,12 +255,12 @@
     box-shadow: -0.5rem 0 1.5rem rgba(0, 0, 0, 0.35);
   }
 
-  /* Phone: a full page over everything, the Bar (1100) included; below
-     the Tooltip (1200). */
+  /* Phone: a full page over everything, the Bar included; below the
+     Tooltip. */
   .menu.phone {
     inset: 0;
     width: auto;
-    z-index: 1150;
+    z-index: var(--z-menu-phone);
     border-left: none;
     box-shadow: none;
   }
@@ -291,7 +281,7 @@
     flex: 1;
     margin: 0;
     font-family: var(--font-display);
-    font-size: 1.25rem;
+    font-size: var(--text-xl);
     font-weight: 400;
     letter-spacing: 0.02em;
   }
@@ -313,7 +303,7 @@
   }
 
   .menu-close {
-    font-size: 1.5rem;
+    font-size: var(--text-2xl);
     line-height: 1;
   }
 
@@ -371,7 +361,7 @@
     border-left: 3px solid transparent;
     color: var(--ink);
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
+    font-size: var(--text-md);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -390,7 +380,7 @@
 
   .menu.phone .section-button {
     min-height: 3.25rem;
-    font-size: 0.9375rem;
+    font-size: var(--text-lg);
     border-bottom: 1px solid var(--border);
   }
 
@@ -424,7 +414,7 @@
     border: 1px solid var(--border);
     color: var(--ink);
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;

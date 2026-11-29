@@ -543,6 +543,13 @@ everywhere else, including all buttons/labels/lists/forms, is
 text, and it shares monospace logic with the tab notation's own fret
 numbers. Two roles, not three — restraint over a fuller type system.
 
+Recurring type sizes are tokens in `tokens.css`'s `:root`: `--text-2xs`
+(0.625rem) through `--text-2xl` (1.5rem), eight steps. One-off sizes (the
+lyrics ticker's own four font steps, a hero word) stay where they're used.
+The stacking order is tokens too (`--z-lyrics` … `--z-tooltip`), above
+alphaTab's own inline `z-index: 1000` on its cursor layer; `tokens.css`
+lists the layers in order.
+
 ## Voice & Tone
 
 Terse and utilitarian. Toasts, errors, and empty states state the fact

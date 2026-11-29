@@ -5,6 +5,8 @@
   // horizontal band follow it themselves. Never a WS send.
   import './settings-panel.css';
   import Button from '../Button.svelte';
+  import SettingSection from './SettingSection.svelte';
+  import ToggleButton from './ToggleButton.svelte';
   import LyricsVisibilitySetting from '../LyricsVisibilitySetting.svelte';
   import {
     LYRICS_TICKER_FONT_SIZES,
@@ -19,13 +21,14 @@
     type LyricsTickerScroll,
   } from '../../preferences';
   import { selectedSong, selfParticipant } from '../../store';
+  import { lyricsTickerSettingsUsable } from '../../lyrics-availability';
 
   // The ticker's own settings are disabled, under the Off toggle and its
   // reason, when this song or part can't show a ticker: the Lyrics part, or
   // a song with no in-tab lyrics (feedback-prod-walkthrough-2026-11-28-4c03
   // F006). Before a song or part is picked they stay usable, so they can
   // be set ahead of time.
-  const tickerAvailable = $derived($selfParticipant?.selectedPart !== 'lyrics' && ($selectedSong === undefined || $selectedSong.lyricsTrackIndex != null));
+  const tickerAvailable = $derived(lyricsTickerSettingsUsable($selfParticipant?.selectedPart, $selectedSong));
 
   // How the ticker moves (lyrics-ticker-scroll-modes).
   const LYRICS_TICKER_ANCHORS: { value: LyricsTickerAnchor; label: string }[] = [
@@ -50,7 +53,7 @@
   <fieldset class="ticker-settings" disabled={!tickerAvailable}>
   <p class="hint">How the lyrics ticker over your tab looks and moves. Only your screen changes; the Lyrics part's full lyric sheet keeps its own layout.</p>
 
-  <span class="section-label">Font size</span>
+  <SettingSection label="Font size" />
   <div class="control-row" role="group" aria-label="Lyrics ticker font size">
     {#each LYRICS_TICKER_FONT_SIZES as size (size)}
       <Button
@@ -61,7 +64,7 @@
     {/each}
   </div>
 
-  <span class="section-label">Position</span>
+  <SettingSection label="Position" />
   <div class="control-row" role="group" aria-label="Lyrics ticker position">
     {#each LYRICS_TICKER_POSITIONS as position (position)}
       <Button
@@ -72,7 +75,7 @@
     {/each}
   </div>
 
-  <span class="section-label">Scrolling</span>
+  <SettingSection label="Scrolling" />
   <div class="control-row" role="group" aria-label="Lyrics ticker scrolling">
     {#each LYRICS_TICKER_SCROLLS as option (option.value)}
       <Button variant={$lyricsTickerScroll === option.value ? 'riot' : 'ghost'} label={option.label} onclick={() => lyricsTickerScroll.set(option.value)} />
@@ -91,7 +94,7 @@
   </p>
 
   {#if $lyricsTickerScroll !== 'glide'}
-    <span class="section-label">Anchor</span>
+    <SettingSection label="Anchor" />
     <div class="control-row" role="group" aria-label="Lyrics ticker anchor">
       {#each LYRICS_TICKER_ANCHORS as option (option.value)}
         <Button variant={$lyricsTickerAnchor === option.value ? 'riot' : 'ghost'} label={option.label} onclick={() => lyricsTickerAnchor.set(option.value)} />
@@ -100,18 +103,10 @@
     <p class="hint">Where the current word sits. Left shows more of what's coming.</p>
   {/if}
 
-  <span class="section-label">Measure markers</span>
+  <SettingSection label="Measure markers" />
   <div class="control-row" role="group" aria-label="Measure markers">
-    <Button
-      variant={$measureBarLine ? 'riot' : 'ghost'}
-      label={$measureBarLine ? 'Bar lines: On' : 'Bar lines: Off'}
-      onclick={() => measureBarLine.update((on) => !on)}
-    />
-    <Button
-      variant={$measureBarNumber ? 'riot' : 'ghost'}
-      label={$measureBarNumber ? 'Bar numbers: On' : 'Bar numbers: Off'}
-      onclick={() => measureBarNumber.update((on) => !on)}
-    />
+    <ToggleButton label="Bar lines" on={$measureBarLine} onclick={() => measureBarLine.update((on) => !on)} />
+    <ToggleButton label="Bar numbers" on={$measureBarNumber} onclick={() => measureBarNumber.update((on) => !on)} />
   </div>
   <p class="hint">Marks where each bar starts in the lyrics: a line, the bar's number, or both.</p>
   </fieldset>

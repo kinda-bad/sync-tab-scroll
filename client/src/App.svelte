@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './store';
-  import { playbackProgress, resetPlaybackProgress } from './playback-progress';
-  import { ensurePlaybackEngine, renderNowVisible, dropEngineIfSongChanged } from './playback-engine';
+  import { playbackProgress } from './playback-progress';
   import { beatWidgetState } from './beat-widget-driver';
-  import { barsPerRow, effectiveBarsPerRow, horizontalView, lyricsVisible, visualMetronome } from './preferences';
+  import { horizontalView, lyricsVisible, visualMetronome } from './preferences';
+  import { bindPlaybackEngine } from './engine-binding';
   import BeatWidget from './components/BeatWidget.svelte';
   import Landing from './views/Landing.svelte';
   import Playback from './views/Playback.svelte';
@@ -13,6 +13,7 @@
   import ConnectionBanner from './components/ConnectionBanner.svelte';
   import Bar from './components/Bar.svelte';
   import Button from './components/Button.svelte';
+  import JoinCodeChip from './components/JoinCodeChip.svelte';
   import ReadinessBadge from './components/ReadinessBadge.svelte';
   import SongPartModal from './components/SongPartModal.svelte';
   import Menu, { MENU_ID } from './components/Menu.svelte';
@@ -20,7 +21,17 @@
   import AuthoringModal from './components/AuthoringModal.svelte';
   import { accountStore, authoringModalOpen, loadAccount } from './account';
   import { leaveSession } from './leave-session';
-  import { setEngineEarlyStop, setEngineBarsPerRow } from './playback-engine';
+  import {
+    answerStartConfirmation,
+    dismissHostStartPending,
+    dismissStartConfirmation,
+    pausePlayback,
+    resumePlayback,
+    sendReady,
+    startPlayback,
+    stopPlayback,
+  } from './session-actions';
+  import { menuMustClose, songPartAutoOpens, songPartOpenPauses } from './overlay-rules';
   import { lobbyStatus, readyCount } from './lobby-status';
   import { createSessionToaster } from './session-toasts';
   import { toastStore } from './toast-store';
@@ -38,33 +49,19 @@
   import Clock from '@lucide/svelte/icons/clock';
   import Check from '@lucide/svelte/icons/check';
 
+  // The composition root (constitution Principle III): this file places the
+  // views, the Bar and the overlays and owns which overlay is open. The
+  // engine follows the session through engine-binding.ts, the sends live in
+  // session-actions.ts and the overlays' own open/close rules in
+  // overlay-rules.ts.
+
   let tabContainer: HTMLDivElement;
   let tabScrollEl: HTMLDivElement;
   let engineContainersEl: HTMLDivElement;
   let overlayContainer: HTMLDivElement;
-
-  // Join-code click-to-copy (feedback-join-code-click-to-copy-4971 F001):
-  // clicking the Bar identity area's join-code chip copies Session.code to
-  // the clipboard and shows a transient inline "Copied!" confirmation.
-  let joinCodeCopied = false;
-  let joinCodeCopiedTimeout: ReturnType<typeof setTimeout> | undefined;
-  async function copyJoinCode(code: string) {
-    await navigator.clipboard.writeText(code);
-    joinCodeCopied = true;
-    clearTimeout(joinCodeCopiedTimeout);
-    joinCodeCopiedTimeout = setTimeout(() => {
-      joinCodeCopied = false;
-    }, 1500);
-  }
   let fullLyricsEl: HTMLDivElement;
-  let previousHasPart = false;
-  let songPartModalOpen = false;
-  let songPartDismissed = false;
-  let menuOpen = false;
-  // Landing has no Bar, so no Menu. Leaving without the Menu's own Leave
-  // session (removed by the host, a stale session) must not leave it set to
-  // reopen on the next join.
-  $: if (!showBar) menuOpen = false;
+
+  onMount(() => bindPlaybackEngine({ tabContainer, overlayContainer, fullLyricsEl, tabScrollEl, engineContainersEl }));
 
   // Toasts for other people's Lobby and shared-setting changes
   // (session-toasts.ts), fed from the store's session snapshots.
@@ -75,145 +72,77 @@
     });
   });
 
-  $: session = $clientStore.session;
-  $: participant = $selfParticipant;
-  $: isLyricsPart = participant?.selectedPart === 'lyrics';
+  const session = $derived($clientStore.session);
+  const view = $derived($clientStore.view);
+  const participant = $derived($selfParticipant);
+  const isLyricsPart = $derived(participant?.selectedPart === 'lyrics');
   // Visible as soon as a part is picked, independent of view or playback
   // state (Lobby or Playback, running/paused/stopped) — not gated to the
   // Playback view the way it used to be.
-  $: hasPart = participant?.selectedPart != null;
-
-  // Song-switch stale-score guard (feedback F001): the instant the host's
-  // selectedSong broadcast lands, an engine still holding a DIFFERENT song's
-  // score is torn down — the server clears selectedPart on song change, so
-  // the ensurePlaybackEngine block below wouldn't re-run (and apply its own
-  // song-identity teardown) until this participant re-picks a part, leaving
-  // a window where Start would play the old song's still-loaded score.
-  $: if (session?.selectedSong) dropEngineIfSongChanged(session.selectedSong);
-
-  // Bars per row (ui.md Settings › View, feedback-settings-playback-and-view-
-  // tabs-5d21 F004): the host's own choice while everyone follows the host,
-  // otherwise this participant's own. Baked in when the engine is built
-  // (below) and applied live to an existing one whenever it changes.
-  $: layoutBarsPerRow = effectiveBarsPerRow(session?.hostBarsPerRow ?? null, $barsPerRow);
-  $: setEngineBarsPerRow(layoutBarsPerRow);
-
-  // Fires the moment a participant's part is known (song selected +
-  // selectedPart set) — in the Lobby, not on Playback mount — so
-  // per-participant loading/readiness (ui.md) resolves before the host
-  // starts playback, instead of only after.
-  $: if (session && $clientStore.wsClient && hasPart && tabContainer) {
-    const song = $selectedSong;
-    if (song) {
-      const part = session!.availableParts.find((p) => p.trackIndex === participant!.selectedPart);
-      const trackIndex = isLyricsPart ? (song.lyricsTrackIndex ?? 0) : (part?.trackIndex ?? 0);
-      // The horizontal view (personal preference, feature horizontal-scroll-
-      // view) ignores bars-per-row: a single line has no rows. Flipping it
-      // rebuilds the engine in the other layout.
-      ensurePlaybackEngine(
-        { tabContainer, overlayContainer, fullLyricsEl, tabScrollEl },
-        $clientStore.wsClient,
-        song,
-        trackIndex,
-        isLyricsPart,
-        session!.playbackSource,
-        layoutBarsPerRow,
-        $horizontalView,
-      );
-    }
-  }
-
-  // alphaTab's first render (fired from its own scoreLoaded handler) skips
-  // if the container is display:none at that instant. Now that visibility
-  // tracks `hasPart` directly (set in the same tick as ensurePlaybackEngine
-  // above), the container is normally already visible by the time the
-  // async score fetch/parse finishes — but force one explicit re-render
-  // right after the container first becomes visible as a safety net,
-  // deferred past `tick()` + a animation frame so it can't race Svelte's
-  // own DOM patch for the `visible` class the way the view-keyed version
-  // of this fix once did.
-  $: {
-    if (hasPart && !previousHasPart) {
-      tick().then(() => requestAnimationFrame(() => renderNowVisible()));
-    }
-    previousHasPart = hasPart;
-  }
-
-  // The horizontal view fills the viewport between the hazard strip and the
-  // Bar; on Start it is brought fully into view (the Playback view's part
-  // line sits above it), the vertical counterpart of the paged view's
-  // cursor follow. Phones in portrait get a "rotate" prompt over it, plus a
-  // best-effort orientation lock (most browsers allow it only in
-  // fullscreen, so it usually rejects; the prompt is the real mechanism).
-  $: horizontalActive = $horizontalView && hasPart;
-  $: if (horizontalActive && $isRunning && engineContainersEl && !isLyricsPart) {
-    tick().then(() => engineContainersEl.scrollIntoView({ block: 'start' }));
-  }
-  $: if (horizontalActive && $clientStore.view === 'playback') {
-    const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
-    orientation?.lock?.('landscape').catch(() => {});
-  }
-
-  // The horizontal view draws the host's early-stop point in the sheet
-  // itself (playback-engine.ts); the paged view keeps its scrim below.
-  $: setEngineEarlyStop(session?.earlyStopTick ?? null);
+  const hasPart = $derived(participant?.selectedPart != null);
+  const horizontalActive = $derived($horizontalView && hasPart);
 
   // The one persistent bar (brand.md) — shown in Lobby and Playback both,
   // never a separate top header + bottom transport split. Landing has no
   // bar (its own full-screen moment).
-  $: showBar = $clientStore.view === 'lobby' || $clientStore.view === 'playback';
+  const showBar = $derived(view === 'lobby' || view === 'playback');
   // Connected participants only (lobby-status.ts readyCount, F004).
-  $: ({ ready: readyNow, total: totalCount } = session ? readyCount(session) : { ready: 0, total: 0 });
+  const readiness = $derived(session ? readyCount(session) : { ready: 0, total: 0 });
   // Aggregate readiness in the Lobby; once actually playing the hazard
   // strip tracks real song position via playbackProgress (playback-progress.ts)
   // (written by playback-engine.ts on each playerPositionChanged).
-  $: barProgress = $clientStore.view === 'playback' ? $playbackProgress : totalCount > 0 ? readyNow / totalCount : 0;
+  const barProgress = $derived(view === 'playback' ? $playbackProgress : readiness.total > 0 ? readiness.ready / readiness.total : 0);
 
   // The Lobby's status line beside the join code (feedback-lobby-info-
   // placement-8e47 F002): replaces the old Lobby heading and hint, which a
   // top lyrics strip hid (F001). Lobby only; not a live region, since the
   // toasts already announce changes.
-  $: statusLine = $clientStore.view === 'lobby' ? lobbyStatus(session, $clientStore.selfParticipantId) : null;
+  const statusLine = $derived(view === 'lobby' ? lobbyStatus(session, $clientStore.selfParticipantId) : null);
 
-  // Song/part selection lives in a modal (ui.md Lobby View), not inline —
-  // auto-opened ONCE whenever either is missing (pre-playback only; once
-  // playback starts every participant necessarily already has a part). The
-  // modal is always dismissible: a persistent Bar control (Sign out, Leave)
-  // must stay reachable, so no modal may permanently trap the user. Once
-  // dismissed it stays closed (even while still unset) until the user reopens
-  // it via the "Song & part" nav control — tracked by `songPartDismissed`.
-  // The auto-open guard is still one-directional (only forces `true`), gated
-  // by the dismissed flag so a completed selection or a manual dismiss doesn't
-  // get snapped back open.
-  $: needsSongOrPart = $clientStore.view === 'lobby' && (!session?.selectedSong || !hasPart);
-  // A primitive, so the block below reruns on a song change, not on every
-  // session broadcast.
-  $: selectedSongId = session?.selectedSong ?? null;
-  $: if (needsSongOrPart && !songPartDismissed) {
-    songPartModalOpen = true;
-    // The phone Menu is a full page above every modal: get it out of the
-    // way when the picker (re)appears, including when the host picks a song.
+  // Start negotiation (ui.md Explicit Readiness & Start Negotiation): the
+  // host modal's live count — connected, non-host, not-`ready` participants,
+  // recomputed from every session-state broadcast so it drops as members
+  // ready up during the window. Mirrors the server's own count rule (host
+  // exempt, connected only).
+  const notReadyCount = $derived(
+    session ? session.participants.filter((p) => p.id !== session.hostId && p.connectionStatus === 'connected' && p.readiness !== 'ready').length : 0,
+  );
+
+  let songPartModalOpen = $state(false);
+  // Once dismissed, Song & part stays closed (even while still unset) until
+  // it is reopened from the Bar (overlay-rules.ts songPartAutoOpens).
+  let songPartDismissed = $state(false);
+  let menuOpen = $state(false);
+
+  // A primitive, so the auto-open below reruns on a song change, not on
+  // every session broadcast.
+  const selectedSongId = $derived(session?.selectedSong ?? null);
+  const needsSongOrPart = $derived(songPartAutoOpens({ view, selectedSong: selectedSongId, hasPart }));
+  $effect(() => {
     void selectedSongId;
-    menuOpen = false;
-  }
+    if (needsSongOrPart && !songPartDismissed) {
+      songPartModalOpen = true;
+      // The phone Menu is a full page above every modal: get it out of the
+      // way when the picker (re)appears, including when the host picks a song.
+      menuOpen = false;
+    }
+  });
+
+  $effect(() => {
+    if (menuMustClose({ showBar, startConfirmationOpen: $clientStore.startConfirmationOpen, hostStartPendingOpen: $clientStore.hostStartPendingOpen })) {
+      menuOpen = false;
+    }
+  });
 
   function toggleSongPartModal() {
     if (songPartModalOpen) {
       // Closing via the nav control behaves like a dismiss — stays closed.
-      songPartDismissed = true;
-      songPartModalOpen = false;
-    } else {
-      songPartModalOpen = true;
-      menuOpen = false;
-      // Mid-song (feedback feedback-song-part-control-during-playb-dba8
-      // F002): opening never stops or resets anything. A host opening it
-      // while running pauses, so the band isn't racing on while they look;
-      // closing doesn't auto-resume (the host presses Resume). A non-host
-      // has no transport control, so their session playback carries on.
-      if ($isHost && $clientStore.view === 'playback' && $isRunning) {
-        $clientStore.wsClient?.send({ type: 'playback-control', action: 'pause' });
-      }
+      closeSongPartModal();
+      return;
     }
+    songPartModalOpen = true;
+    menuOpen = false;
+    if (songPartOpenPauses({ isHost: $isHost, view, running: $isRunning })) pausePlayback();
   }
 
   function closeSongPartModal() {
@@ -221,58 +150,26 @@
     songPartModalOpen = false;
   }
 
-  // Start negotiation (ui.md Explicit Readiness & Start Negotiation): the
-  // host modal's live count — connected, non-host, not-`ready` participants,
-  // recomputed from every session-state broadcast so it drops as members
-  // ready up during the window. Mirrors the server's own count rule (host
-  // exempt, connected only).
-  $: notReadyCount = session ? session.participants.filter((p) => p.id !== session!.hostId && p.connectionStatus === 'connected' && p.readiness !== 'ready').length : 0;
-
-  function answerStartConfirmation(proceed: boolean) {
-    $clientStore.wsClient?.send({ type: 'start-confirmation-answer', proceed });
-    clientStore.update((s) => ({ ...s, startConfirmationOpen: false }));
-  }
-
-  function imReady() {
-    // An ordinary ready-set — the modal itself stays open until the host's
-    // answer arrives as host-start-resolved (auto-dismiss in ws-client.ts).
-    $clientStore.wsClient?.send({ type: 'ready-set', ready: true });
+  // The desktop Menu stays open through Start, so the tab can be watched
+  // while settings are tuned; the phone Menu covers the Bar, so Start can't
+  // be pressed with it open. Start closes Song & part if it's open.
+  function start() {
+    songPartModalOpen = false;
+    startPlayback();
   }
 
   // The Bar's readiness indicator is the participant's own ready control
   // (explicit-participant-readiness, ui.md Explicit Readiness): while
   // `loaded` it confirms, while `ready` it un-readies (ready-set).
   function toggleReady() {
-    $clientStore.wsClient?.send({ type: 'ready-set', ready: participant?.readiness !== 'ready' });
-  }
-
-  // A start-negotiation modal needs the screen: the phone Menu would cover it.
-  $: if ($clientStore.startConfirmationOpen || $clientStore.hostStartPendingOpen) menuOpen = false;
-
-  // The desktop Menu stays open through Start, so the tab can be watched
-  // while settings are tuned; the phone Menu covers the Bar, so Start can't
-  // be pressed with it open.
-  function startPlayback() {
-    songPartModalOpen = false;
-    $clientStore.wsClient?.send({ type: 'playback-control', action: 'start' });
-  }
-
-  function togglePause() {
-    $clientStore.wsClient?.send({ type: 'playback-control', action: $isRunning ? 'pause' : 'resume' });
-  }
-
-  function stopPlayback() {
-    // Reset so a stale value from a prior playback doesn't briefly show
-    // before the first new playerPositionChanged event arrives on replay.
-    resetPlaybackProgress();
-    $clientStore.wsClient?.send({ type: 'playback-control', action: 'stop' });
+    sendReady(participant?.readiness !== 'ready');
   }
 </script>
 
 <div class="app-content" class:with-bar={showBar} class:collapsed={hasPart && isLyricsPart}>
-  {#if $clientStore.view === 'landing'}
+  {#if view === 'landing'}
     <Landing />
-  {:else if $clientStore.view === 'playback'}
+  {:else if view === 'playback'}
     <Playback />
   {/if}
 </div>
@@ -317,7 +214,7 @@
   {/if}
 </div>
 <div bind:this={fullLyricsEl} class="full-lyrics-view" class:visible={hasPart && isLyricsPart} class:horizontal={$horizontalView && isLyricsPart}></div>
-{#if horizontalActive && $clientStore.view === 'playback'}
+{#if horizontalActive && view === 'playback'}
   <!-- Shown only on a phone in portrait (styles/horizontal-view.css media
        query), and only in the Playback view, so the Lobby stays usable;
        covers the tab area, never the Bar. -->
@@ -330,15 +227,7 @@
 {#if showBar && session}
   <Bar progress={barProgress}>
     {#snippet identity()}
-      <button
-        type="button"
-        class="bar-artist bar-code bar-code-copy"
-        aria-label="Copy join code {session.code}"
-        title="Copy join code"
-        onclick={() => copyJoinCode(session.code)}
-      >
-        <span class="bar-code-label">Join code:{' '}</span>{session.code}{#if joinCodeCopied}<span class="bar-code-copied">Copied!</span>{/if}
-      </button>
+      <JoinCodeChip code={session.code} />
       {#if statusLine}
         <span class="bar-status-line" title={statusLine}>{statusLine}</span>
       {/if}
@@ -370,10 +259,10 @@
            (menu-consolidation, ui.md Menu). -->
       <Button variant="ghost" label="Menu" iconOnly icon={MenuIcon} expanded={menuOpen} controls={MENU_ID} onclick={() => (menuOpen = !menuOpen)} />
       {#if $isHost}
-        {#if $clientStore.view === 'lobby'}
-          <Button variant="riot" label="Start" iconOnly icon={Play} disabled={!session.selectedSong} onclick={startPlayback} />
+        {#if view === 'lobby'}
+          <Button variant="riot" label="Start" iconOnly icon={Play} disabled={!session.selectedSong} onclick={start} />
         {:else}
-          <Button variant="ghost" label={$isRunning ? 'Pause' : 'Resume'} iconOnly icon={$isRunning ? Pause : Play} onclick={togglePause} />
+          <Button variant="ghost" label={$isRunning ? 'Pause' : 'Resume'} iconOnly icon={$isRunning ? Pause : Play} onclick={$isRunning ? pausePlayback : resumePlayback} />
           <Button variant="ghost" label="Stop" iconOnly icon={Square} onclick={stopPlayback} />
         {/if}
       {/if}
@@ -413,9 +302,9 @@
   participantModalOpen={$clientStore.hostStartPendingOpen}
   {notReadyCount}
   onAnswer={answerStartConfirmation}
-  onImReady={imReady}
-  onCloseHostModal={() => clientStore.update((s) => ({ ...s, startConfirmationOpen: false }))}
-  onCloseParticipantModal={() => clientStore.update((s) => ({ ...s, hostStartPendingOpen: false }))}
+  onImReady={() => sendReady(true)}
+  onCloseHostModal={dismissStartConfirmation}
+  onCloseParticipantModal={dismissHostStartPending}
 />
 
 <Toasts />
@@ -490,7 +379,7 @@
     position: relative;
   }
   .tab-container {
-    background: var(--canvas-bg, #0a0a0a);
+    background: var(--canvas-bg);
     min-height: 400px;
   }
 
@@ -505,7 +394,7 @@
     bottom: 0;
     height: 33%;
     pointer-events: none;
-    background: linear-gradient(to bottom, transparent, var(--bg, #0a0a0a) 90%);
+    background: linear-gradient(to bottom, transparent, var(--bg) 90%);
     opacity: 0.85;
   }
 
@@ -515,7 +404,7 @@
   }
   .bar-artist {
     color: var(--ink-dim);
-    font-size: 0.8125rem;
+    font-size: var(--text-md);
   }
   /* Identity text truncates on one line each instead of wrapping mid-word
      and being clipped by .bar-identity's overflow:hidden on phone widths. */
@@ -525,12 +414,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
-  }
-  /* The join code is the one identity element that must never truncate
-     (ui.md: participants read it off this bar to invite others) — it's
-     short and fixed-length; let the song title/artist give way instead. */
-  .bar-code {
-    flex-shrink: 0;
   }
   .bar-status-line,
   .bar-song {
@@ -542,7 +425,7 @@
   .bar-status-line {
     flex: 0 1 auto;
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     color: var(--ink);
   }
   .bar-status-line::before {
@@ -554,24 +437,5 @@
      .bar-identity wraps its items (Bar.svelte). */
   .bar-song {
     flex: 1 1 6rem;
-  }
-  @media (max-width: 639.98px) {
-    /* The label stays in the accessible name ("Copy join code ABCD"). */
-    .bar-code-label {
-      display: none;
-    }
-  }
-  .bar-code-copy {
-    background: none;
-    border: none;
-    padding: 0;
-    font: inherit;
-    color: inherit;
-    cursor: pointer;
-  }
-  .bar-code-copied {
-    margin-left: 0.4em;
-    color: var(--riot);
-    font-weight: 600;
   }
 </style>

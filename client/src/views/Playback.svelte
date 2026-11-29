@@ -48,12 +48,12 @@
 
   .current-part {
     color: var(--ink-dim);
-    font-size: 0.875rem;
+    font-size: var(--text-base);
   }
 
   /* De-emphasized detail (performer/qualifier) — kept, not dropped (ui.md). */
   .part-detail {
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
     opacity: 0.7;
   }
 
@@ -66,7 +66,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    font-size: 0.9375rem;
+    font-size: var(--text-lg);
     color: var(--hazard);
     border: 1px solid var(--hazard);
     padding: var(--space-3) var(--space-4);

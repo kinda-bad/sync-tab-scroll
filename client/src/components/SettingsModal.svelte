@@ -4,6 +4,7 @@
   import ViewTab from './settings/ViewTab.svelte';
   import LyricsTab from './settings/LyricsTab.svelte';
   import AudioTab from './settings/AudioTab.svelte';
+  import type { SettingsSection } from '../menu-sections';
 
   // Five sections by what the user is trying to do (ui.md Settings,
   // settings-menu-reorganization): People (who's here + host transfer),
@@ -14,8 +15,7 @@
   // menu-consolidation) owns the navigation and chrome; this renders the
   // one section it asks for, and each section's content is its own
   // self-contained component under settings/.
-  type SettingsTab = 'people' | 'playback' | 'view' | 'lyrics' | 'audio';
-  export let activeTab: SettingsTab = 'people';
+  let { activeTab = 'people' }: { activeTab?: SettingsSection } = $props();
 </script>
 
 {#if activeTab === 'people'}

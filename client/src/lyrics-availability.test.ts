@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogSong } from '@sync-tab-scroll/shared';
-import { lyricsTickerAvailability } from './lyrics-availability';
+import { lyricsTickerAvailability, lyricsTickerSettingsUsable } from './lyrics-availability';
 
 const song = (over: Partial<CatalogSong> = {}): CatalogSong => ({
   id: 'creep',
@@ -37,5 +37,22 @@ describe('lyricsTickerAvailability (Settings › Lyrics, Show lyrics)', () => {
 
   it('says a song without lyrics has none', () => {
     expect(lyricsTickerAvailability(0, song({ lyricsTrackIndex: null, lyricsLrc: null })).reason).toBe('This song has no lyrics.');
+  });
+});
+
+describe('lyricsTickerSettingsUsable (Settings › Lyrics, the ticker settings)', () => {
+  it('follows availability once a part is picked', () => {
+    expect(lyricsTickerSettingsUsable(0, song())).toBe(true);
+    expect(lyricsTickerSettingsUsable('lyrics', song())).toBe(false);
+    expect(lyricsTickerSettingsUsable(0, song({ lyricsTrackIndex: null }))).toBe(false);
+  });
+
+  it('stays usable before a song or part is picked, so it can be set ahead of time', () => {
+    expect(lyricsTickerSettingsUsable(null, undefined)).toBe(true);
+    expect(lyricsTickerSettingsUsable(null, song())).toBe(true);
+  });
+
+  it('is unusable before a part is picked when the song has no in-tab lyrics', () => {
+    expect(lyricsTickerSettingsUsable(null, song({ lyricsTrackIndex: null }))).toBe(false);
   });
 });

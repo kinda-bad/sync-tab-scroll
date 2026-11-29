@@ -295,6 +295,16 @@ test('button label reflects countInEnabled', async ({ mount }) => {
   await expect(component.getByText('Count-in: On')).toBeVisible();
 });
 
+// F021: every on/off toggle reads "<name>: On" / "<name>: Off".
+test('Spotlight mode toggle uses the same On/Off capitalization as every other toggle', async ({ mount }) => {
+  const component = await mount(SettingsModalHarness, {
+    props: { session: baseSession({ spotlightMode: true }), selfParticipantId: 'host-1' },
+  });
+
+  await component.getByRole('button', { name: 'Playback' }).click();
+  await expect(component.getByRole('button', { name: 'Spotlight mode: On', exact: true })).toBeVisible();
+});
+
 // --- Audio tab: personal metronome -----------------------------------------
 
 // feedback-settings-playback-and-view-tabs-5d21 F007: separate visual (the

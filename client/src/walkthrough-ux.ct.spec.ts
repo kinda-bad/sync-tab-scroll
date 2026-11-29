@@ -49,10 +49,12 @@ test('the song search is focused and the dialog stays put while typing (F007)', 
   const search = dialog.getByLabel('Search songs');
   await expect(search).toBeFocused();
 
-  const before = (await dialog.boundingBox())!;
+  // The <dialog> is the full-screen backdrop (Modal.svelte); the panel is what moves.
+  const panel = dialog.locator('.modal-panel');
+  const before = (await panel.boundingBox())!;
   await page.keyboard.type('zzqx');
   await expect(dialog.getByText('No songs match')).toBeVisible();
-  const after = (await dialog.boundingBox())!;
+  const after = (await panel.boundingBox())!;
   // The list shrank, but the panel's top edge didn't move.
   expect(after.height).toBeLessThan(before.height);
   expect(after.y).toBeCloseTo(before.y, 0);

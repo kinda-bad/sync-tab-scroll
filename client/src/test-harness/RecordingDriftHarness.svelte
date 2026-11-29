@@ -4,27 +4,27 @@
   import type { PlaybackState } from '@sync-tab-scroll/shared';
   import { correctDrift } from '../playback-sync';
 
-  export let gpFilePath: string;
-  export let recordingPath: string;
-  export let syncPoints: at.model.FlatSyncPoint[] = [];
-  /** Diagnosis mode: put the HOST on the backing track (the inverse of the default config). */
-  export let hostBacking = false;
-  /** T004a: vary the synth output buffer to test whether the position lead scales with it. */
-  export let synthBufferMs: number | null = null;
+  import { createTabSettings } from '../tab-renderer';
+
+  let {
+    gpFilePath,
+    recordingPath,
+    syncPoints = [],
+    hostBacking = false,
+    synthBufferMs = null,
+  }: {
+    gpFilePath: string;
+    recordingPath: string;
+    syncPoints?: at.model.FlatSyncPoint[];
+    /** Diagnosis mode: put the HOST on the backing track (the inverse of the default config). */
+    hostBacking?: boolean;
+    /** T004a: vary the synth output buffer to test whether the position lead scales with it. */
+    synthBufferMs?: number | null;
+  } = $props();
 
   let hostContainer: HTMLDivElement;
   let participantContainer: HTMLDivElement;
-  let status = 'init';
-
-  function baseSettings(): at.Settings {
-    const settings = new at.Settings();
-    settings.core.engine = 'svg';
-    settings.core.fontDirectory = '/font/';
-    settings.core.useWorkers = false;
-    settings.display.layoutMode = at.LayoutMode.Page;
-    settings.player.enablePlayer = true;
-    return settings;
-  }
+  let status = $state('init');
 
   function waitReady(api: at.AlphaTabApi, timeoutMs = 30_000): Promise<boolean> {
     return new Promise((resolve) => {
@@ -46,13 +46,9 @@
     const mp3Bytes = new Uint8Array(await (await fetch(recordingPath)).arrayBuffer());
 
     // Host: plain synth, exactly the shipped default path.
-    const hostSettings = baseSettings();
-    if (hostBacking) {
-      hostSettings.player.playerMode = at.PlayerMode.EnabledBackingTrack;
-    } else {
-      hostSettings.player.soundFont = '/soundfont/sonivox.sf2';
-      if (synthBufferMs !== null) hostSettings.player.bufferTimeInMilliseconds = synthBufferMs;
-    }
+    // The shipped alphaTab settings (tab-renderer.ts), not a copy of them.
+    const hostSettings = createTabSettings({ recording: hostBacking });
+    if (!hostBacking && synthBufferMs !== null) hostSettings.player.bufferTimeInMilliseconds = synthBufferMs;
     const host = new at.AlphaTabApi(hostContainer, hostSettings);
     const errors: string[] = [];
     host.error.on((e) => errors.push('host:' + String((e as unknown as Error)?.message ?? e)));
@@ -67,8 +63,7 @@
     }
 
     // Participant: backing track, anchored to the recording by sync points.
-    const partSettings = baseSettings();
-    partSettings.player.playerMode = at.PlayerMode.EnabledBackingTrack;
+    const partSettings = createTabSettings({ recording: true });
     const participant = new at.AlphaTabApi(participantContainer, partSettings);
     participant.error.on((e) => errors.push('participant:' + String((e as unknown as Error)?.message ?? e)));
 

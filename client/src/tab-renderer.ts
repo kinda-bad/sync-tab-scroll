@@ -58,37 +58,28 @@ function applyThemeColors(resources: at.RenderingResources, theme: Theme): void 
   resources.scoreInfoColor = colors.foregroundDim;
 }
 
+export interface TabSettingsOptions {
+  theme?: Theme;
+  /** Recording mode: a backing track instead of the synth (see TabRendererOptions.playerMode). */
+  recording?: boolean;
+  barsPerRow?: number | null;
+  horizontalScrollElement?: HTMLElement;
+  /** The width the render scale is picked for; the window's by default. */
+  viewportWidth?: number;
+}
+
 /**
- * Live client-side tab rendering via alphaTab, per infrastructure.md's Tab
- * Rendering section — replaces the old offline SVG pre-render pipeline
- * entirely. Render settings are carried forward verbatim from that
- * artifact; isPercussion is read from the parsed track's own data
- * (constitution Principle V), not stored in the datamodel.
- *
- * mainGlyphColor is one flat color, not the fret-number/geometry 3-way
- * split originally envisioned in brand.md/infrastructure.md — verified
- * empirically that alphaTab's SVG output carries no per-glyph-type CSS
- * classes to target (every glyph is a <text> element from the Bravura
- * font, distinguishable only by its resource-assigned fill, not by any
- * class). Recovering the split would require sniffing each glyph's
- * Bravura codepoint, a fragile mechanism this session chose not to build.
- * This needs a follow-up /ardd-refine brand + infrastructure pass.
- *
- * Light-mode values (brand.md) are a first pass, not production-validated
- * like dark mode's harvested values — expect a future visual QA pass.
+ * The alphaTab settings every tab in the app is rendered with, so a test
+ * harness that builds its own `AlphaTabApi` (RecordingDriftHarness) uses
+ * the shipped configuration rather than a copy of it.
  */
-export function createTabRenderer({
-  container,
-  gpFilePath,
-  trackIndex,
+export function createTabSettings({
   theme = 'dark',
-  playerMode,
-  recordingPath,
-  syncPoints,
+  recording = false,
   barsPerRow,
   horizontalScrollElement,
-}: TabRendererOptions): at.AlphaTabApi {
-  const recording = playerMode === at.PlayerMode.EnabledBackingTrack;
+  viewportWidth = window.innerWidth,
+}: TabSettingsOptions = {}): at.Settings {
   const settings = new at.Settings();
   settings.core.engine = 'svg';
   settings.core.fontDirectory = '/font/';
@@ -101,7 +92,7 @@ export function createTabRenderer({
   // Phone screens get a larger render scale so notation is legible without
   // pinch-zoom (see tab-scale.ts) — Page layout re-wraps bars to the
   // container, so this can't introduce horizontal overflow.
-  settings.display.scale = tabScaleForViewportWidth(window.innerWidth);
+  settings.display.scale = tabScaleForViewportWidth(viewportWidth);
   // ...but alphaTab's own lyrics row doesn't zoom with it: at 1.3 the
   // syllables outgrow the narrow phone rows and run into each other
   // (phone-playback-layout-fixes item 3). Dividing the lyric font by the
@@ -176,6 +167,42 @@ export function createTabRenderer({
   ]) {
     settings.notation.elements.set(el, false);
   }
+
+  return settings;
+}
+
+/**
+ * Live client-side tab rendering via alphaTab, per infrastructure.md's Tab
+ * Rendering section — replaces the old offline SVG pre-render pipeline
+ * entirely. Render settings are carried forward verbatim from that
+ * artifact; isPercussion is read from the parsed track's own data
+ * (constitution Principle V), not stored in the datamodel.
+ *
+ * mainGlyphColor is one flat color, not the fret-number/geometry 3-way
+ * split originally envisioned in brand.md/infrastructure.md — verified
+ * empirically that alphaTab's SVG output carries no per-glyph-type CSS
+ * classes to target (every glyph is a <text> element from the Bravura
+ * font, distinguishable only by its resource-assigned fill, not by any
+ * class). Recovering the split would require sniffing each glyph's
+ * Bravura codepoint, a fragile mechanism this session chose not to build.
+ * This needs a follow-up /ardd-refine brand + infrastructure pass.
+ *
+ * Light-mode values (brand.md) are a first pass, not production-validated
+ * like dark mode's harvested values — expect a future visual QA pass.
+ */
+export function createTabRenderer({
+  container,
+  gpFilePath,
+  trackIndex,
+  theme = 'dark',
+  playerMode,
+  recordingPath,
+  syncPoints,
+  barsPerRow,
+  horizontalScrollElement,
+}: TabRendererOptions): at.AlphaTabApi {
+  const recording = playerMode === at.PlayerMode.EnabledBackingTrack;
+  const settings = createTabSettings({ theme, recording, barsPerRow, horizontalScrollElement });
 
   const api = new at.AlphaTabApi(container, settings);
   api.customScrollHandler = horizontalScrollElement ? createHorizontalScrollHandler(api) : createVerticalScrollHandler(api);

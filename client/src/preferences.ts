@@ -23,7 +23,7 @@ export const lyricsVisible = persisted('sync-tab-scroll:lyrics-visible', onOffCo
 
 export const LYRICS_TICKER_FONT_SIZES = ['small', 'medium', 'large', 'huge'] as const;
 export type LyricsTickerFontSize = (typeof LYRICS_TICKER_FONT_SIZES)[number];
-/** The ticker's (and the in-tab band's) font step (motifs.css maps it to rem). */
+/** The ticker's (and the in-tab band's) font step (lyrics.css and horizontal-view.css map it to rem). */
 export const lyricsTickerFontSize = persisted('sync-tab-scroll:lyrics-ticker-font-size', enumCodec(LYRICS_TICKER_FONT_SIZES), {
   default: 'medium',
 });

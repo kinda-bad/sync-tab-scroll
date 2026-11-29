@@ -23,6 +23,9 @@ client/playwright/.cache/
 client/test-results/
 client/playwright-report/
 
+# svelte-check --tsgo's generated .svelte → .ts files
+client/.svelte-check/
+
 # Local Terraform state and provider cache (infrastructure.md "Deployment
 # (Railway + Terraform)" — local state, gitignored, single-operator
 # posture). infra/.terraform.lock.hcl is NOT ignored — Terraform's own

@@ -12,7 +12,7 @@
 
 {#snippet songIdentity()}
   <strong style="font-family: var(--font-display); letter-spacing: 0.02em;">CREEP</strong>
-  <span style="color: var(--ink-dim); font-size: 0.8125rem;"> — Radiohead</span>
+  <span style="color: var(--ink-dim); font-size: var(--text-md);"> — Radiohead</span>
 {/snippet}
 
 {#snippet startControl()}
