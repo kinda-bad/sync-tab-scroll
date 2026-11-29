@@ -4,6 +4,8 @@
 // feedback before submission — and never replaces or weakens the server-side
 // reject (infrastructure.md Input Validation) that's the actual enforcement.
 
+import { RESERVED_CATALOGUE_SLUGS, SLUG_MAX_LENGTH, isValidCatalogueSlug } from '@sync-tab-scroll/shared';
+
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F]/;
 const HTML_SPECIAL_CHARS = /[<>&"']/;
@@ -37,6 +39,17 @@ export function displayNameError(input: string): string | null {
   if (DISPLAY_NAME_REFUSED_CHARS.test(input)) return 'Name can\'t contain <, > or "';
   if (CONTROL_CHARS.test(input)) return 'Name contains a character that isn\'t allowed';
   return null;
+}
+
+/**
+ * Inline feedback for a catalogue slug, using the server's own rule (shared
+ * isValidCatalogueSlug, constitution VI/IX; feedback-code-audit-2026-11-28-0502
+ * F037), so the form flags exactly the slugs the server will refuse.
+ */
+export function catalogueSlugError(input: string): string | null {
+  if (!input || isValidCatalogueSlug(input)) return null;
+  if (RESERVED_CATALOGUE_SLUGS.includes(input)) return `"${input}" is reserved; choose another slug`;
+  return `Use only lowercase letters, digits and hyphens (at most ${SLUG_MAX_LENGTH} characters)`;
 }
 
 export function activationKeyError(input: string): string | null {

@@ -681,6 +681,31 @@ test('the host sees a "Remove" control on every other row but not their own, and
   expect(sent).toContainEqual({ type: 'host-remove-participant', participantId: 'member-1' });
 });
 
+test('the "Confirm remove" question goes away on its own after five seconds, sending nothing', async ({ mount, page }) => {
+  await page.clock.install();
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1' } });
+
+  await component.getByRole('button', { name: 'Remove' }).click();
+  await expect(component.getByRole('button', { name: 'Confirm remove' })).toBeVisible();
+  await page.clock.runFor(4000);
+  await expect(component.getByRole('button', { name: 'Confirm remove' })).toBeVisible();
+  await page.clock.runFor(1500);
+  await expect(component.getByRole('button', { name: 'Confirm remove' })).toHaveCount(0);
+  await expect(component.getByRole('button', { name: 'Remove' })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages)).toEqual([]);
+});
+
+test('the People section says "Connecting…" while there is no session', async ({ mount, page }) => {
+  const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'host-1' } });
+  await expect(component.getByRole('button', { name: 'Remove' })).toBeVisible();
+
+  await page.evaluate(() => {
+    const store = (window as unknown as { __clientStore: { update: (fn: (s: Record<string, unknown>) => Record<string, unknown>) => void } }).__clientStore;
+    store.update((s) => ({ ...s, session: null }));
+  });
+  await expect(component.getByText('Connecting…')).toBeVisible();
+});
+
 test('a non-host does not see a "Remove" control on any row', async ({ mount }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
 
