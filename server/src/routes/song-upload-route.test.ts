@@ -295,6 +295,21 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
     expect(recordConsentMock).toHaveBeenCalledWith(path.join(catalogRoot, 'kinda-bad'), 'a-b', 'S');
   });
 
+  it('hands the submitted artist and title to the pipeline, so a hyphenated artist is not split by the staged filename (F038)', async () => {
+    extractLyricsMock.mockImplementation(async () => {
+      throw new Error('stop after the call');
+    });
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    await fetch(`${srv.base}/catalogues/kinda-bad/songs?artist=Jay-Z&title=Song&submitterName=S`, {
+      method: 'POST',
+      headers: { Cookie: 'sts_session=s' },
+      body: Buffer.from('fake-gp-bytes'),
+    });
+
+    expect(extractLyricsMock).toHaveBeenCalledWith(expect.any(String), expect.any(String), { artist: 'Jay-Z', title: 'Song' });
+  });
+
   it('refuses pipeline output that is not a song-slug directory (e.g. a title with no ASCII letters)', async () => {
     extractLyricsMock.mockImplementation(async (_gpPath: string, stagingCatalogRoot: string) => {
       // slugify('') leaves extractLyrics writing straight into the staging root.

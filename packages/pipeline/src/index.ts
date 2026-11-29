@@ -3,7 +3,7 @@
 // implementation"). The server's upload route imports the extraction/publish
 // functions through here rather than reaching into individual pipeline
 // source files directly.
-export { extractLyrics } from './extract-lyrics.js';
+export { extractLyrics, type SongIdentity } from './extract-lyrics.js';
 export { publishSong, mergeMeta, keepLineBreaks, slugify } from './catalog.js';
 export type { CatalogMeta, CatalogPartMeta, MergedCatalogMeta } from './catalog.js';
 export { createCatalogue, rotateCatalogueKey } from './create-catalogue.js';

@@ -105,7 +105,7 @@ async function resolveCatalogueDir(catalogRoot: string, catalogueId: string): Pr
   }
 }
 
-/** `<artist>-<title>-MM-DD-YYYY.gp` — the filename shape `extractLyrics`'s `parseSongFilename` requires (pipeline.md), built from the submitted metadata rather than an attacker-controlled original filename. */
+/** `<artist>-<title>-MM-DD-YYYY.gp`, the catalog's usual `.gp` filename (pipeline.md), built from the submitted metadata rather than an attacker-controlled original filename. The route passes artist and title to `extractLyrics` directly rather than having it parse them back, since a hyphenated artist can't round-trip through this shape (F038). */
 function buildStagedFilename(artist: string, title: string): string {
   const now = new Date();
   const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -252,7 +252,7 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
       // below never runs, so a late-resolving extraction (if it ever
       // completes) can only write into the now-orphaned staging dirs this
       // function's `finally` cleans up, never into the live catalog.
-      const raced = await withTimeout(extractLyrics(gpPath, stagingCatalogRoot), parseTimeoutMs);
+      const raced = await withTimeout(extractLyrics(gpPath, stagingCatalogRoot, { artist, title }), parseTimeoutMs);
       if (!raced.ok) {
         json(res, 504, { error: 'pipeline parse timed out' });
         return;
