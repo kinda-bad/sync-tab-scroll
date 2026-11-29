@@ -7,7 +7,7 @@ import { withHostSession } from './with-session.js';
 /** Host-only toggle for the session's pre-playback count-in (ui.md, datamodel.md Session.countInEnabled). */
 export function handleCountInSet(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'count-in-set' }>): void {
   withHostSession(ctx, socket, 'Only the host can control count-in', (session) => {
-    session.countInEnabled = message.enabled;
+    ctx.sessionStore.update(session.code, { countInEnabled: message.enabled });
     broadcastSessionState(ctx, session);
   });
 }

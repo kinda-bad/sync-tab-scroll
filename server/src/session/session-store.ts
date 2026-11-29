@@ -1,4 +1,9 @@
-import type { Session } from '@sync-tab-scroll/shared';
+import type { Participant, PlaybackState, Session } from '@sync-tab-scroll/shared';
+
+/** The `Session` fields `SessionStore.update` writes; the rest have their own mutators, and `code` never changes. */
+export type SessionFields = Omit<Session, 'code' | 'participants' | 'playbackState' | 'unlockedCatalogueIds'>;
+/** The `Participant` fields `SessionStore.updateParticipant` writes; `id` never changes. */
+export type ParticipantFields = Omit<Participant, 'id'>;
 
 const DEFAULT_HOST_REASSIGN_GRACE_MS = 120_000;
 /** Default idle TTL for empty sessions: 12 hours (infrastructure.md session lifecycle; SESSION_EMPTY_TTL_MS). */
@@ -43,6 +48,14 @@ function generateJoinCode(): string {
  * ones. No durable backing
  * store for session state (infrastructure.md Production Posture — a known
  * production characteristic, not a shortcut to silently fix later).
+ *
+ * It is also the one write path for session state (constitution I, F013):
+ * handlers read a `Session` through `get()` but change it only through the
+ * named mutators below (`update`, `updatePlayback`, the participant
+ * mutators and the unlock mutators), never by assigning to it. Each mutator
+ * looks the session up by code in any case and is a no-op once the session
+ * is gone. They edit the stored object in place, so a `Session` a handler
+ * already holds stays current.
  */
 export class SessionStore {
   private sessions = new Map<string, Session>();
@@ -116,6 +129,64 @@ export class SessionStore {
 
   all(): Session[] {
     return [...this.sessions.values()];
+  }
+
+  /** Merges `patch` into the session's top-level fields. */
+  update(code: string, patch: Partial<SessionFields>): void {
+    const session = this.get(code);
+    if (session) Object.assign(session, patch);
+  }
+
+  /** Merges `patch` into the session's `playbackState`. */
+  updatePlayback(code: string, patch: Partial<PlaybackState>): void {
+    const session = this.get(code);
+    if (session) Object.assign(session.playbackState, patch);
+  }
+
+  /** Appends a participant. */
+  addParticipant(code: string, participant: Participant): void {
+    this.get(code)?.participants.push(participant);
+  }
+
+  /** Merges `patch` into one participant; a no-op if no participant has that id. */
+  updateParticipant(code: string, participantId: string, patch: Partial<ParticipantFields>): void {
+    const participant = this.get(code)?.participants.find((p) => p.id === participantId);
+    if (participant) Object.assign(participant, patch);
+  }
+
+  /** Merges `patch` into every participant. */
+  updateParticipants(code: string, patch: Partial<ParticipantFields>): void {
+    for (const participant of this.get(code)?.participants ?? []) Object.assign(participant, patch);
+  }
+
+  /** Removes a participant. */
+  removeParticipant(code: string, participantId: string): void {
+    const session = this.get(code);
+    if (session) session.participants = session.participants.filter((p) => p.id !== participantId);
+  }
+
+  /**
+   * Adds the ids not already in `unlockedCatalogueIds` and returns them.
+   * `viaKey` marks a typed activation key, which also goes in the sticky
+   * key-unlocked slice (§13 S4); a membership or dev unlock doesn't.
+   */
+  unlockCatalogues(code: string, catalogueIds: readonly string[], { viaKey }: { viaKey: boolean }): string[] {
+    const session = this.get(code);
+    if (!session) return [];
+    const added: string[] = [];
+    for (const id of catalogueIds) {
+      if (session.unlockedCatalogueIds.includes(id)) continue;
+      session.unlockedCatalogueIds.push(id);
+      added.push(id);
+    }
+    if (viaKey) for (const id of catalogueIds) this.recordKeyUnlock(code, id);
+    return added;
+  }
+
+  /** Replaces the unlocked set (the host-change re-derive, membership-unlock.ts). */
+  setUnlockedCatalogues(code: string, catalogueIds: readonly string[]): void {
+    const session = this.get(code);
+    if (session) session.unlockedCatalogueIds = [...catalogueIds];
   }
 
   /** Records the pending start negotiation's counted participant ids (replaces any prior one). */

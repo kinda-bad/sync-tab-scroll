@@ -23,10 +23,14 @@ export function handleSessionCreate(ctx: HandlerContext, socket: WebSocket, mess
   // Dev convenience only (ServerConfig.devUnlockAllCatalogues) — skips the
   // activation-key prompt entirely for local development.
   if (ctx.devUnlockAllCatalogues) {
-    session.unlockedCatalogueIds = ctx.catalogStore.get().catalogues.filter((c) => !c.public).map((c) => c.id);
+    ctx.sessionStore.unlockCatalogues(
+      session.code,
+      ctx.catalogStore.get().catalogues.filter((c) => !c.public).map((c) => c.id),
+      { viaKey: false },
+    );
   }
 
-  session.participants.push({
+  ctx.sessionStore.addParticipant(session.code, {
     id: hostId,
     displayName,
     role: 'host',

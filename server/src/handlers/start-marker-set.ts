@@ -22,10 +22,9 @@ export function handleStartMarkerSet(ctx: HandlerContext, socket: WebSocket, mes
       return;
     }
 
-    session.startMarkerBar = bar;
+    ctx.sessionStore.update(session.code, { startMarkerBar: bar });
     if (bar === null && session.playbackState.status === 'stopped') {
-      session.playbackState.tickPosition = 0;
-      session.playbackState.serverTimestamp = Date.now();
+      ctx.sessionStore.updatePlayback(session.code, { tickPosition: 0, serverTimestamp: Date.now() });
     }
     broadcastSessionState(ctx, session);
   });

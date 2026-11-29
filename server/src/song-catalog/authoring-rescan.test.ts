@@ -28,20 +28,20 @@ function writeSong(dirName: string) {
   fs.writeFileSync(path.join(songDir, 'song.gp'), '');
 }
 
-function makeCtx(requireSongConsent = false): HandlerContext {
-  return makeTestContext({ catalogStore: CatalogStore.fromDisk(catalogRoot, requireSongConsent) });
+async function makeCtx(requireSongConsent = false): Promise<HandlerContext> {
+  return makeTestContext({ catalogStore: await CatalogStore.fromDisk(catalogRoot, requireSongConsent) });
 }
 
 describe('rescanAndBroadcastCatalog (T005)', () => {
-  it('rescans the catalog store and re-broadcasts `catalog` to a session whose visible set grew', () => {
-    const ctx = makeCtx();
+  it('rescans the catalog store and re-broadcasts `catalog` to a session whose visible set grew', async () => {
+    const ctx = await makeCtx();
     const session = ctx.sessionStore.create('host-1');
     const broadcasts: ServerMessage[] = [];
     ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));
 
     writeSong('creep'); // added to the filesystem AFTER the store's first scan
 
-    rescanAndBroadcastCatalog(ctx);
+    await rescanAndBroadcastCatalog(ctx);
 
     expect(ctx.catalogStore.get().songs.map((s) => s.id)).toEqual(['creep']);
     expect(broadcasts).toHaveLength(1);
@@ -49,26 +49,26 @@ describe('rescanAndBroadcastCatalog (T005)', () => {
     expect((broadcasts[0] as { songs: { id: string }[] }).songs.map((s) => s.id)).toEqual(['creep']);
   });
 
-  it('does not re-broadcast to a session whose visible set is unchanged', () => {
+  it('does not re-broadcast to a session whose visible set is unchanged', async () => {
     writeSong('creep');
-    const ctx = makeCtx(); // already includes 'creep'
+    const ctx = await makeCtx(); // already includes 'creep'
     ctx.sessionStore.create('host-1');
     const broadcasts: ServerMessage[] = [];
     ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));
 
-    rescanAndBroadcastCatalog(ctx); // re-scan finds the same songs
+    await rescanAndBroadcastCatalog(ctx); // re-scan finds the same songs
 
     expect(broadcasts).toEqual([]);
   });
 
-  it("rescans with the store's requireSongConsent setting", () => {
-    const ctx = makeCtx(true);
+  it("rescans with the store's requireSongConsent setting", async () => {
+    const ctx = await makeCtx(true);
     ctx.sessionStore.create('host-1');
     ctx.connections.broadcast = () => {};
 
     writeSong('creep'); // no consent record written
 
-    rescanAndBroadcastCatalog(ctx);
+    await rescanAndBroadcastCatalog(ctx);
 
     expect(ctx.catalogStore.get().songs).toEqual([]); // dropped — requireSongConsent enabled
   });

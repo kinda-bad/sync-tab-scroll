@@ -9,7 +9,7 @@ export function handleReadinessUpdate(ctx: HandlerContext, socket: WebSocket, me
     const participant = session.participants.find((p) => p.id === conn.participantId);
     if (!participant) return;
 
-    participant.readiness = message.readiness;
+    ctx.sessionStore.updateParticipant(session.code, participant.id, { readiness: message.readiness });
     broadcastSessionState(ctx, session);
   });
 }

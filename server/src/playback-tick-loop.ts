@@ -14,7 +14,7 @@ export function startPlaybackTickLoop(ctx: Pick<HandlerContext, 'sessionStore' |
   const timer = setInterval(() => {
     for (const session of ctx.sessionStore.all()) {
       if (session.playbackState.status !== 'running') continue;
-      session.playbackState.serverTimestamp = Date.now();
+      ctx.sessionStore.updatePlayback(session.code, { serverTimestamp: Date.now() });
       broadcastSessionState(ctx, session);
     }
   }, intervalMs);

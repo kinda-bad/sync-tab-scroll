@@ -6,14 +6,15 @@ import type { HandlerContext } from '../context.js';
 /**
  * Runs `fn` with the sender's connection and session. A socket that isn't
  * attached, or whose session is gone, is ignored silently: there is nobody
- * to answer.
+ * to answer. Returns what `fn` returns (an async handler's promise), or
+ * `undefined` when `fn` didn't run.
  */
-export function withSession(ctx: HandlerContext, socket: WebSocket, fn: (session: Session, conn: ConnectionInfo) => void): void {
+export function withSession<T>(ctx: HandlerContext, socket: WebSocket, fn: (session: Session, conn: ConnectionInfo) => T): T | undefined {
   const conn = ctx.connections.get(socket);
-  if (!conn) return;
+  if (!conn) return undefined;
   const session = ctx.sessionStore.get(conn.sessionCode);
-  if (!session) return;
-  fn(session, conn);
+  if (!session) return undefined;
+  return fn(session, conn);
 }
 
 /**
@@ -21,17 +22,17 @@ export function withSession(ctx: HandlerContext, socket: WebSocket, fn: (session
  * session's host gets `{ type: 'error', message: notHostError }` and `fn`
  * never runs.
  */
-export function withHostSession(
+export function withHostSession<T>(
   ctx: HandlerContext,
   socket: WebSocket,
   notHostError: string,
-  fn: (session: Session, conn: ConnectionInfo) => void,
-): void {
-  withSession(ctx, socket, (session, conn) => {
+  fn: (session: Session, conn: ConnectionInfo) => T,
+): T | undefined {
+  return withSession(ctx, socket, (session, conn) => {
     if (session.hostId !== conn.participantId) {
       ctx.connections.send(socket, { type: 'error', message: notHostError });
-      return;
+      return undefined;
     }
-    fn(session, conn);
+    return fn(session, conn);
   });
 }

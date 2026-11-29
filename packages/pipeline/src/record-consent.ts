@@ -15,11 +15,16 @@ const TOS_VERSION_PLACEHOLDER = 'dev-placeholder';
  * Writes a consent record (datamodel.md Consent Record) into an existing
  * song's catalog directory, additive to the pipeline's normal extraction
  * outputs (pipeline.md Consent Recording) — it never touches meta.json,
- * the .gp file, or lyrics.lrc.
+ * the .gp file, or lyrics.lrc. Async, since the upload route calls it in
+ * the request path.
  */
-export function recordConsent(catalogRoot: string, songSlug: string, submitterName: string): void {
+export async function recordConsent(catalogRoot: string, songSlug: string, submitterName: string): Promise<void> {
   const songDir = path.join(catalogRoot, songSlug);
-  if (!fs.existsSync(songDir)) {
+  const isDir = await fs.promises.stat(songDir).then(
+    (s) => s.isDirectory(),
+    () => false,
+  );
+  if (!isDir) {
     throw new Error(`Song directory does not exist: ${songDir}`);
   }
 
@@ -29,7 +34,7 @@ export function recordConsent(catalogRoot: string, songSlug: string, submitterNa
     acceptedAt: Date.now(),
   };
 
-  fs.writeFileSync(path.join(songDir, 'consent.json'), JSON.stringify(record, null, 2) + '\n', 'utf8');
+  await fs.promises.writeFile(path.join(songDir, 'consent.json'), JSON.stringify(record, null, 2) + '\n', 'utf8');
 }
 
 async function main(): Promise<void> {
@@ -38,7 +43,7 @@ async function main(): Promise<void> {
     console.error('Usage: record-consent <catalogRoot> <songSlug> <submitterName>');
     process.exit(1);
   }
-  recordConsent(catalogRoot, songSlug, submitterName);
+  await recordConsent(catalogRoot, songSlug, submitterName);
   console.log(`Recorded consent for ${songSlug} (${catalogRoot})`);
 }
 

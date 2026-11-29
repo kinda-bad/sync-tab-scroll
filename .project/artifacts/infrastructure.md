@@ -166,7 +166,14 @@ rejected calibration scored 2 seeks while leaving participants ~900ms
 apart).
 
 Realtime session state is server-memory-only: an idle-TTL timer destroys
-empty sessions, and a server restart drops active ones. The empty-session
+empty sessions, and a server restart drops active ones. `SessionStore`
+(`server/src/session/session-store.ts`) is its one write path (constitution
+I, F013): handlers read a `Session` through `get()` and change it only
+through the store's named mutators (`update`, `updatePlayback`, the
+participant mutators, `unlockCatalogues`/`setUnlockedCatalogues`), which
+normalize the join code the same way `get()` does.
+`session-write-path.test.ts` fails on a direct field write outside the
+store. The empty-session
 TTL is configurable (`ServerConfig.sessionEmptyTtlMs`, env
 `SESSION_EMPTY_TTL_MS`; injected into `SessionStore`), **default 12 hours**
 (feedback F001, `research-session-expiration-2026-07-19-9b87.md`): the
@@ -584,11 +591,16 @@ catalogue's metadata is never sent to the client (Song Catalog Delivery,
 above), the host has nothing to name; they type a key only, and the server
 resolves *which* catalogue it unlocks. The server iterates every **locked,
 not-yet-unlocked** catalogue (`!public && salt && hash && id ∉
-Session.unlockedCatalogueIds`), computes `crypto.scryptSync(key,
-storedSalt, storedHash.length)` (the stored hash is 64 bytes)
-for each, and compares it to that catalogue's stored hash with
+Session.unlockedCatalogueIds`), computes `crypto.scrypt(key,
+storedSalt, storedHash.length)` (the stored hash is 64 bytes; the async
+form, all candidates in parallel, so the hash never blocks the event loop,
+F013) for each, and compares it to that catalogue's stored hash with
 `crypto.timingSafeEqual` — not a plain `===`, to avoid a timing side-channel
-on the hash comparison itself. **Every** catalogue whose hash matches is
+on the hash comparison itself. A stored hash that decodes to no bytes (not
+hex) never matches, since an empty scrypt output would compare equal to it.
+The session is re-read once the hashes finish, and only ids not already
+unlocked are added and broadcast, so two overlapping unlocks with the same
+key add it once. **Every** catalogue whose hash matches is
 unlocked, so one key can open several catalogues that share it (e.g. a
 series split into "Kinda Bad I" and "Kinda Bad II", whose records carry
 the same salt and hash). The comparison runs against every locked catalogue rather than
@@ -1205,7 +1217,12 @@ already uses when a session's unlocked set grows. Readers call
 `catalogStore.get()` when they need the catalog instead of holding a copy,
 and `LoadedCatalog` is read-only, so nothing edits it in place.
 `loadCatalog` stays a pure scan, and `visibleCatalog`
-(`server/src/song-catalog/visible-catalog.ts`) a pure filter.
+(`server/src/song-catalog/visible-catalog.ts`) a pure filter. The scan, the
+upload's Consent Record write (`recordConsent`) and the rescan are async
+(F013), since they run in the upload request path and sync fs there would
+stall every other client. Rescans are queued and run one at a time, so a
+slow earlier scan never lands after a later one; a failed scan leaves the
+previous catalog in place.
 
 **Per-user visibility.** An owner must see their own not-yet-published
 catalogue when *they* join a session, even before anyone unlocks it —
@@ -1246,7 +1263,15 @@ catalogue). Otherwise it answers 404 before staging anything; the reserved
 `default` catalogue has no directory, so uploads to it get 404 too. The
 validated song directory then moves to `<catalogRoot>/<catalogueId>/<song-slug>/`,
 and its Consent Record is written there. A re-upload replaces only that
-catalogue's copy, never a same-slug song elsewhere. If the pipeline's
+catalogue's copy, never a same-slug song elsewhere. Song ids are global
+(datamodel.md `CatalogSong.id`), so a slug that a song (a directory with a
+`meta.json`) in the `default` catalogue or any other catalogue already uses
+is refused with 409 before anything moves (F036). The check and the move
+aren't atomic, so two simultaneous uploads of the same new slug to two
+catalogues could both pass it. The 409 does tell an owner that some song
+has that slug, possibly in a locked catalogue they can't see, unlike the
+locked-looks-nonexistent posture of `catalogue-unlock` and `song-select`;
+that is the cost of global ids (catalogue-scoped ids would avoid it). If the pipeline's
 slugified `artist-title` isn't a valid slug (e.g. a title with no ASCII
 letters or digits), the upload is refused with 400.
 
@@ -1423,7 +1448,10 @@ tokens, so `loadConfig` throws when `DATABASE_URL` is set and the secret is
 missing, shorter than `SESSION_COOKIE_SECRET_MIN_LENGTH` (32 characters), or
 the `.env.example` placeholder. The error names the variable and the rule,
 never the value. With `DATABASE_URL` unset the secret is unused and may stay
-empty, so local dev and the test tiers boot without one.
+empty, so local dev and the test tiers boot without one. The operator CLI
+`set-catalogue-owner` only opens the account store and never signs a
+cookie, so it reads `DATABASE_URL` through `loadCliDatabaseUrl` (still in
+the config module) and needs no secret (F042).
 
 **New repo layout**: a top-level `Dockerfile` (builds the pnpm workspace,
 runs the server) and an `infra/` directory (Terraform config: Railway

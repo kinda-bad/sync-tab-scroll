@@ -62,15 +62,17 @@ export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, messag
   let participantId: string;
   if (existing) {
     participantId = existing.id;
-    if (typedName !== null) existing.displayName = uniqueDisplayName(typedName, otherNames);
-    existing.connectionStatus = 'connected';
     // The participant's own renderer/headless instance is gone after a
     // refresh (fresh page load) — their part choice is kept, but readiness
-    // must re-derive from scratch rather than stay stale at 'ready'.
-    existing.readiness = 'no-part';
-    // Refresh the wire-visible userId too — a reconnect may now be signed in
-    // (or signed out) compared to the original join.
-    existing.userId = userId;
+    // must re-derive from scratch rather than stay stale at 'ready'. The
+    // wire-visible userId is refreshed too — a reconnect may now be signed
+    // in (or signed out) compared to the original join.
+    ctx.sessionStore.updateParticipant(session.code, existing.id, {
+      ...(typedName !== null && { displayName: uniqueDisplayName(typedName, otherNames) }),
+      connectionStatus: 'connected',
+      readiness: 'no-part',
+      userId,
+    });
 
     // The host reconnecting within the grace period cancels any pending
     // succession (infrastructure.md Host Succession) — note this checks
@@ -81,7 +83,7 @@ export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, messag
     if (existing.id === session.hostId) ctx.sessionStore.cancelHostReassignment(session.code);
   } else {
     participantId = crypto.randomUUID();
-    session.participants.push({
+    ctx.sessionStore.addParticipant(session.code, {
       id: participantId,
       displayName: typedName !== null ? uniqueDisplayName(typedName, otherNames) : nextDefaultDisplayName(otherNames),
       role: 'member',

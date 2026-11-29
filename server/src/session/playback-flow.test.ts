@@ -219,12 +219,12 @@ describe('runStartFlow / runStopFlow', () => {
   it('runStartFlow sets running, clears the lobby cursor and Spotlight, and stamps serverTimestamp', () => {
     vi.useFakeTimers();
     vi.setSystemTime(5_000);
-    const { session } = setup([{ id: 'h', role: 'host', readiness: 'ready' }]);
+    const { ctx, session } = setup([{ id: 'h', role: 'host', readiness: 'ready' }]);
     session.lobbyCursorTick = 480;
     session.spotlightMode = true;
     vi.setSystemTime(6_000);
 
-    runStartFlow(session);
+    runStartFlow(ctx.sessionStore, session.code);
 
     expect(session.playbackState).toMatchObject({ status: 'running', serverTimestamp: 6_000 });
     expect(session.lobbyCursorTick).toBeNull();
@@ -234,11 +234,11 @@ describe('runStartFlow / runStopFlow', () => {
   it('runStopFlow sets stopped, rewinds to tick 0 and stamps serverTimestamp', () => {
     vi.useFakeTimers();
     vi.setSystemTime(5_000);
-    const { session } = setup([{ id: 'h', role: 'host', readiness: 'ready' }]);
+    const { ctx, session } = setup([{ id: 'h', role: 'host', readiness: 'ready' }]);
     session.playbackState = { ...session.playbackState, status: 'running', tickPosition: 9600 };
     vi.setSystemTime(7_000);
 
-    runStopFlow(session);
+    runStopFlow(ctx.sessionStore, session.code);
 
     expect(session.playbackState).toMatchObject({ status: 'stopped', tickPosition: 0, serverTimestamp: 7_000 });
   });

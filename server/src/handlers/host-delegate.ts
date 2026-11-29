@@ -19,8 +19,8 @@ export function handleHostDelegate(ctx: HandlerContext, socket: WebSocket, messa
       return;
     }
 
-    transferHost(session, target.id);
-    if (session.pendingHostRequest === target.id) session.pendingHostRequest = null;
+    transferHost(ctx.sessionStore, session.code, target.id);
+    if (session.pendingHostRequest === target.id) ctx.sessionStore.update(session.code, { pendingHostRequest: null });
 
     broadcastSessionState(ctx, session);
 

@@ -77,7 +77,7 @@ describe('transferHost', () => {
     );
     session.hostBarsPerRow = { barsPerRow: 5 };
 
-    transferHost(session, 'member-1');
+    transferHost(ctx.sessionStore, session.code, 'member-1');
 
     expect(session.hostId).toBe('member-1');
     expect(session.hostBarsPerRow).toBeNull();

@@ -15,10 +15,9 @@ export function handleDisconnect(ctx: HandlerContext, sessionCode: string, parti
   const session = ctx.sessionStore.get(sessionCode);
   if (!session) return;
 
-  const participant = session.participants.find((p) => p.id === participantId);
-  if (participant) participant.connectionStatus = 'disconnected';
+  ctx.sessionStore.updateParticipant(sessionCode, participantId, { connectionStatus: 'disconnected' });
 
-  if (session.pendingHostRequest === participantId) session.pendingHostRequest = null;
+  if (session.pendingHostRequest === participantId) ctx.sessionStore.update(sessionCode, { pendingHostRequest: null });
 
   // Start negotiation (infrastructure.md): the host disconnecting while a
   // negotiation is pending cancels it — resolved `started: false` so the
@@ -30,7 +29,7 @@ export function handleDisconnect(ctx: HandlerContext, sessionCode: string, parti
   // window is hours) doesn't drift-correct against a stale serverTimestamp.
   const anyConnected = session.participants.some((p) => p.connectionStatus === 'connected');
   if (!anyConnected && session.playbackState.status === 'running') {
-    session.playbackState = { ...session.playbackState, status: 'paused', serverTimestamp: Date.now() };
+    ctx.sessionStore.updatePlayback(sessionCode, { status: 'paused', serverTimestamp: Date.now() });
   }
 
   ctx.sessionStore.markPossiblyEmpty(sessionCode);

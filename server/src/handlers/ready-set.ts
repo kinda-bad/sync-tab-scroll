@@ -29,7 +29,7 @@ export function handleReadySet(ctx: HandlerContext, socket: WebSocket, message: 
       return;
     }
 
-    participant.readiness = message.ready ? 'ready' : 'loaded';
+    ctx.sessionStore.updateParticipant(session.code, participant.id, { readiness: message.ready ? 'ready' : 'loaded' });
 
     const pending = ctx.sessionStore.getPendingStart(session.code);
     if (pending) {
@@ -39,7 +39,7 @@ export function handleReadySet(ctx: HandlerContext, socket: WebSocket, message: 
       });
       if (stillNotReady.length === 0) {
         resolvePendingStart(ctx, session, true);
-        runStartFlow(session);
+        runStartFlow(ctx.sessionStore, session.code);
       }
     }
 

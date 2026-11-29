@@ -90,7 +90,7 @@ Ordering (owner direction, 2026-11-28): land the constitution amendments
 
   (audit §2 VII)
   Done (#75, merged 2026-11-29).
-- [ ] F013 **Server small items.**
+- [x] F013 **Server small items.**
   - `SessionStore` normalizes the session code inconsistently, and handlers
     mutate `Session` objects in place.
   - `scryptSync` and sync `fs` calls run in the request path.
@@ -100,8 +100,10 @@ Ordering (owner direction, 2026-11-28): land the constitution amendments
   - `catalogue.json`'s shape has three definitions (Principle VI).
 
   (audit §3 Low, §2 VI/VIII)
-  Mostly done (#75, merged 2026-11-29). Remaining: one session write path;
-  async scrypt in catalogue unlock; async recordConsent and rescan.
+  Mostly done (#75, merged 2026-11-29). The rest is done on branch
+  audit/server-leftovers: session writes go through `SessionStore` mutators
+  (a source scan test guards it), unlock uses async scrypt, and the catalog
+  scan and `recordConsent` are async.
 
 ## Client core
 - [x] F014 **`ensurePlaybackEngine` is about 700 lines.** Extract the
@@ -271,15 +273,21 @@ Ordering (owner direction, 2026-11-28): land the constitution amendments
   Checked 2026-11-29, nothing to move. The only top-level song on the volume,
   `muse-supermassive-black-hole`, is also at the top level of the private
   catalog repo. It arrived by tar upload, so it is public on purpose.
-- [ ] F036 **Song ids can now repeat across catalogues.** With uploads going
+- [x] F036 **Song ids can now repeat across catalogues.** With uploads going
   to `<catalogueId>/<songSlug>`, two catalogues can hold the same song slug.
   Decide whether song ids are catalogue-scoped and check every lookup by song
   id. [artifacts: datamodel]
+  Done (branch audit/server-leftovers): ids are global, so the upload
+  route answers 409 for a slug used by any catalogue. The 409 does reveal that
+  the slug exists, even in a locked catalogue. Catalogue-scoped ids would
+  avoid that.
 - [x] F037 **AuthoringModal's slug check doesn't match the server.** Use the
   shared `isValidCatalogueSlug` for its inline feedback.
   Done (branch audit/client-leftovers): `catalogueSlugError` in `ui/input-validation.ts`.
-- [ ] F038 **Artists with a hyphen are mis-parsed** from staged filenames.
+- [x] F038 **Artists with a hyphen are mis-parsed** from staged filenames.
   This predates the audit. [artifacts: pipeline]
+  Done (branch audit/server-leftovers): the upload route passes the submitted
+  artist and title through. The CLI still reads them from the filename.
 - [x] F039 **`tools/timing/*.ts` still import pipeline `src/` by relative
   path.** Import through the package entry, as `rebuild-lrc.ts` now does.
   Done (branch audit/client-leftovers).
@@ -291,6 +299,12 @@ Ordering (owner direction, 2026-11-28): land the constitution amendments
   Done (branch audit/client-leftovers): one native `<dialog>` opened with
   `show()`. It keeps `aria-modal` and the Tab trap on phone, as ui.md requires,
   and it doesn't reuse `Modal.svelte`, because the phone page sits above the Bar.
-- [ ] F042 **`set-catalogue-owner` now needs `SESSION_COOKIE_SECRET`** when
+- [x] F042 **`set-catalogue-owner` now needs `SESSION_COOKIE_SECRET`** when
   `DATABASE_URL` is set, because it goes through `loadConfig`. Document it in
   the README's command, or exempt the CLI from the secret check.
+  Done (branch audit/server-leftovers): `loadCliDatabaseUrl` in `config.ts`.
+- [ ] F043 **Catalogue unlock: hash length and corrupt hashes.** A non-hex
+  hash used to accept any key, and a short hash accepted guessable keys. Both
+  are fixed on branch audit/server-leftovers. Left: nothing validates
+  `catalogue.json` when the catalog is loaded. Rejecting a malformed record
+  there would surface it to the operator instead of failing silently.

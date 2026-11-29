@@ -61,14 +61,21 @@ function metaWith(extra: object) {
 }
 
 describe('loadCatalog', () => {
-  it('returns [] for a nonexistent catalogRoot', () => {
-    expect(loadCatalog(path.join(catalogRoot, 'does-not-exist'))).toEqual({ catalogues: [], songs: [] });
+  // F013: the upload route rescans in the request path, so the scan is async.
+  it('is asynchronous', () => {
+    const pending = loadCatalog(catalogRoot);
+    expect(pending).toBeInstanceOf(Promise);
+    return pending;
   });
 
-  it('loads a well-formed song directory into a matching CatalogSong', () => {
+  it('returns [] for a nonexistent catalogRoot', async () => {
+    expect(await loadCatalog(path.join(catalogRoot, 'does-not-exist'))).toEqual({ catalogues: [], songs: [] });
+  });
+
+  it('loads a well-formed song directory into a matching CatalogSong', async () => {
     writeSong('creep');
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs).toHaveLength(1);
     expect(songs[0]).toMatchObject({
@@ -85,7 +92,7 @@ describe('loadCatalog', () => {
   });
 
 
-  it('passes lyricsRawLine (and start-bar offset) through from meta.json to CatalogSong', () => {
+  it('passes lyricsRawLine (and start-bar offset) through from meta.json to CatalogSong', async () => {
     writeSong('creep', {
       meta: {
         name: 'Creep',
@@ -99,13 +106,13 @@ describe('loadCatalog', () => {
       },
     });
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs[0].lyricsRawLine).toBe('When you were here be-fore');
     expect(songs[0].lyricsRawLineStartBar).toBe(2);
   });
 
-  it('passes lyricsPassLines through from meta.json to CatalogSong, and omits the key when meta.json has none', () => {
+  it('passes lyricsPassLines through from meta.json to CatalogSong, and omits the key when meta.json has none', async () => {
     const lyricsPassLines = [{ line: 1, rawLine: 'la la', startBar: 3, lineBreaks: [2] }];
     writeSong('with-pass', {
       meta: {
@@ -121,47 +128,47 @@ describe('loadCatalog', () => {
     });
     writeSong('without-pass');
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs.find((s) => s.id === 'with-pass')!.lyricsPassLines).toEqual(lyricsPassLines);
     expect('lyricsPassLines' in songs.find((s) => s.id === 'without-pass')!).toBe(false);
   });
 
-  it('leaves lyricsRawLine undefined when meta.json omits it', () => {
+  it('leaves lyricsRawLine undefined when meta.json omits it', async () => {
     writeSong('creep');
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs[0].lyricsRawLine).toBeUndefined();
   });
 
-  it('sets lyricsLrc to a URL path when lyrics.lrc is present', () => {
+  it('sets lyricsLrc to a URL path when lyrics.lrc is present', async () => {
     writeSong('creep', { lrc: true });
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs[0].lyricsLrc).toBe('/catalog/creep/lyrics.lrc');
   });
 
-  it('skips a directory missing meta.json without throwing, keeping valid ones', () => {
+  it('skips a directory missing meta.json without throwing, keeping valid ones', async () => {
     writeSong('broken', { meta: null as unknown as object });
     writeSong('creep');
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs.map((s) => s.id)).toEqual(['creep']);
   });
 
-  it('skips a directory with no .gp file without throwing, keeping valid ones', () => {
+  it('skips a directory with no .gp file without throwing, keeping valid ones', async () => {
     writeSong('no-gp', { gpFile: false });
     writeSong('creep');
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs.map((s) => s.id)).toEqual(['creep']);
   });
 
-  it('ignores a macOS AppleDouble (._*) sidecar and selects the real .gp', () => {
+  it('ignores a macOS AppleDouble (._*) sidecar and selects the real .gp', async () => {
     // A tar transfer that preserves xattrs (e.g. onto the Railway volume)
     // leaves a `._<name>.gp` companion beside the real file. It ends in
     // `.gp` and sorts/enumerates ahead of the real name, so a naive
@@ -183,101 +190,101 @@ describe('loadCatalog', () => {
       }),
     );
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs).toHaveLength(1);
     expect(songs[0].gpFilePath).toBe('/catalog/appledouble/song.gp');
   });
 
-  it('loads every song regardless of consent.json when requireSongConsent is false (default)', () => {
+  it('loads every song regardless of consent.json when requireSongConsent is false (default)', async () => {
     writeSong('creep');
 
-    const { songs } = loadCatalog(catalogRoot, false);
+    const { songs } = await loadCatalog(catalogRoot, false);
 
     expect(songs.map((s) => s.id)).toEqual(['creep']);
   });
 
-  it('excludes a song directory lacking a valid consent record when requireSongConsent is true', () => {
+  it('excludes a song directory lacking a valid consent record when requireSongConsent is true', async () => {
     writeSong('creep');
 
-    const { songs } = loadCatalog(catalogRoot, true);
+    const { songs } = await loadCatalog(catalogRoot, true);
 
     expect(songs).toEqual([]);
   });
 
-  it('includes a song directory with a valid consent record when requireSongConsent is true', () => {
+  it('includes a song directory with a valid consent record when requireSongConsent is true', async () => {
     const songDir = writeSong('creep');
     fs.writeFileSync(
       path.join(songDir, 'consent.json'),
       JSON.stringify({ submitterName: 'Alice', tosVersion: 'dev-placeholder', acceptedAt: 1 }),
     );
 
-    const { songs } = loadCatalog(catalogRoot, true);
+    const { songs } = await loadCatalog(catalogRoot, true);
 
     expect(songs.map((s) => s.id)).toEqual(['creep']);
   });
 });
 
 describe('loadCatalog recording discovery (T008/T009)', () => {
-  it('exposes recordingPath (as a URL) and syncPoints when recording.mp3 and meta.syncPoints are both present', () => {
+  it('exposes recordingPath (as a URL) and syncPoints when recording.mp3 and meta.syncPoints are both present', async () => {
     writeSong('creep', { recording: true, meta: metaWith({ syncPoints: SYNC_POINTS }) });
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs[0].recordingPath).toBe('/catalog/creep/recording.mp3');
     expect(songs[0].syncPoints).toEqual(SYNC_POINTS);
   });
 
-  it('leaves recordingPath null when no recording.mp3 is present (sync points in meta notwithstanding)', () => {
+  it('leaves recordingPath null when no recording.mp3 is present (sync points in meta notwithstanding)', async () => {
     writeSong('creep', { meta: metaWith({ syncPoints: SYNC_POINTS }) });
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs[0].recordingPath).toBeNull();
   });
 
-  it('leaves syncPoints null when meta.json omits them', () => {
+  it('leaves syncPoints null when meta.json omits them', async () => {
     writeSong('creep', { recording: true });
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs[0].syncPoints).toBeNull();
   });
 
-  it('ignores a macOS AppleDouble (._recording.mp3) sidecar and only anchors on the real recording.mp3', () => {
+  it('ignores a macOS AppleDouble (._recording.mp3) sidecar and only anchors on the real recording.mp3', async () => {
     const songDir = writeSong('creep', { meta: metaWith({ syncPoints: SYNC_POINTS }) });
     // AppleDouble xattr blob left by a tar transfer; must not be treated as the recording.
     fs.writeFileSync(path.join(songDir, '._recording.mp3'), 'xattr-blob');
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     // No real recording.mp3 written, so despite the sidecar the song is recording-less.
     expect(songs[0].recordingPath).toBeNull();
   });
 
   describe('defaultStartBar (per-song-default-start-point)', () => {
-    it('passes a positive integer through as a 1-based bar number', () => {
+    it('passes a positive integer through as a 1-based bar number', async () => {
       writeSong('creep', { meta: metaWith({ defaultStartBar: 9 }) });
 
-      const { songs } = loadCatalog(catalogRoot);
+      const { songs } = await loadCatalog(catalogRoot);
 
       expect(songs[0].defaultStartBar).toBe(9);
     });
 
-    it('omits the field when meta.json has none', () => {
+    it('omits the field when meta.json has none', async () => {
       writeSong('creep');
 
-      const { songs } = loadCatalog(catalogRoot);
+      const { songs } = await loadCatalog(catalogRoot);
 
       expect(songs[0]).not.toHaveProperty('defaultStartBar');
     });
 
-    it.each([0, -1, 2.5, '9', null])('drops an invalid value (%j) with a warning naming the song, and still loads the song', (value) => {
+    it.each([0, -1, 2.5, '9', null])('drops an invalid value (%j) with a warning naming the song, and still loads the song', async (value) => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       try {
         writeSong('creep', { meta: metaWith({ defaultStartBar: value }) });
 
-        const { songs } = loadCatalog(catalogRoot);
+        const { songs } = await loadCatalog(catalogRoot);
 
         expect(songs).toHaveLength(1);
         expect(songs[0]).not.toHaveProperty('defaultStartBar');
@@ -290,12 +297,12 @@ describe('loadCatalog recording discovery (T008/T009)', () => {
     });
   });
 
-  it('T009: treats a recording.mp3 with no sync points as recording-less (recordingPath null) and warns naming the song', () => {
+  it('T009: treats a recording.mp3 with no sync points as recording-less (recordingPath null) and warns naming the song', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       writeSong('creep', { recording: true }); // recording present, no syncPoints in meta
 
-      const { songs } = loadCatalog(catalogRoot);
+      const { songs } = await loadCatalog(catalogRoot);
 
       expect(songs[0].recordingPath).toBeNull();
       expect(songs[0].syncPoints).toBeNull();
@@ -306,12 +313,12 @@ describe('loadCatalog recording discovery (T008/T009)', () => {
     }
   });
 
-  it('T009: does NOT warn for an ordinary song with neither a recording nor sync points', () => {
+  it('T009: does NOT warn for an ordinary song with neither a recording nor sync points', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       writeSong('creep');
 
-      loadCatalog(catalogRoot);
+      await loadCatalog(catalogRoot);
 
       expect(warn).not.toHaveBeenCalled();
     } finally {
@@ -340,17 +347,17 @@ function writeNestedSong(catalogueSlug: string, dirName: string) {
 }
 
 describe('loadCatalog catalogue discovery', () => {
-  it('tags a flat song directory with catalogueId "default" and lists a public "default" Catalogue', () => {
+  it('tags a flat song directory with catalogueId "default" and lists a public "default" Catalogue', async () => {
     writeSong('creep');
 
-    const { catalogues, songs } = loadCatalog(catalogRoot);
+    const { catalogues, songs } = await loadCatalog(catalogRoot);
 
     expect(songs).toHaveLength(1);
     expect(songs[0].catalogueId).toBe('default');
     expect(catalogues).toContainEqual({ id: 'default', name: 'default', public: true });
   });
 
-  it('treats a subdirectory containing catalogue.json as a private Catalogue and tags its nested songs', () => {
+  it('treats a subdirectory containing catalogue.json as a private Catalogue and tags its nested songs', async () => {
     fs.mkdirSync(path.join(catalogRoot, 'premium-pack'), { recursive: true });
     fs.writeFileSync(
       path.join(catalogRoot, 'premium-pack', 'catalogue.json'),
@@ -358,14 +365,14 @@ describe('loadCatalog catalogue discovery', () => {
     );
     writeNestedSong('premium-pack', 'creep');
 
-    const { catalogues, songs } = loadCatalog(catalogRoot);
+    const { catalogues, songs } = await loadCatalog(catalogRoot);
 
     const premium = catalogues.find((c) => c.id === 'premium-pack');
     expect(premium).toMatchObject({ id: 'premium-pack', name: 'Premium Pack', public: false });
     expect(songs.map((s) => ({ id: s.id, catalogueId: s.catalogueId }))).toContainEqual({ id: 'creep', catalogueId: 'premium-pack' });
   });
 
-  it('defaults a private catalogue\'s epoch to 1 when catalogue.json omits it (T012)', () => {
+  it('defaults a private catalogue\'s epoch to 1 when catalogue.json omits it (T012)', async () => {
     fs.mkdirSync(path.join(catalogRoot, 'premium-pack'), { recursive: true });
     fs.writeFileSync(
       path.join(catalogRoot, 'premium-pack', 'catalogue.json'),
@@ -373,11 +380,11 @@ describe('loadCatalog catalogue discovery', () => {
     );
     writeNestedSong('premium-pack', 'creep');
 
-    const premium = loadCatalog(catalogRoot).catalogues.find((c) => c.id === 'premium-pack');
+    const premium = (await loadCatalog(catalogRoot)).catalogues.find((c) => c.id === 'premium-pack');
     expect(premium?.epoch).toBe(1);
   });
 
-  it('reads a private catalogue\'s epoch from catalogue.json when present (T012)', () => {
+  it('reads a private catalogue\'s epoch from catalogue.json when present (T012)', async () => {
     fs.mkdirSync(path.join(catalogRoot, 'premium-pack'), { recursive: true });
     fs.writeFileSync(
       path.join(catalogRoot, 'premium-pack', 'catalogue.json'),
@@ -385,28 +392,28 @@ describe('loadCatalog catalogue discovery', () => {
     );
     writeNestedSong('premium-pack', 'creep');
 
-    const premium = loadCatalog(catalogRoot).catalogues.find((c) => c.id === 'premium-pack');
+    const premium = (await loadCatalog(catalogRoot)).catalogues.find((c) => c.id === 'premium-pack');
     expect(premium?.epoch).toBe(3);
   });
 
-  it('treats a subdirectory with nested song dirs but no catalogue.json as a public Catalogue', () => {
+  it('treats a subdirectory with nested song dirs but no catalogue.json as a public Catalogue', async () => {
     writeNestedSong('free-pack', 'creep');
 
-    const { catalogues, songs } = loadCatalog(catalogRoot);
+    const { catalogues, songs } = await loadCatalog(catalogRoot);
 
     const free = catalogues.find((c) => c.id === 'free-pack');
     expect(free).toMatchObject({ id: 'free-pack', public: true });
     expect(songs.find((s) => s.id === 'creep')?.catalogueId).toBe('free-pack');
   });
 
-  it('rewrites a nested song\'s gpFilePath to include the catalogue slug', () => {
+  it('rewrites a nested song\'s gpFilePath to include the catalogue slug', async () => {
     writeNestedSong('premium-pack', 'creep');
     fs.writeFileSync(
       path.join(catalogRoot, 'premium-pack', 'catalogue.json'),
       JSON.stringify({ name: 'Premium Pack', salt: 'ab12', hash: 'deadbeef' }),
     );
 
-    const { songs } = loadCatalog(catalogRoot);
+    const { songs } = await loadCatalog(catalogRoot);
 
     expect(songs.find((s) => s.id === 'creep')?.gpFilePath).toBe('/catalog/premium-pack/creep/song.gp');
   });

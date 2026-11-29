@@ -270,7 +270,7 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
       fs.writeFileSync(path.join(songDir, 'song.gp'), '');
     });
 
-    const ctx: HandlerContext = makeTestContext({ accountStore: ownerStore(), catalogStore: CatalogStore.fromDisk(catalogRoot) });
+    const ctx: HandlerContext = makeTestContext({ accountStore: ownerStore(), catalogStore: await CatalogStore.fromDisk(catalogRoot) });
     const broadcasts: unknown[] = [];
     ctx.sessionStore.create('host-1');
     ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));
@@ -295,6 +295,21 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
     expect(recordConsentMock).toHaveBeenCalledWith(path.join(catalogRoot, 'kinda-bad'), 'a-b', 'S');
   });
 
+  it('hands the submitted artist and title to the pipeline, so a hyphenated artist is not split by the staged filename (F038)', async () => {
+    extractLyricsMock.mockImplementation(async () => {
+      throw new Error('stop after the call');
+    });
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    await fetch(`${srv.base}/catalogues/kinda-bad/songs?artist=Jay-Z&title=Song&submitterName=S`, {
+      method: 'POST',
+      headers: { Cookie: 'sts_session=s' },
+      body: Buffer.from('fake-gp-bytes'),
+    });
+
+    expect(extractLyricsMock).toHaveBeenCalledWith(expect.any(String), expect.any(String), { artist: 'Jay-Z', title: 'Song' });
+  });
+
   it('refuses pipeline output that is not a song-slug directory (e.g. a title with no ASCII letters)', async () => {
     extractLyricsMock.mockImplementation(async (_gpPath: string, stagingCatalogRoot: string) => {
       // slugify('') leaves extractLyrics writing straight into the staging root.
@@ -312,25 +327,66 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
     expect(fs.readdirSync(path.join(catalogRoot, 'kinda-bad'))).toEqual([]);
   });
 
-  it('leaves a same-slug song in the default catalogue untouched (F002)', async () => {
-    const defaultSong = path.join(catalogRoot, 'a-b');
-    fs.mkdirSync(defaultSong);
-    fs.writeFileSync(path.join(defaultSong, 'marker'), 'original');
+  /** Mocks the pipeline to stage a minimal `a-b` song directory. */
+  function stageSongAB(): void {
     extractLyricsMock.mockImplementation(async (_gpPath: string, stagingCatalogRoot: string) => {
       const songDir = path.join(stagingCatalogRoot, 'a-b');
       fs.mkdirSync(songDir, { recursive: true });
       fs.writeFileSync(path.join(songDir, 'meta.json'), '{}');
     });
-    srv = startServer({ store: ownerStore(), catalogRoot });
+  }
 
-    const res = await fetch(`${srv.base}/catalogues/kinda-bad/songs?artist=A&title=B&submitterName=S`, {
+  function writeSong(dir: string): void {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'meta.json'), '{}');
+    fs.writeFileSync(path.join(dir, 'marker'), 'original');
+  }
+
+  const upload = (base: string) =>
+    fetch(`${base}/catalogues/kinda-bad/songs?artist=A&title=B&submitterName=S`, {
       method: 'POST',
       headers: { Cookie: 'sts_session=s' },
       body: Buffer.from('fake-gp-bytes'),
     });
 
+  // F036: song ids are global (session `selectedSong`, `song-select` and the
+  // client all look a song up by id alone), so a slug already used by a song
+  // in another catalogue is refused rather than shadowing it.
+  it.each([
+    ['the default catalogue', ['a-b']],
+    ['another catalogue', ['other', 'a-b']],
+  ])('refuses with 409 a song id already used in %s, and leaves that song untouched', async (_label, segments) => {
+    const existing = path.join(catalogRoot, ...segments);
+    writeSong(existing);
+    stageSongAB();
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    const res = await upload(srv.base);
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/already used/);
+    expect(fs.readFileSync(path.join(existing, 'marker'), 'utf8')).toBe('original');
+    expect(fs.readdirSync(path.join(catalogRoot, 'kinda-bad'))).toEqual([]);
+    expect(recordConsentMock).not.toHaveBeenCalled();
+  });
+
+  it('still lets a re-upload replace the same song in the same catalogue', async () => {
+    writeSong(path.join(catalogRoot, 'kinda-bad', 'a-b'));
+    stageSongAB();
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    const res = await upload(srv.base);
+
     expect(res.status).toBe(200);
-    expect(fs.readFileSync(path.join(defaultSong, 'marker'), 'utf8')).toBe('original');
+    expect(fs.existsSync(path.join(catalogRoot, 'kinda-bad', 'a-b', 'marker'))).toBe(false);
+  });
+
+  it('ignores a same-named directory elsewhere that is not a song (no meta.json)', async () => {
+    fs.mkdirSync(path.join(catalogRoot, 'other', 'a-b'), { recursive: true });
+    stageSongAB();
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    expect((await upload(srv.base)).status).toBe(200);
   });
 
   // F002 / constitution IX: the catalogue id from the URL picks where the

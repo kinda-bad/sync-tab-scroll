@@ -16,7 +16,7 @@ export function makeTestContext(overrides: Partial<HandlerContext> & { catalog?:
     sessionStore: new SessionStore(),
     connections: new ConnectionRegistry(),
     accountStore: new NullAccountStore(),
-    catalogStore: new CatalogStore(() => catalog),
+    catalogStore: new CatalogStore(async () => catalog, catalog),
     ...rest,
   };
 }

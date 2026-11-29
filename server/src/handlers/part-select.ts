@@ -9,7 +9,7 @@ export function handlePartSelect(ctx: HandlerContext, socket: WebSocket, message
     const participant = session.participants.find((p) => p.id === conn.participantId);
     if (!participant) return;
 
-    participant.selectedPart = message.part;
+    ctx.sessionStore.updateParticipant(session.code, participant.id, { selectedPart: message.part });
     broadcastSessionState(ctx, session);
   });
 }

@@ -6,7 +6,7 @@ import { withHostSession } from './with-session.js';
 
 export function handleHostRemoveParticipant(ctx: HandlerContext, socket: WebSocket, message: Extract<ClientMessage, { type: 'host-remove-participant' }>): void {
   withHostSession(ctx, socket, 'Only the host can remove participants', (session) => {
-    session.participants = session.participants.filter((p) => p.id !== message.participantId);
+    ctx.sessionStore.removeParticipant(session.code, message.participantId);
     broadcastSessionState(ctx, session);
   });
 }

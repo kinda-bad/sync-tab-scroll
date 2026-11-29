@@ -268,6 +268,12 @@ into an existing `meta.json` rather than replacing it (`mergeMeta` in
 - **Kept when already set:** `name` and `artist` (a non-empty existing
   value wins; they're generated from the filename, which can't hold every
   character, e.g. `?`).
+- **Artist and title source:** the CLI parses them from the
+  `Artist-Title-MM-DD-YYYY.gp` filename, splitting at the first hyphen, so a
+  hyphenated artist ("Jay-Z") is misread there and needs fixing in
+  `meta.json` by hand. The in-app upload route passes the submitted artist
+  and title to `extractLyrics` directly, so it never parses them back from
+  its staged filename (F038).
 - **Part names:** a part keeps its existing `instrumentName` when the same
   GP track is still at that `trackIndex`, meaning the old `trackNames[i]`
   equals the new GP track name. For a `meta.json` written before

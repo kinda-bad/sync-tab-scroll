@@ -22,7 +22,7 @@ export function handleBarsPerRowSet(ctx: HandlerContext, socket: WebSocket, mess
       return;
     }
 
-    session.hostBarsPerRow = value === null ? null : { barsPerRow: value.barsPerRow };
+    ctx.sessionStore.update(session.code, { hostBarsPerRow: value === null ? null : { barsPerRow: value.barsPerRow } });
     broadcastSessionState(ctx, session);
   });
 }

@@ -1,5 +1,6 @@
 import type { Session } from '@sync-tab-scroll/shared';
 import type { HandlerContext } from '../context.js';
+import type { SessionStore } from './session-store.js';
 
 /**
  * The normal start flow, shared by every path that starts playback: the
@@ -9,11 +10,10 @@ import type { HandlerContext } from '../context.js';
  * the `serverTimestamp` clients drift-correct against. Mutates state only;
  * the caller broadcasts.
  */
-export function runStartFlow(session: Session): void {
-  session.playbackState.status = 'running';
-  session.playbackState.serverTimestamp = Date.now();
-  session.lobbyCursorTick = null; // datamodel.md: null once playback starts
-  session.spotlightMode = false; // datamodel.md: resets to false once playback starts
+export function runStartFlow(store: SessionStore, code: string): void {
+  store.updatePlayback(code, { status: 'running', serverTimestamp: Date.now() });
+  // datamodel.md: the lobby cursor is null and Spotlight resets to false once playback starts.
+  store.update(code, { lobbyCursorTick: null, spotlightMode: false });
 }
 
 /**
@@ -23,10 +23,8 @@ export function runStartFlow(session: Session): void {
  * every client to the Lobby (ws-client.ts keys the view off this status).
  * Mutates state only; the caller broadcasts.
  */
-export function runStopFlow(session: Session): void {
-  session.playbackState.status = 'stopped';
-  session.playbackState.tickPosition = 0;
-  session.playbackState.serverTimestamp = Date.now();
+export function runStopFlow(store: SessionStore, code: string): void {
+  store.updatePlayback(code, { status: 'stopped', tickPosition: 0, serverTimestamp: Date.now() });
 }
 
 /**

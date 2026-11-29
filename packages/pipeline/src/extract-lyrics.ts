@@ -58,15 +58,32 @@ export function readPassLines(gpFilePath: string, score: ReturnType<typeof loadS
   });
 }
 
-function parseSongFilename(gpFilePath: string): { artist: string; title: string } {
+/** A song's artist and title, as `meta.json` records them. */
+export interface SongIdentity {
+  artist: string;
+  title: string;
+}
+
+/**
+ * Reads artist and title from an `Artist-Title-MM-DD-YYYY.gp` filename. The
+ * artist ends at the first hyphen, so a hyphenated artist ("Jay-Z") can't
+ * round-trip through this shape; callers that know the real values pass
+ * them to `extractLyrics` instead (F038).
+ */
+function parseSongFilename(gpFilePath: string): SongIdentity {
   const base = path.basename(gpFilePath);
   const match = base.match(/^(.+?)-(.+)-\d{2}-\d{2}-\d{4}\.gp$/i);
   if (!match) throw new Error(`Cannot parse artist/title from filename: ${base}`);
   return { artist: match[1], title: match[2] };
 }
 
-export async function extractLyrics(gpFilePath: string, catalogRoot: string): Promise<void> {
-  const { artist, title } = parseSongFilename(gpFilePath);
+/**
+ * Extracts `gpFilePath` into `<catalogRoot>/<artist-title slug>/`. `identity`
+ * gives the artist and title directly; without it they are parsed from the
+ * filename (the CLI's path).
+ */
+export async function extractLyrics(gpFilePath: string, catalogRoot: string, identity?: SongIdentity): Promise<void> {
+  const { artist, title } = identity ?? parseSongFilename(gpFilePath);
   const songSlug = slugify(`${artist}-${title}`);
 
   const score = loadScore(gpFilePath);

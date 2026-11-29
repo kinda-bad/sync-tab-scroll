@@ -108,7 +108,7 @@ no key — so existing local/personal deployments need no migration.
 
 | Field | Type | Notes |
 |-------|------|-------|
-| id | string | Stable song slug (matches the catalog directory name, pipeline.md — e.g. `creep`); what `Session.selectedSong` and the song-selection message reference |
+| id | string | Stable song slug (matches the catalog directory name, pipeline.md — e.g. `creep`); what `Session.selectedSong` and the song-selection message reference. Unique across all catalogues, not per catalogue: every lookup is by `id` alone, so the in-app upload refuses (409) a slug a song in another catalogue already uses (F036). The CLI doesn't check this, so an operator placing the same slug in two catalogues by hand gets whichever the loader finds first |
 | catalogueId | string | `Catalogue.id` this song belongs to — `"default"` for a song with no catalogue directory (backward compatibility, above) |
 | name | string | |
 | artist | string | |

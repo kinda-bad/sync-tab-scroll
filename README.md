@@ -138,7 +138,8 @@ add a song to one by uploading a `.gp` file with its consent details, and
 generate invite links that make someone else a co-owner. Ownership of an
 existing catalogue starts with the operator CLI
 (`pnpm --filter @sync-tab-scroll/server set-catalogue-owner <catalogue-id>
-<email | provider:subject>`, for an account that has signed in once) or
+<email | provider:subject>`, for an account that has signed in once; it
+needs only `DATABASE_URL`, not `SESSION_COOKIE_SECRET`) or
 with an owner's invite. The server stages the upload, enforces a size limit and a parse timeout, runs
 the same pipeline code `extract-lyrics` uses, and only then moves the song
 into the live catalog and rescans it. `SONG_UPLOAD_ENABLED` (default

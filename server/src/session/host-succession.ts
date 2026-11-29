@@ -1,4 +1,4 @@
-import type { Session } from '@sync-tab-scroll/shared';
+import type { SessionStore } from './session-store.js';
 import { broadcastSessionState } from './session-broadcast.js';
 import type { HandlerContext } from '../context.js';
 import { rederiveHostMembershipUnlocks } from './membership-unlock.js';
@@ -11,18 +11,16 @@ import { rederiveHostMembershipUnlocks } from './membership-unlock.js';
  * (infrastructure.md Host Transfer) — rather than each caller
  * reimplementing it independently (constitution Principle II).
  */
-export function transferHost(session: Session, toParticipantId: string): void {
-  const outgoingHost = session.participants.find((p) => p.id === session.hostId);
-  const nextHost = session.participants.find((p) => p.id === toParticipantId);
-  if (!nextHost) return;
+export function transferHost(store: SessionStore, code: string, toParticipantId: string): void {
+  const session = store.get(code);
+  if (!session?.participants.some((p) => p.id === toParticipantId)) return;
 
-  if (outgoingHost) outgoingHost.role = 'member';
-  nextHost.role = 'host';
-  session.hostId = nextHost.id;
+  store.updateParticipant(code, session.hostId, { role: 'member' });
+  store.updateParticipant(code, toParticipantId, { role: 'host' });
   // "Everyone follows my bars per row" shares the outgoing host's own
   // layout, which the server doesn't know for the new host: turn it off
   // (feedback-settings-playback-and-view-tabs-5d21 F004).
-  session.hostBarsPerRow = null;
+  store.update(code, { hostId: toParticipantId, hostBarsPerRow: null });
 }
 
 /**
@@ -43,7 +41,7 @@ export function promoteNextHost(ctx: HandlerContext, code: string): void {
   if (candidates.length === 0) return;
 
   const nextHost = candidates.reduce((longest, p) => (p.joinedAt < longest.joinedAt ? p : longest));
-  transferHost(session, nextHost.id);
+  transferHost(ctx.sessionStore, session.code, nextHost.id);
 
   broadcastSessionState(ctx, session);
 

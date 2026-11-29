@@ -19,25 +19,25 @@ function writeConsent(record: object) {
 }
 
 describe('hasConsent', () => {
-  it('returns false when the song directory has no consent.json', () => {
-    expect(hasConsent(songDir)).toBe(false);
+  it('returns false when the song directory has no consent.json', async () => {
+    expect(await hasConsent(songDir)).toBe(false);
   });
 
-  it('returns false when consent.json is malformed JSON', () => {
+  it('returns false when consent.json is malformed JSON', async () => {
     fs.writeFileSync(path.join(songDir, 'consent.json'), 'not json');
 
-    expect(hasConsent(songDir)).toBe(false);
+    expect(await hasConsent(songDir)).toBe(false);
   });
 
-  it('returns false when consent.json is missing a required field', () => {
+  it('returns false when consent.json is missing a required field', async () => {
     writeConsent({ submitterName: 'Alice', acceptedAt: 1 });
 
-    expect(hasConsent(songDir)).toBe(false);
+    expect(await hasConsent(songDir)).toBe(false);
   });
 
-  it('returns true when consent.json matches the ConsentRecord shape', () => {
+  it('returns true when consent.json matches the ConsentRecord shape', async () => {
     writeConsent({ submitterName: 'Alice', tosVersion: 'dev-placeholder', acceptedAt: 1720000000000 });
 
-    expect(hasConsent(songDir)).toBe(true);
+    expect(await hasConsent(songDir)).toBe(true);
   });
 });

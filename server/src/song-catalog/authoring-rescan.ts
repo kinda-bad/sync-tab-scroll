@@ -12,10 +12,10 @@ import { visibleCatalog } from './visible-catalog.js';
  * per-recipient concern handled separately, owner-visibility.ts) so the
  * before/after comparison is meaningful.
  */
-export function rescanAndBroadcastCatalog(ctx: HandlerContext): void {
+export async function rescanAndBroadcastCatalog(ctx: HandlerContext): Promise<void> {
   const before = new Map(ctx.sessionStore.all().map((session) => [session.code, visibleCatalog(ctx.catalogStore.get(), session)]));
 
-  ctx.catalogStore.rescan();
+  await ctx.catalogStore.rescan();
 
   for (const session of ctx.sessionStore.all()) {
     const previous = before.get(session.code);

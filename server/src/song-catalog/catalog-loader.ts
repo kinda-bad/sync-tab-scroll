@@ -78,15 +78,15 @@ export interface LoadedCatalog {
  * catalogue's songs resolve under `/catalog/<catalogue-slug>/<song-slug>/`
  * (infrastructure.md Song Catalog Delivery).
  */
-function loadSong(catalogRoot: string, relPath: string, catalogueId: string): CatalogSong {
+async function loadSong(catalogRoot: string, relPath: string, catalogueId: string): Promise<CatalogSong> {
   const songDir = path.join(catalogRoot, relPath);
-  const meta: SongMeta = JSON.parse(fs.readFileSync(path.join(songDir, 'meta.json'), 'utf8'));
+  const meta: SongMeta = JSON.parse(await fs.promises.readFile(path.join(songDir, 'meta.json'), 'utf8'));
 
   // Ignore dotfiles when picking the tab source: a macOS AppleDouble sidecar
   // (`._<name>.gp`, an xattr blob left by a tar transfer that preserves
   // extended attributes) both ends in `.gp` and sorts ahead of the real
   // file, so a bare `.endsWith('.gp')` would select the unparseable blob.
-  const gpFile = fs.readdirSync(songDir).find((f) => f.endsWith('.gp') && !f.startsWith('.'));
+  const gpFile = (await fs.promises.readdir(songDir)).find((f) => f.endsWith('.gp') && !f.startsWith('.'));
   if (!gpFile) throw new Error(`No .gp file found in catalog directory: ${songDir}`);
 
   const lrcPath = path.join(songDir, 'lyrics.lrc');
@@ -99,7 +99,7 @@ function loadSong(catalogRoot: string, relPath: string, catalogueId: string): Ca
   // at all, so (T009) we treat it as recording-less and warn, naming the song —
   // the same skip-not-fatal posture the loader applies elsewhere.
   const syncPoints = meta.syncPoints ?? null;
-  const hasRecording = fs.existsSync(path.join(songDir, 'recording.mp3'));
+  const hasRecording = await exists(path.join(songDir, 'recording.mp3'));
   let recordingPath: string | null = null;
   if (hasRecording) {
     if (syncPoints) {
@@ -122,7 +122,7 @@ function loadSong(catalogRoot: string, relPath: string, catalogueId: string): Ca
     artist: meta.artist,
     gpFilePath: `${urlPrefix}/${gpFile}`,
     parts: meta.parts,
-    lyricsLrc: fs.existsSync(lrcPath) ? `${urlPrefix}/lyrics.lrc` : null,
+    lyricsLrc: (await exists(lrcPath)) ? `${urlPrefix}/lyrics.lrc` : null,
     lyricsTrackIndex: meta.lyricsTrackIndex,
     lyricsLineIndex: meta.lyricsLineIndex,
     lyricLineBreaks: meta.lyricLineBreaks,
@@ -135,9 +135,19 @@ function loadSong(catalogRoot: string, relPath: string, catalogueId: string): Ca
   };
 }
 
+/** True when `p` exists. The async counterpart of `fs.existsSync`, so a rescan in the request path never blocks the event loop. */
+async function exists(p: string): Promise<boolean> {
+  try {
+    await fs.promises.access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** True when `dir` is itself a song directory (has a `meta.json`). */
-function isSongDir(dir: string): boolean {
-  return fs.existsSync(path.join(dir, 'meta.json'));
+export function isSongDir(dir: string): Promise<boolean> {
+  return exists(path.join(dir, 'meta.json'));
 }
 
 /**
@@ -146,14 +156,14 @@ function isSongDir(dir: string): boolean {
  * shared by the flat (`default`) and nested (catalogue) scan paths.
  * Returns `null` when the song is skipped.
  */
-function tryLoadSong(catalogRoot: string, relPath: string, catalogueId: string, requireSongConsent: boolean): CatalogSong | null {
+async function tryLoadSong(catalogRoot: string, relPath: string, catalogueId: string, requireSongConsent: boolean): Promise<CatalogSong | null> {
   const songDir = path.join(catalogRoot, relPath);
-  if (requireSongConsent && !hasConsent(songDir)) {
+  if (requireSongConsent && !(await hasConsent(songDir))) {
     console.log(`[catalog-loader] skipping "${relPath}": no consent record (REQUIRE_SONG_CONSENT is enabled)`);
     return null;
   }
   try {
-    return loadSong(catalogRoot, relPath, catalogueId);
+    return await loadSong(catalogRoot, relPath, catalogueId);
   } catch (err) {
     console.error(`[catalog-loader] skipping malformed catalog directory "${relPath}":`, err instanceof Error ? err.message : err);
     return null;
@@ -185,10 +195,10 @@ function tryLoadSong(catalogRoot: string, relPath: string, catalogueId: string, 
  * default) additionally skips any song directory lacking a valid consent
  * record — logged, not silently dropped, same as any other skip above.
  */
-export function loadCatalog(catalogRoot: string, requireSongConsent = false): LoadedCatalog {
-  if (!fs.existsSync(catalogRoot)) return { catalogues: [], songs: [] };
+export async function loadCatalog(catalogRoot: string, requireSongConsent = false): Promise<LoadedCatalog> {
+  if (!(await exists(catalogRoot))) return { catalogues: [], songs: [] };
 
-  const entries = fs.readdirSync(catalogRoot, { withFileTypes: true }).filter((e) => e.isDirectory());
+  const entries = (await fs.promises.readdir(catalogRoot, { withFileTypes: true })).filter((e) => e.isDirectory());
 
   const catalogues: LoadedCatalogue[] = [];
   const songs: CatalogSong[] = [];
@@ -199,8 +209,8 @@ export function loadCatalog(catalogRoot: string, requireSongConsent = false): Lo
 
     // A flat song directory (today's layout) belongs to the implicit
     // "default" catalogue.
-    if (isSongDir(entryDir)) {
-      const song = tryLoadSong(catalogRoot, entry.name, DEFAULT_CATALOGUE_ID, requireSongConsent);
+    if (await isSongDir(entryDir)) {
+      const song = await tryLoadSong(catalogRoot, entry.name, DEFAULT_CATALOGUE_ID, requireSongConsent);
       if (song) {
         songs.push(song);
         hasDefaultSong = true;
@@ -209,13 +219,14 @@ export function loadCatalog(catalogRoot: string, requireSongConsent = false): Lo
     }
 
     const catalogueJsonPath = path.join(entryDir, 'catalogue.json');
-    const isPrivate = fs.existsSync(catalogueJsonPath);
+    const isPrivate = await exists(catalogueJsonPath);
 
     // Otherwise this is a catalogue directory: private if it has a
     // catalogue.json, public if it merely holds song subdirectories.
-    const songSubdirs = fs
-      .readdirSync(entryDir, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && isSongDir(path.join(entryDir, e.name)));
+    const songSubdirs = [];
+    for (const e of await fs.promises.readdir(entryDir, { withFileTypes: true })) {
+      if (e.isDirectory() && (await isSongDir(path.join(entryDir, e.name)))) songSubdirs.push(e);
+    }
 
     if (!isPrivate && songSubdirs.length === 0) {
       // Neither a song directory, a catalogue.json holder, nor a directory
@@ -227,7 +238,7 @@ export function loadCatalog(catalogRoot: string, requireSongConsent = false): Lo
     if (isPrivate) {
       let record: CatalogueRecord;
       try {
-        record = JSON.parse(fs.readFileSync(catalogueJsonPath, 'utf8'));
+        record = JSON.parse(await fs.promises.readFile(catalogueJsonPath, 'utf8'));
       } catch (err) {
         console.error(`[catalog-loader] skipping catalogue "${entry.name}": malformed catalogue.json:`, err instanceof Error ? err.message : err);
         continue;
@@ -239,7 +250,7 @@ export function loadCatalog(catalogRoot: string, requireSongConsent = false): Lo
     catalogues.push(catalogue);
 
     for (const sub of songSubdirs) {
-      const song = tryLoadSong(catalogRoot, path.join(entry.name, sub.name), catalogue.id, requireSongConsent);
+      const song = await tryLoadSong(catalogRoot, path.join(entry.name, sub.name), catalogue.id, requireSongConsent);
       if (song) songs.push(song);
     }
   }

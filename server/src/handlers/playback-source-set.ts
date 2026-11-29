@@ -29,7 +29,7 @@ export function handlePlaybackSourceSet(ctx: HandlerContext, socket: WebSocket, 
       }
     }
 
-    session.playbackSource = message.source;
+    ctx.sessionStore.update(session.code, { playbackSource: message.source });
     broadcastSessionState(ctx, session);
   });
 }
