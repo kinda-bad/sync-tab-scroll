@@ -720,11 +720,6 @@ export function ensurePlaybackEngine(
     // the "a caller forgot the flag / session-vs-engine disagreement during
     // the rebuild window" class (the T019-surfaced wiring gap).
     const isBackingParticipant = api.score?.backingTrack != null;
-    // projectionBpm intentionally left unwired: correctDrift reads it only
-    // when isBackingParticipant is false AND the host source is a recording —
-    // a mixed-source session the server rejects (session-wide source), so that
-    // path is unreachable in production. Wiring a value only a dead path reads
-    // would be dead weight (Principle II).
     // Spotlight-exempt (T002 finding, plan-f841-2026-07-24-bdce.md):
     // correctDrift's own stopped-state reset (playbackState.status ===
     // 'stopped' — the pre-playback Lobby state Spotlight mode targets) isn't
@@ -751,9 +746,16 @@ export function ensurePlaybackEngine(
       heldClickTick = null;
     }
     const parkState = heldClickTick !== null ? { ...serverState, tickPosition: heldClickTick } : serverState;
-    if (!finishedWhileRunning) correctDrift(api, parkState, isHost, (tick) => {
-      lastProgrammaticTick = tick;
-    }, undefined, isBackingParticipant, spotlightHoldingTick);
+    if (!finishedWhileRunning) {
+      correctDrift(api, parkState, {
+        isHost,
+        onApply: (tick) => {
+          lastProgrammaticTick = tick;
+        },
+        isBackingParticipant,
+        spotlightHoldingTick,
+      });
+    }
     applyPlaybackSettings(api, s.session);
 
     // Start marker (per-song-default-start-point, ui.md): the server holds

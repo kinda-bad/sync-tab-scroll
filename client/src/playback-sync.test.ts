@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as at from '@coderline/alphatab';
 import type { AlphaTabApi } from '@coderline/alphatab';
 import type { PlaybackState, Session } from '@sync-tab-scroll/shared';
-import { applyPlaybackSettings, correctDrift, installCountInCursorGuard, syncPointRateAtTick } from './playback-sync';
+import { applyPlaybackSettings, correctDrift, installCountInCursorGuard } from './playback-sync';
 
 /**
  * Fixture masterbar/score carrying only the fields tempo-lookup.ts reads —
@@ -54,14 +54,14 @@ describe('correctDrift', () => {
 
   it('returns null and does nothing when not ready for playback', () => {
     const api = fakeApi({ isReadyForPlayback: false, tickPosition: 100 });
-    const result = correctDrift(api, fakePlaybackState({ tickPosition: 500 }), false);
+    const result = correctDrift(api, fakePlaybackState({ tickPosition: 500 }), { isHost: false });
     expect(result).toBeNull();
     expect(api.tickPosition).toBe(100);
   });
 
   it('starts playback when running and not yet playing', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Paused });
-    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 777 }), false);
+    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 777 }), { isHost: false });
     expect(api.tickPosition).toBe(777);
     expect(api.play).toHaveBeenCalledOnce();
     expect(result).toBe(777);
@@ -69,7 +69,7 @@ describe('correctDrift', () => {
 
   it('starts playback for the host too (status transition, not a tick comparison)', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Paused });
-    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 777 }), true);
+    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 777 }), { isHost: true });
     expect(api.tickPosition).toBe(777);
     expect(api.play).toHaveBeenCalledOnce();
     expect(result).toBe(777);
@@ -78,7 +78,7 @@ describe('correctDrift', () => {
   it('starts playback without seeking when already at the target tick (count-in cursor-slide bug)', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Paused, tickPosition: 0 });
     const onApply = vi.fn();
-    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 0 }), false, onApply);
+    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 0 }), { isHost: false, onApply });
     expect(api.play).toHaveBeenCalledOnce();
     expect(onApply).not.toHaveBeenCalled();
     expect(result).toBeNull();
@@ -86,21 +86,21 @@ describe('correctDrift', () => {
 
   it('pauses when not running but still playing', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 300 });
-    const result = correctDrift(api, fakePlaybackState({ status: 'paused', tickPosition: 300 }), false);
+    const result = correctDrift(api, fakePlaybackState({ status: 'paused', tickPosition: 300 }), { isHost: false });
     expect(api.pause).toHaveBeenCalledOnce();
     expect(result).toBeNull();
   });
 
   it('snaps and returns the applied tick when drift exceeds the threshold', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 0 });
-    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 1000 }), false);
+    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 1000 }), { isHost: false });
     expect(api.tickPosition).toBe(1000);
     expect(result).toBe(1000);
   });
 
   it('returns null and leaves tickPosition alone when drift is within the threshold', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 1000 });
-    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 1010 }), false);
+    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 1010 }), { isHost: false });
     expect(api.tickPosition).toBe(1000);
     expect(result).toBeNull();
   });
@@ -116,7 +116,7 @@ describe('correctDrift', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Paused, tickPosition: 300 });
     const playbackState = fakePlaybackState({ status: 'paused', tickPosition: 300, serverTimestamp: Date.now() });
     vi.advanceTimersByTime(5000); // 5s paused — plenty to exceed the drift threshold if extrapolated
-    const result = correctDrift(api, playbackState, false);
+    const result = correctDrift(api, playbackState, { isHost: false });
     expect(api.pause).not.toHaveBeenCalled(); // already paused, not a fresh transition
     expect(api.tickPosition).toBe(300);
     expect(result).toBeNull();
@@ -130,21 +130,21 @@ describe('correctDrift', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Paused, tickPosition: 300 });
     const playbackState = fakePlaybackState({ status: 'paused', tickPosition: 5000, serverTimestamp: Date.now() });
     vi.advanceTimersByTime(5000); // stale timestamp must NOT inflate the target
-    const result = correctDrift(api, playbackState, false);
+    const result = correctDrift(api, playbackState, { isHost: false });
     expect(api.tickPosition).toBe(5000);
     expect(result).toBe(5000);
   });
 
   it('never drift-corrects the host, even when drift exceeds the threshold', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 5000 });
-    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 100 }), true);
+    const result = correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 100 }), { isHost: true });
     expect(api.tickPosition).toBe(5000);
     expect(result).toBeNull();
   });
 
   it('resets tickPosition to 0 on a full Stop while playing, host included', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 5000 });
-    const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), true);
+    const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), { isHost: true });
     expect(api.pause).toHaveBeenCalledOnce();
     expect(api.tickPosition).toBe(0);
     expect(result).toBe(0);
@@ -152,7 +152,7 @@ describe('correctDrift', () => {
 
   it('resets tickPosition to 0 on a full Stop from an already-paused state, host included', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Paused, tickPosition: 5000 });
-    const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), true);
+    const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), { isHost: true });
     expect(api.pause).not.toHaveBeenCalled();
     expect(api.tickPosition).toBe(0);
     expect(result).toBe(0);
@@ -160,14 +160,14 @@ describe('correctDrift', () => {
 
   it('resets tickPosition to 0 on a full Stop for a non-host too', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 5000 });
-    const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), false);
+    const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), { isHost: false });
     expect(api.tickPosition).toBe(0);
     expect(result).toBe(0);
   });
 
   it('does not repeatedly reset once tickPosition is already 0 while stopped', () => {
     const api = fakeApi({ playerState: at.synth.PlayerState.Paused, tickPosition: 0 });
-    const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), true);
+    const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), { isHost: true });
     expect(result).toBeNull();
   });
 
@@ -181,7 +181,7 @@ describe('correctDrift', () => {
     it('parks a stopped client at a non-zero playbackState.tickPosition, host included', () => {
       for (const isHost of [true, false]) {
         const api = fakeApi({ tickPosition: 0 });
-        const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 30720 }), isHost);
+        const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 30720 }), { isHost });
         expect(api.tickPosition).toBe(30720);
         expect(result).toBe(30720);
       }
@@ -190,49 +190,49 @@ describe('correctDrift', () => {
     it('reports the park through onApply before assigning, like the other programmatic seeks', () => {
       const api = fakeApi({ tickPosition: 0 });
       const onApply = vi.fn((tick: number) => expect(api.tickPosition).not.toBe(tick));
-      correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 30720 }), true, onApply);
+      correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 30720 }), { isHost: true, onApply });
       expect(onApply).toHaveBeenCalledWith(30720);
     });
 
     it('does not re-seek a readback that lands near, not on, the target', () => {
       const api = fakeApi({ tickPosition: 0 });
       const state = fakePlaybackState({ status: 'stopped', tickPosition: 30720 });
-      correctDrift(api, state, true);
+      correctDrift(api, state, { isHost: true });
       api.tickPosition = 30731; // backing-track tick↔time round trip lands near, not on, the target
-      expect(correctDrift(api, state, true)).toBeNull();
+      expect(correctDrift(api, state, { isHost: true })).toBeNull();
       expect(api.tickPosition).toBe(30731);
     });
 
     it('re-parks a position that strays off the target while stopped', () => {
       const api = fakeApi({ tickPosition: 0 });
       const state = fakePlaybackState({ status: 'stopped', tickPosition: 30720 });
-      correctDrift(api, state, true);
+      correctDrift(api, state, { isHost: true });
       api.tickPosition = 2881; // alphaTab's late seek event after a Stop's pause
-      expect(correctDrift(api, state, true)).toBe(30720);
+      expect(correctDrift(api, state, { isHost: true })).toBe(30720);
       expect(api.tickPosition).toBe(30720);
     });
 
     it('uses a real-duration tolerance: 35ms at the local tempo', () => {
       // 35ms at 120bpm (960 ticks/quarter) is 67.2 ticks.
       const near = fakeApi({ tickPosition: 1000 + 60 });
-      expect(correctDrift(near, fakePlaybackState({ status: 'stopped', tickPosition: 1000 }), true)).toBeNull();
+      expect(correctDrift(near, fakePlaybackState({ status: 'stopped', tickPosition: 1000 }), { isHost: true })).toBeNull();
       const far = fakeApi({ tickPosition: 1000 + 80 });
-      expect(correctDrift(far, fakePlaybackState({ status: 'stopped', tickPosition: 1000 }), true)).toBe(1000);
+      expect(correctDrift(far, fakePlaybackState({ status: 'stopped', tickPosition: 1000 }), { isHost: true })).toBe(1000);
     });
 
     it('a non-host follows a new stopped target', () => {
       const member = fakeApi({ tickPosition: 30720 });
-      expect(correctDrift(member, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), false)).toBe(0);
+      expect(correctDrift(member, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), { isHost: false })).toBe(0);
       expect(member.tickPosition).toBe(0);
     });
 
     it('re-parks after leaving stopped: a Stop from a mid-song position still lands on 0', () => {
       const api = fakeApi({ tickPosition: 0 });
-      correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), true);
+      correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), { isHost: true });
       (api as { playerState: at.synth.PlayerState }).playerState = at.synth.PlayerState.Playing;
       api.tickPosition = 50000;
-      correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 50000 }), true);
-      const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), true);
+      correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 50000 }), { isHost: true });
+      const result = correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 0 }), { isHost: true });
       expect(api.pause).toHaveBeenCalled();
       expect(api.tickPosition).toBe(0);
       expect(result).toBe(0);
@@ -241,19 +241,19 @@ describe('correctDrift', () => {
     it('re-parks once Spotlight stops holding a tick', () => {
       const api = fakeApi({ tickPosition: 0 });
       const state = fakePlaybackState({ status: 'stopped', tickPosition: 0 });
-      correctDrift(api, state, false);
+      correctDrift(api, state, { isHost: false });
       api.tickPosition = 4800; // Spotlight force-follow moved the view
-      expect(correctDrift(api, state, false, undefined, undefined, undefined, true)).toBeNull();
+      expect(correctDrift(api, state, { isHost: false, spotlightHoldingTick: true })).toBeNull();
       expect(api.tickPosition).toBe(4800);
-      expect(correctDrift(api, state, false)).toBe(0);
+      expect(correctDrift(api, state, { isHost: false })).toBe(0);
       expect(api.tickPosition).toBe(0);
     });
 
     it('starts playback from the parked target', () => {
       const api = fakeApi({ tickPosition: 0 });
-      correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 30720 }), true);
+      correctDrift(api, fakePlaybackState({ status: 'stopped', tickPosition: 30720 }), { isHost: true });
       api.tickPosition = 30731;
-      correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 30720 }), true);
+      correctDrift(api, fakePlaybackState({ status: 'running', tickPosition: 30720 }), { isHost: true });
       expect(api.tickPosition).toBe(30720);
       expect(api.play).toHaveBeenCalledOnce();
     });
@@ -275,7 +275,7 @@ describe('correctDrift', () => {
     function driftByMs(ms: number, bpm: number) {
       const base = 10_000;
       const api = fakeApi({ playerState: at.synth.PlayerState.Paused, tickPosition: base + msToTicks(ms, bpm), score: fakeScore(bpm) });
-      return correctDrift(api, fakePlaybackState({ status: 'paused', tickPosition: base, serverTimestamp: Date.now() }), false);
+      return correctDrift(api, fakePlaybackState({ status: 'paused', tickPosition: base, serverTimestamp: Date.now() }), { isHost: false });
     }
 
     it('leaves a 30ms drift uncorrected at both 93bpm and 130bpm', () => {
@@ -317,7 +317,7 @@ describe('correctDrift', () => {
       const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 1900, score: fakeScore(120) });
       const playbackState = fakePlaybackState({ status: 'running', tickPosition: 1000, serverTimestamp: NOW - 400 });
 
-      const result = correctDrift(api, playbackState, false);
+      const result = correctDrift(api, playbackState, { isHost: false });
 
       expect(result).not.toBeNull();
       expect(result).toBeCloseTo(1768, 0);
@@ -333,7 +333,7 @@ describe('correctDrift', () => {
       const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 1040, score: fakeScore(120) });
       const playbackState = fakePlaybackState({ status: 'running', tickPosition: 1000, serverTimestamp: NOW - 80 });
 
-      const result = correctDrift(api, playbackState, false);
+      const result = correctDrift(api, playbackState, { isHost: false });
 
       expect(result).not.toBeNull();
       expect(result).toBeCloseTo(1153.6, 0);
@@ -348,7 +348,7 @@ describe('correctDrift', () => {
       const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 1030, score: fakeScore(120) });
       const playbackState = fakePlaybackState({ status: 'running', tickPosition: 1000, serverTimestamp: NOW - 5 });
 
-      const result = correctDrift(api, playbackState, false);
+      const result = correctDrift(api, playbackState, { isHost: false });
 
       expect(result).toBeNull();
       expect(api.tickPosition).toBe(1030);
@@ -428,96 +428,6 @@ describe('installCountInCursorGuard', () => {
     const { calls, beatCursor, beatBounds } = cursorArgs();
     handler.transitionBeatCursor(beatCursor, beatBounds, 40, 60, 300, at.midi.MidiTickLookupFindBeatResultCursorMode.ToEndOfBeat);
     expect(calls).toEqual([{ duration: 0, x: 40 }]);
-  });
-});
-
-/**
- * T003 (recording-drift-foundation) — the backing-host projection *rate*.
- *
- * alphaTab keeps sync points in `MasterBar.syncPoints`, separate from
- * `tempoAutomations`, so `localTempoAtTick` can never observe the effective
- * recording rate. `syncPointRateAtTick` derives that rate directly from the
- * stored `FlatSyncPoint[]` (bar index -> synth tick via bar durations; the
- * slope between adjacent points is the effective BPM), so the drift
- * projection advances at the rate the backing-track host's clock actually
- * advances at rather than the notated tempo.
- */
-describe('syncPointRateAtTick', () => {
-  // A score of `barCount` 4/4 bars, each 3840 ticks (960 * 4) long.
-  function barScore(barCount: number, tempo = 120): at.model.Score {
-    const masterBars = Array.from({ length: barCount }, () => ({
-      tempoAutomations: [{ type: 0, value: tempo }],
-      calculateDuration: () => 3840,
-    }));
-    return { tempo, masterBars } as unknown as at.model.Score;
-  }
-  function sp(barIndex: number, millisecondOffset: number): at.model.FlatSyncPoint {
-    return { barIndex, barPosition: 0, barOccurence: 0, millisecondOffset } as at.model.FlatSyncPoint;
-  }
-
-  it('derives the effective BPM from the slope between adjacent sync points', () => {
-    // 3840 ticks (one bar) per 2000ms => 4 quarters / 2s => 120 BPM.
-    const score = barScore(3);
-    const points = [sp(0, 0), sp(1, 2000), sp(2, 4000)];
-    expect(syncPointRateAtTick(score, points, 1000)).toBeCloseTo(120, 3);
-    expect(syncPointRateAtTick(score, points, 5000)).toBeCloseTo(120, 3);
-  });
-
-  it('reports a faster effective rate when the recording is ahead of the notated tempo', () => {
-    // 3840 ticks per 1000ms => 4 quarters / 1s => 240 BPM.
-    const score = barScore(3);
-    const points = [sp(0, 0), sp(1, 1000), sp(2, 2000)];
-    expect(syncPointRateAtTick(score, points, 500)).toBeCloseTo(240, 3);
-  });
-
-  it('resolves the Δbpm=0.5 aligned-fixture geometry to ~120.5 BPM', () => {
-    // 3840 ticks per 1991.701ms — the recording-aligned fixture's cadence.
-    const score = barScore(3);
-    const points = [sp(0, 0), sp(1, 1991.701), sp(2, 3983.402)];
-    expect(syncPointRateAtTick(score, points, 1000)).toBeCloseTo(120.5, 1);
-  });
-
-  it('falls back to the last segment rate past the final sync point', () => {
-    const score = barScore(3);
-    const points = [sp(0, 0), sp(1, 2000)];
-    expect(syncPointRateAtTick(score, points, 100000)).toBeCloseTo(120, 3);
-  });
-
-  it('returns null when there are fewer than two sync points to form a segment', () => {
-    const score = barScore(3);
-    expect(syncPointRateAtTick(score, [sp(0, 0)], 1000)).toBeNull();
-    expect(syncPointRateAtTick(score, [], 1000)).toBeNull();
-  });
-});
-
-describe('correctDrift rate input (T003)', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(1_000_000);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  // Participant advanced 1s at the recording rate of 130 BPM from tick 0:
-  // 1000ms * 960 * 130 / 60000 = 2080 ticks.
-  function runningState() {
-    return fakePlaybackState({ status: 'running', tickPosition: 0, serverTimestamp: 1_000_000 - 1000 });
-  }
-
-  it('without a rate input, projects at the notated tempo and seeks (false drift)', () => {
-    const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 2080, score: fakeScore(120) });
-    // projected at 120 = 1920; drift 160 ticks ≈ 83ms > 35ms threshold.
-    const result = correctDrift(api, runningState(), false, undefined);
-    expect(result).not.toBeNull();
-  });
-
-  it('with the recording rate supplied, the projection matches and no seek fires', () => {
-    const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 2080, score: fakeScore(120) });
-    // projected at 130 = 2080; drift 0 => no correction.
-    const result = correctDrift(api, runningState(), false, undefined, 130);
-    expect(result).toBeNull();
-    expect(api.tickPosition).toBe(2080);
   });
 });
 

@@ -112,7 +112,13 @@ recording-source host advances at the sync-point-derived tempo. These are
 different collections in alphaTab's model — `MasterBar.syncPoints` is
 separate from `MasterBar.tempoAutomations` — so a tempo-automation walk
 **never** sees the recording's effective rate. Confirmed empirically:
-drift accumulates at exactly `elapsed_s × Δbpm × 16` ticks.
+drift accumulates at exactly `elapsed_s × Δbpm × 16` ticks. In practice
+the audio source is session-wide (`Session.playbackSource`), so a
+recording-source host's participants are all on the recording too, and a
+backing-track participant free-runs its own audio instead of projecting
+(`correctDrift`'s `isBackingParticipant`). The client therefore only ever
+projects at the notated tempo; the sync-point-rate projection that served
+the mixed pairing was removed as unreachable (code audit 2026-11-28 F018).
 
 **Two further findings from the Phase 1 diagnosis materially constrain
 this section, and are open work rather than settled design:**
