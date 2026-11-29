@@ -85,7 +85,6 @@
   class="modal-backdrop"
   class:modal-backdrop--top={align === 'top'}
   aria-labelledby={titleId}
-  aria-modal="true"
   closedby="closerequest"
   oncancel={handleCancel}
   onclose={handleClose}

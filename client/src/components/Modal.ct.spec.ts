@@ -73,3 +73,12 @@ test('the page behind stays usable while it is open (not inert)', async ({ mount
   await outside.focus();
   await expect(outside).toBeFocused();
 });
+
+test('it does not claim to be modal, since the page behind stays usable', async ({ mount, page }) => {
+  // A non-modal dialog (`show()`) marked aria-modal="true" would tell
+  // assistive tech to hide the Bar, which ui.md keeps usable while a modal
+  // is open.
+  const component = await mount(ModalHarness);
+  await component.getByRole('button', { name: 'Open' }).click();
+  await expect(page.locator('dialog.modal-backdrop')).not.toHaveAttribute('aria-modal', /.*/);
+});
