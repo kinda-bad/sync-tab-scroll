@@ -1172,6 +1172,13 @@ catalogue is also visible to a session if the joining/requesting
 participant's `userId` has a `CatalogueOwnership` row for it — checked via
 the index on `CatalogueOwnership.ownerId` (datamodel.md).
 
+**Shared route plumbing.** The authoring, upload and auth routes share one
+`server/src/http-util.ts` (feedback-code-audit-2026-11-28-0502 F009): `json`
+for replies, `fail` for the 500 fallback, `requireOwner` for the owner gate
+(401 for anonymous, 403 for a non-owner, any request body drained), and
+`readJsonBody`, which caps a JSON body at `DEFAULT_MAX_JSON_BODY_BYTES`
+(64 KiB) while it streams and answers 413 past it, or 400 for malformed JSON.
+
 **Upload trust surface.** The server now parses attacker-supplied content
 at request time — a `.gp` file is a zip container carrying XML the
 pipeline reads raw (`score.gpif`), and pipeline extraction also makes

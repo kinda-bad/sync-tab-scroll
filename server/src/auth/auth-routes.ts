@@ -13,6 +13,7 @@ import {
 import { constantTimeEqual, createAuthorizationParams } from './oauth-helpers.js';
 import { SESSION_TTL_MS, resolveAuth } from './session.js';
 import type { OAuthProviderName, OAuthProviderRegistry } from './providers.js';
+import { fail as failRoute, json } from '../http-util.js';
 
 export interface AuthRouterOptions {
   store: AccountStore;
@@ -32,12 +33,6 @@ interface AuthTransaction {
 
 const TX_TTL_SECONDS = 600;
 const AUTH_ROUTE = /^\/auth\/(google|github)\/(login|callback)$/;
-
-function json(res: ServerResponse, status: number, body: unknown, cookies: string[] = []): void {
-  if (cookies.length) res.setHeader('Set-Cookie', cookies);
-  res.setHeader('content-type', 'application/json');
-  res.writeHead(status).end(JSON.stringify(body));
-}
 
 function redirect(res: ServerResponse, location: string, cookies: string[] = []): void {
   if (cookies.length) res.setHeader('Set-Cookie', cookies);
@@ -169,10 +164,7 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
     return clearCookie(AUTH_TX_COOKIE, { httpOnly: true, secure, sameSite: 'Lax', path: '/' });
   }
 
-  function fail(res: ServerResponse, err: unknown): void {
-    console.error('[auth] route error:', err instanceof Error ? err.message : err);
-    if (!res.headersSent) res.writeHead(500).end();
-  }
+  const fail = (res: ServerResponse, err: unknown) => failRoute(res, err, 'auth');
 
   return (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');

@@ -4,9 +4,9 @@ import * as path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extractLyrics, recordConsent } from '@sync-tab-scroll/pipeline';
 import type { AccountStore } from './accounts/store.js';
-import { resolveUserIdFromCookie } from './auth/session.js';
 import { rescanAndBroadcastCatalog } from './authoring-rescan.js';
 import type { HandlerContext } from './handlers/context.js';
+import { fail, json, requireOwner } from './http-util.js';
 import { validateField } from './input-validation.js';
 
 // T010: artist/title/submitterName field cap (implementation-time judgment,
@@ -34,11 +34,6 @@ export interface SongUploadRouteOptions {
   parseTimeoutMs?: number;
   /** T014: gates this route's availability (default true — see config.ts's `songUploadEnabled`). `false` makes every request 503, before the auth/ownership checks even run. */
   songUploadEnabled?: boolean;
-}
-
-function json(res: ServerResponse, status: number, body: unknown): void {
-  res.setHeader('content-type', 'application/json');
-  res.writeHead(status).end(JSON.stringify(body));
 }
 
 /** Removes a directory tree, swallowing errors — staging cleanup is best-effort; a leftover temp dir is disk-space debt, never a correctness issue (it's never linked into the live catalog). */
@@ -179,19 +174,8 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
       return;
     }
 
-    const userId = await resolveUserIdFromCookie(store, req.headers.cookie);
-    if (!userId) {
-      json(res, 401, { error: 'sign in required' });
-      req.resume(); // drain/discard any body the client sends anyway
-      return;
-    }
-
-    const isOwner = await store.isOwner(catalogueId, userId);
-    if (!isOwner) {
-      json(res, 403, { error: 'not an owner of this catalogue' });
-      req.resume();
-      return;
-    }
+    // 401/403 drain any body the client sends anyway.
+    if (!(await requireOwner(store, req, res, catalogueId))) return;
 
     const artist = url.searchParams.get('artist')?.trim();
     const title = url.searchParams.get('title')?.trim();
@@ -287,10 +271,7 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
     const m = url.pathname.match(ROUTE);
     if (!m) return false;
 
-    handle(decodeURIComponent(m[1]), req, res, url).catch((err) => {
-      console.error('[song-upload] route error:', err instanceof Error ? err.message : err);
-      if (!res.headersSent) res.writeHead(500).end();
-    });
+    handle(decodeURIComponent(m[1]), req, res, url).catch((err) => fail(res, err, 'song-upload'));
     return true;
   };
 }
