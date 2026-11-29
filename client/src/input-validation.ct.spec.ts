@@ -39,7 +39,7 @@ test('Landing "Your name" input shows inline feedback for a control/HTML-char va
   await component.getByLabel('Your name').fill('<script>Alice</script>');
   await component.getByLabel('Your name').blur();
 
-  await expect(component.getByText(/invalid/i)).toBeVisible();
+  await expect(component.getByText('Name can\'t contain <, > or "')).toBeVisible();
 });
 
 test('Landing "Your name" input shows inline feedback for input over the 64-char cap', async ({ mount, page }) => {
@@ -50,7 +50,20 @@ test('Landing "Your name" input shows inline feedback for input over the 64-char
   await component.getByLabel('Your name').fill('a'.repeat(65));
   await component.getByLabel('Your name').blur();
 
-  await expect(component.getByText(/invalid/i)).toBeVisible();
+  await expect(component.getByText('Name can be at most 64 characters')).toBeVisible();
+});
+
+test('Landing "Your name" input accepts an apostrophe and an ampersand', async ({ mount, page }) => {
+  await page.addInitScript(() => localStorage.removeItem('sync-tab-scroll:session'));
+  const component = await mount(LandingHarness, { props: { status: 'signed-out', displayName: null } });
+
+  await component.getByRole('button', { name: 'Create a session' }).click();
+  for (const name of ["Dan O'Brien", 'Tom & Jerry']) {
+    await component.getByLabel('Your name').fill(name);
+    await component.getByLabel('Your name').blur();
+    await expect(component.getByText(/^Name /)).toHaveCount(0);
+    await expect(component.getByRole('button', { name: 'Create session' })).toBeEnabled();
+  }
 });
 
 test('Landing "Your name" input shows no inline feedback for a valid value', async ({ mount, page }) => {

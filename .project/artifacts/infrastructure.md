@@ -473,6 +473,14 @@ rejected as an `error` message (ui.md States), the same pattern other
 rejected inputs already use here — not silently truncated/mutated
 server-side without telling the client what was sent back.
 
+Display names are the one exception to the HTML-character rule
+(feedback-prod-walkthrough-2026-11-28-4c03 F001): an apostrophe and an
+ampersand are allowed ("O'Brien", "Tom & Jerry"), because names are only
+ever rendered as text, never as markup (no `{@html}` or `innerHTML` takes
+one). `<`, `>` and `"` stay refused. The Landing view's inline message says
+which rule a name breaks (too long, or a refused character) rather than
+just "invalid".
+
 ## Song Catalog Delivery
 
 The catalog (`CatalogSong[]` grouped by `Catalogue`, loaded once at
@@ -656,6 +664,17 @@ with alphaTab requesting finer-grained resource colors or semantic
 classes, which would let this be revisited if it lands upstream.
 
 ### Horizontal view (2026-11-27)
+
+The page (vertical) layout keeps alphaTab's `ScrollMode.Continuous`
+behavior, each new row scrolled to the top of the page, through its own
+`customScrollHandler` (`client/src/vertical-scroll-handler.ts`,
+feedback-prod-walkthrough-2026-11-28-4c03 F002). alphaTab 1.9.0's handler
+scrolls exactly to the row's bounds, but a row's section label is drawn
+a few pixels above them, so on load bar 1's label sat cut off at the top
+with the cursor parked on it, and each row's label was clipped as it
+arrived. The custom handler aims at the row's top (`staffSystemBounds`)
+and stops `ROW_HEADROOM_PX` (24) short of it; `player.scrollOffsetY` (the
+top lyrics strip) still applies on top.
 
 The personal horizontal view (ui.md Playback View, `horizontal-scroll-view`)
 is alphaTab's own horizontal layout and scroll mode, not a custom renderer

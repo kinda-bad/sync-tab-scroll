@@ -12,7 +12,7 @@ played from separate Chrome tabs, plus two 390 px frames for phone width.
 Playback, audio and sign-in were not exercised. No console errors were seen.
 
 ## Bugs
-- [ ] F001 **Names with an apostrophe or "&" are refused.** "Dan O'Brien" and
+- [x] F001 **Names with an apostrophe or "&" are refused.** "Dan O'Brien" and
   "Tom & Jerry" both get "Name is invalid" on the Landing view. The client
   (`client/src/input-validation.ts`) and the server
   (`server/src/input-validation.ts`) both reject any of `< > & " '` in a display
@@ -22,7 +22,9 @@ Playback, audio and sign-in were not exercised. No console errors were seen.
   and keep it identical on both sides. The error also never says what is wrong:
   over 64 characters and a refused character both read "Name is invalid", and
   the input has no `maxlength`. Say which rule failed. [artifacts: infrastructure, ui]
-- [ ] F002 **The top of the tab is cut off when the page loads.** On a fresh load
+  Done (branch fix/display-name-characters): `'` and `&` allowed; the message
+  says which rule failed.
+- [x] F002 **The top of the tab is cut off when the page loads.** On a fresh load
   or a reload into a session, the window starts scrolled about 130 px down
   (`scrollY` 127 to 132 seen at 1194 px and at 390 px wide), so the top of bar 1
   and its section label are hidden while the playhead sits on bar 1. Switching
@@ -31,6 +33,9 @@ Playback, audio and sign-in were not exercised. No console errors were seen.
   (`client/src/playback-engine.ts`, `scrollIntoView({ block: 'center' })`) or
   scroll restoration running before alphaTab's layout settles. Bar 1's row should
   be fully visible whenever the playhead is on it. [artifacts: ui]
+  Done (branch fix/scroll-to-row-top): the cause was alphaTab's row scroll
+  landing exactly on the row's bounds with the label drawn above them; a custom
+  scroll handler leaves 24 px of headroom.
 
 ## UX
 - [x] F003 **Two participants can show the same name.** With an automatic

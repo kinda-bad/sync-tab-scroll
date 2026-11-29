@@ -25,8 +25,18 @@ export function fieldValidationError(input: string, maxLength: number, label: st
   return null;
 }
 
+// Display names allow an apostrophe and ampersand ("O'Brien", "Tom &
+// Jerry"), mirroring server validateDisplayName
+// (feedback-prod-walkthrough-2026-11-28-4c03 F001).
+const DISPLAY_NAME_REFUSED_CHARS = /[<>"]/;
+
+/** Says which rule a name breaks, so the person knows what to change. */
 export function displayNameError(input: string): string | null {
-  return fieldValidationError(input, DISPLAY_NAME_MAX_LENGTH, 'Name');
+  if (!input) return null;
+  if (input.length > DISPLAY_NAME_MAX_LENGTH) return `Name can be at most ${DISPLAY_NAME_MAX_LENGTH} characters`;
+  if (DISPLAY_NAME_REFUSED_CHARS.test(input)) return 'Name can\'t contain <, > or "';
+  if (CONTROL_CHARS.test(input)) return 'Name contains a character that isn\'t allowed';
+  return null;
 }
 
 export function activationKeyError(input: string): string | null {
