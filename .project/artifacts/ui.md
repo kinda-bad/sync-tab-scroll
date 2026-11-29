@@ -155,7 +155,11 @@ distinct activity from picking a song to play, not a mode of either.
 - **Catalogue list** — every catalogue the signed-in user owns, with a
   "Create catalogue" action (name + public/private + key, mirroring the
   CLI's `create-catalogue` arguments) and, per catalogue, an "Add song"
-  action and a song list.
+  action and a song list. The slug field's inline feedback (on blur) uses
+  the same shared rule the server and CLI apply (`isValidCatalogueSlug`):
+  lowercase letters, digits and hyphens, at most `SLUG_MAX_LENGTH`
+  characters, and `default` is reserved — so the form flags exactly the
+  slugs the server would refuse, with a message saying which rule applies.
 - **Add song** — a file picker for a `.gp` file plus the same consent
   fields the CLI's `record-consent` step captures (submitter identifier,
   ToS acceptance) — one form, not two separate steps, since both are
