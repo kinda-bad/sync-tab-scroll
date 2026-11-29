@@ -4,13 +4,13 @@ import type { Page } from '@playwright/test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
+import PlaybackEngineHarness from '../test-harness/PlaybackEngineHarness.svelte';
 import type { PlaybackSource } from '@sync-tab-scroll/shared';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Four bars with in-tab lyrics on track 0, so a bar-3 start is mid-song and
 // the lyrics ticker has syllables to move between.
-const GP_PATH = path.resolve(__dirname, '../test-fixtures/fixture-catalog/lyrics-in-tab/lyrics-in-tab.gp');
+const GP_PATH = path.resolve(__dirname, '../../test-fixtures/fixture-catalog/lyrics-in-tab/lyrics-in-tab.gp');
 const gpBuffer = fs.readFileSync(GP_PATH);
 
 test.beforeEach(async ({ page }) => {
@@ -240,7 +240,7 @@ for (const [scroll, item] of [
  * at the recording's moment, not the notated one.
  */
 test('in recording mode, a seeded bar-9 start plays the recording from the sync point for that bar', async ({ mount, page }) => {
-  const root = path.resolve(__dirname, '../test-fixtures/fixture-catalog/recording-skewed');
+  const root = path.resolve(__dirname, '../../test-fixtures/fixture-catalog/recording-skewed');
   const gp = fs.readFileSync(path.join(root, 'recording-skewed.gp'));
   const mp3 = fs.readFileSync(path.join(root, 'recording.mp3'));
   const syncPoints = JSON.parse(fs.readFileSync(path.join(root, 'meta.json'), 'utf8')).syncPoints as FlatSyncPoint[];
@@ -290,7 +290,7 @@ test('in recording mode, a seeded bar-9 start plays the recording from the sync 
 test('a part switch while parked keeps the marker position, and does not re-seek', async ({ mount, page }) => {
   // Two tracks, two bars: start at bar 2 so there's a track to switch to.
   // Registered after beforeEach's route, so it takes precedence.
-  const twoTrack = fs.readFileSync(path.resolve(__dirname, '../test-fixtures/two-track-song.gp'));
+  const twoTrack = fs.readFileSync(path.resolve(__dirname, '../../test-fixtures/two-track-song.gp'));
   await page.route('**/fixture.gp', (route) => route.fulfill({ body: twoTrack, contentType: 'application/octet-stream' }));
   await mountReady(mount, page);
   const target = await page.evaluate(() => {

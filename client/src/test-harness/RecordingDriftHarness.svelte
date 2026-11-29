@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import * as at from '@coderline/alphatab';
   import type { PlaybackState } from '@sync-tab-scroll/shared';
-  import { correctDrift } from '../playback-sync';
+  import { correctDrift } from '../playback/playback-sync';
 
   import { createTabSettings } from '../tab/tab-renderer';
 

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
-import SettingsModalHarness from './test-harness/SettingsModalHarness.svelte';
+import SettingsModalHarness from '../test-harness/SettingsModalHarness.svelte';
 import type { Session } from '@sync-tab-scroll/shared';
 
 // T026 (defect: b16e2ab1) — ui.md identifies the Tracks tab's "Mute all"

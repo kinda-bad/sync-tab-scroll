@@ -9,7 +9,7 @@
   import SettingSection from './SettingSection.svelte';
   import ToggleButton from './ToggleButton.svelte';
   import { debounce } from '../../debounce';
-  import { barTickMap, barAtTick, barCount, barEndTick, barStartTick } from '../../bar-tick';
+  import { barTickMap, barAtTick, barCount, barEndTick, barStartTick } from '../../playback/bar-tick';
 
   const session = $derived($clientStore.session);
   const wsClient = $derived($clientStore.wsClient);

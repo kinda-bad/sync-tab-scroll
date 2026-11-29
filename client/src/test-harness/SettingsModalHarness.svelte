@@ -4,7 +4,7 @@
   // shell, open, so its section sidebar is how a spec reaches each section.
   import Menu from '../components/Menu.svelte';
   import { clientStore, initialClientState } from '../store';
-  import { barTickMap, type BarTickMap } from '../bar-tick';
+  import { barTickMap, type BarTickMap } from '../playback/bar-tick';
   import { startDocumentTheme } from '../preferences/theme';
   import type { WsClient } from '../ws-client';
   import type { CatalogSong, Session } from '@sync-tab-scroll/shared';

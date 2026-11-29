@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ensurePlaybackEngine, renderNowVisible, setEngineEarlyStop, setEngineBarsPerRow, __getEngineStateForTesting } from '../playback-engine';
+  import { ensurePlaybackEngine, renderNowVisible, setEngineEarlyStop, setEngineBarsPerRow, __getEngineStateForTesting } from '../playback/playback-engine';
   import { lyricsTickerScroll, trackMute } from '../preferences/preferences';
   import { clientStore } from '../store';
-  import { playbackProgress } from '../playback-progress';
-  import { barTickMap } from '../bar-tick';
+  import { playbackProgress } from '../playback/playback-progress';
+  import { barTickMap } from '../playback/bar-tick';
   import { get } from 'svelte/store';
   import type { CatalogSong } from '@sync-tab-scroll/shared';
   import type { WsClient } from '../ws-client';

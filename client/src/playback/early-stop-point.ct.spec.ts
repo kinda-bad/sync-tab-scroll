@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
-import SettingsModalHarness from './test-harness/SettingsModalHarness.svelte';
+import SettingsModalHarness from '../test-harness/SettingsModalHarness.svelte';
 import type { Session } from '@sync-tab-scroll/shared';
-import AppHarness from './test-harness/AppHarness.svelte';
+import AppHarness from '../test-harness/AppHarness.svelte';
 import type { CatalogSong } from '@sync-tab-scroll/shared';
 
 // T019 (host-set-early-stop-point-for): the Playback tab's host-only

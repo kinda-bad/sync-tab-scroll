@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { Page } from '@playwright/test';
 import * as at from '@coderline/alphatab';
 import type { CatalogSong, Session, SelectedPart } from '@sync-tab-scroll/shared';
-import AppHarness from './test-harness/AppHarness.svelte';
+import AppHarness from '../test-harness/AppHarness.svelte';
 
 /**
  * feedback-song-part-control-during-playb-dba8 F002: a participant can

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/experimental-ct-svelte';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import RecordingDriftHarness from './test-harness/RecordingDriftHarness.svelte';
+import RecordingDriftHarness from '../test-harness/RecordingDriftHarness.svelte';
 
 /**
  * T002 (tasks-recording-drift-foundation-cc87.md) — the uniform-source gate.
@@ -33,7 +33,7 @@ import RecordingDriftHarness from './test-harness/RecordingDriftHarness.svelte';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function loadFixture(dir: string) {
-  const root = path.resolve(__dirname, '../test-fixtures/fixture-catalog', dir);
+  const root = path.resolve(__dirname, '../../test-fixtures/fixture-catalog', dir);
   return {
     gp: fs.readFileSync(path.join(root, `${dir}.gp`)),
     mp3: fs.readFileSync(path.join(root, 'recording.mp3')),

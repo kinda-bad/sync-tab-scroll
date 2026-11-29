@@ -1,5 +1,5 @@
 import type { AlphaTabApi } from '@coderline/alphatab';
-import type { WsClient } from './ws-client';
+import type { WsClient } from '../ws-client';
 
 /**
  * Resolves once both required assets have loaded — whichever finishes last

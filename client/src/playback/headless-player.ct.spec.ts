@@ -2,10 +2,10 @@ import { test, expect } from '@playwright/experimental-ct-svelte';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import HeadlessPlayerHarness from './test-harness/HeadlessPlayerHarness.svelte';
+import HeadlessPlayerHarness from '../test-harness/HeadlessPlayerHarness.svelte';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const GP_PATH = path.resolve(__dirname, '../test-fixtures/synthetic-song.gp');
+const GP_PATH = path.resolve(__dirname, '../../test-fixtures/synthetic-song.gp');
 const gpBuffer = fs.readFileSync(GP_PATH);
 
 test.beforeEach(async ({ page }) => {

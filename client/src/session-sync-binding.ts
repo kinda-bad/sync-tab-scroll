@@ -1,11 +1,11 @@
 import type { AlphaTabApi } from '@coderline/alphatab';
 import * as atLib from '@coderline/alphatab';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
-import { correctDrift, applyPlaybackSettings } from './playback-sync';
+import { correctDrift, applyPlaybackSettings } from './playback/playback-sync';
 import { clientStore, type ClientState } from './store';
 import type { WsClient } from './ws-client';
 import { debounce } from './debounce';
-import { createDefaultStartSeeder, defaultStartTick } from './default-start';
+import { createDefaultStartSeeder, defaultStartTick } from './playback/default-start';
 
 /** How far a seek event's tick may sit from the tick this module just assigned and still count as that assignment's echo (see the seek-broadcast listener). */
 const PROGRAMMATIC_SEEK_TOLERANCE_TICKS = 10;

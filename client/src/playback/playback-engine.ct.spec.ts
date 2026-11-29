@@ -2,12 +2,12 @@ import { test, expect } from '@playwright/experimental-ct-svelte';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
-import { lightTabColors, monoDarkTabColors, monoLightTabColors } from './tab/brand-colors';
+import PlaybackEngineHarness from '../test-harness/PlaybackEngineHarness.svelte';
+import { lightTabColors, monoDarkTabColors, monoLightTabColors } from '../tab/brand-colors';
 import type { PlaybackStatus } from '@sync-tab-scroll/shared';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const GP_PATH = path.resolve(__dirname, '../test-fixtures/synthetic-song.gp');
+const GP_PATH = path.resolve(__dirname, '../../test-fixtures/synthetic-song.gp');
 const gpBuffer = fs.readFileSync(GP_PATH);
 // 87 BPM variant (generated from synthetic-song.gp via alphaTab's
 // Gp7Exporter) for real-playback tempo assertions: the base fixture is
@@ -15,13 +15,13 @@ const gpBuffer = fs.readFileSync(GP_PATH);
 // a tempo read off it can't distinguish "real tempo" from "nobody ever
 // read the tempo" — the exact coincidence that masked the shipped
 // hardcoded-120 bug.
-const GP_87_PATH = path.resolve(__dirname, '../test-fixtures/synthetic-song-87bpm.gp');
+const GP_87_PATH = path.resolve(__dirname, '../../test-fixtures/synthetic-song-87bpm.gp');
 const gp87Buffer = fs.readFileSync(GP_87_PATH);
 // Two real, distinct-content tracks (track 0: frets 3/5, track 1: frets
 // 8/10 — same notes shifted, not a byte-identical clone) for the
 // part-switch regression test below: a single-track fixture can't tell
 // "re-rendered the new track" apart from "rendered nothing new at all".
-const GP_TWO_TRACK_PATH = path.resolve(__dirname, '../test-fixtures/two-track-song.gp');
+const GP_TWO_TRACK_PATH = path.resolve(__dirname, '../../test-fixtures/two-track-song.gp');
 const gpTwoTrackBuffer = fs.readFileSync(GP_TWO_TRACK_PATH);
 
 let pageErrors: string[];
@@ -639,7 +639,7 @@ test('a song switch with the same track index loads the new song (not the stale 
  * EnabledBackingTrack), not the synth.
  */
 test('a session audio-source switch rebuilds the engine as a backing-track player', async ({ mount, page }) => {
-  const recordingRoot = path.resolve(__dirname, '../test-fixtures/fixture-catalog/recording-aligned');
+  const recordingRoot = path.resolve(__dirname, '../../test-fixtures/fixture-catalog/recording-aligned');
   const recMp3 = fs.readFileSync(path.join(recordingRoot, 'recording.mp3'));
   const recSyncPoints = JSON.parse(fs.readFileSync(path.join(recordingRoot, 'meta.json'), 'utf8')).syncPoints;
   // The recording engine reuses the same fixture.gp already routed in beforeEach
@@ -726,7 +726,7 @@ test('a session audio-source switch rebuilds the engine as a backing-track playe
  * participants (T019, env-blocked) nor real cross-device sync (T021, manual).
  */
 test('a recording-mode non-host participant does not seek-chase a far-ahead host tick (production subscription wiring)', async ({ mount, page }) => {
-  const recordingRoot = path.resolve(__dirname, '../test-fixtures/fixture-catalog/recording-aligned');
+  const recordingRoot = path.resolve(__dirname, '../../test-fixtures/fixture-catalog/recording-aligned');
   const recMp3 = fs.readFileSync(path.join(recordingRoot, 'recording.mp3'));
   const recSyncPoints = JSON.parse(fs.readFileSync(path.join(recordingRoot, 'meta.json'), 'utf8')).syncPoints;
   await page.route('**/recording.mp3', (route) => route.fulfill({ body: recMp3, contentType: 'audio/mpeg' }));

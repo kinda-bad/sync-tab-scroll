@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { Page } from '@playwright/test';
 import * as at from '@coderline/alphatab';
 import type { Session } from '@sync-tab-scroll/shared';
-import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
+import PlaybackEngineHarness from '../test-harness/PlaybackEngineHarness.svelte';
 
 /**
  * Song end stops playback instead of looping (user feedback 2026-11-27:

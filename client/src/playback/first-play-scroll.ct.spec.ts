@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as at from '@coderline/alphatab';
-import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
+import PlaybackEngineHarness from '../test-harness/PlaybackEngineHarness.svelte';
 import type { PlaybackSource } from '@sync-tab-scroll/shared';
 
 /**
@@ -39,7 +39,7 @@ const LONG_GP = (() => {
   return Buffer.from(new at.exporter.Gp7Exporter().export(importer.readScore(), settings));
 })();
 
-const RECORDING_MP3 = fs.readFileSync(path.resolve(__dirname, '../test-fixtures/fixture-catalog/recording-aligned/recording.mp3'));
+const RECORDING_MP3 = fs.readFileSync(path.resolve(__dirname, '../../test-fixtures/fixture-catalog/recording-aligned/recording.mp3'));
 const LONG_SYNC_POINTS = [
   { barIndex: 0, barOccurence: 0, barPosition: 0, millisecondOffset: 0 },
   { barIndex: 2, barOccurence: 0, barPosition: 0, millisecondOffset: 8000 },

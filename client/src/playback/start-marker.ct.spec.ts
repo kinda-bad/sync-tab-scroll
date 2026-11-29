@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
-import SettingsModalHarness from './test-harness/SettingsModalHarness.svelte';
+import SettingsModalHarness from '../test-harness/SettingsModalHarness.svelte';
 import type { Session } from '@sync-tab-scroll/shared';
 
 // per-song-default-start-point: the Session tab's "Start marker" section.

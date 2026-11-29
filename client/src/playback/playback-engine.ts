@@ -4,21 +4,21 @@ import * as atLib from '@coderline/alphatab';
 import { PlayerMode } from '@coderline/alphatab';
 import { get } from 'svelte/store';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
-import { createTabRenderer, setTheme, switchTrack } from './tab/tab-renderer';
-import { themePreference, type Theme } from './preferences/theme';
-import { audibleMetronome, trackMute } from './preferences/preferences';
-import { onChange } from './preferences/persisted';
+import { createTabRenderer, setTheme, switchTrack } from '../tab/tab-renderer';
+import { themePreference, type Theme } from '../preferences/theme';
+import { audibleMetronome, trackMute } from '../preferences/preferences';
+import { onChange } from '../preferences/persisted';
 import { createHeadlessPlayer } from './headless-player';
 import { reportAssetReadiness, warmUpAudioOutput } from './readiness';
 import { installCountInCursorGuard } from './playback-sync';
-import { clientStore } from './store';
+import { clientStore } from '../store';
 import { playbackProgress } from './playback-progress';
-import type { WsClient } from './ws-client';
+import type { WsClient } from '../ws-client';
 import { barTickMap, barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
 import { driveBeatWidget } from './beat-widget-driver';
-import { fitHorizontalView } from './tab/horizontal-fit';
-import { mountEngineLyrics } from './lyrics/engine-lyrics';
-import { bindSessionSync } from './session-sync-binding';
+import { fitHorizontalView } from '../tab/horizontal-fit';
+import { mountEngineLyrics } from '../lyrics/engine-lyrics';
+import { bindSessionSync } from '../session-sync-binding';
 
 /**
  * The playback engine: one alphaTab instance (visible renderer or headless

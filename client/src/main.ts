@@ -3,7 +3,7 @@ import App from './App.svelte';
 import { startSessionPersistence } from './session-persistence';
 import { startDocumentTheme } from './preferences/theme';
 import { loadAccount } from './account';
-import { __getPlaybackPositionForE2E } from './playback-engine';
+import { __getPlaybackPositionForE2E } from './playback/playback-engine';
 import './styles/tokens.css';
 import './styles/motifs.css';
 import './styles/alphatab.css';

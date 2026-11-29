@@ -7,7 +7,7 @@ import { layoutBandItems, xAtPosition, type BandAnchor } from './horizontal-lyri
 import { lastIndexAtOrBefore } from './last-index-at-or-before';
 import { onChange } from '../preferences/persisted';
 import { anyMeasureMarker, lyricsTickerFontSize, lyricsVisible, measureMarkers as measureMarkersPreference } from '../preferences/preferences';
-import { TICKS_PER_QUARTER_NOTE } from '../tempo-lookup';
+import { TICKS_PER_QUARTER_NOTE } from '../playback/tempo-lookup';
 
 export interface BandItem {
   text: string;

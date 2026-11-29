@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import type { ClientMessage, PlaybackAction } from '@sync-tab-scroll/shared';
 import { clientStore } from './store';
-import { resetPlaybackProgress } from './playback-progress';
+import { resetPlaybackProgress } from './playback/playback-progress';
 
 /**
  * The session's transport, readiness and start-negotiation sends, out of

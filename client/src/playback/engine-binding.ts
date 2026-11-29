@@ -1,7 +1,7 @@
 import { tick } from 'svelte';
 import { derived } from 'svelte/store';
-import { clientStore, isRunning, selectedSong, selfParticipant } from './store';
-import { barsPerRow, effectiveBarsPerRow, horizontalView } from './preferences/preferences';
+import { clientStore, isRunning, selectedSong, selfParticipant } from '../store';
+import { barsPerRow, effectiveBarsPerRow, horizontalView } from '../preferences/preferences';
 import { dropEngineIfSongChanged, ensurePlaybackEngine, renderNowVisible, setEngineBarsPerRow, setEngineEarlyStop } from './playback-engine';
 import type { EngineContainers } from './playback-engine';
 

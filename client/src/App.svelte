@@ -2,10 +2,10 @@
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './store';
-  import { playbackProgress } from './playback-progress';
-  import { beatWidgetState } from './beat-widget-driver';
+  import { playbackProgress } from './playback/playback-progress';
+  import { beatWidgetState } from './playback/beat-widget-driver';
   import { horizontalView, lyricsVisible, visualMetronome } from './preferences/preferences';
-  import { bindPlaybackEngine } from './engine-binding';
+  import { bindPlaybackEngine } from './playback/engine-binding';
   import BeatWidget from './components/BeatWidget.svelte';
   import Landing from './views/Landing.svelte';
   import Playback from './views/Playback.svelte';
@@ -35,7 +35,7 @@
   import { lobbyStatus, readyCount } from './lobby-status';
   import { createSessionToaster } from './session-toasts';
   import { toastStore } from './toast-store';
-  import { barTickMap } from './bar-tick';
+  import { barTickMap } from './playback/bar-tick';
   // Bar control icons (tasks-bottom-bar-icons-47a6.md T002/T003,
   // feedback-bottom-bar-icons-3a15 F003-F006) — lucide-svelte, adopted per
   // Principle V rather than hand-rolled inline SVGs.

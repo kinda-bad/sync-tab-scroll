@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/experimental-ct-svelte';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import AppHarness from './test-harness/AppHarness.svelte';
+import AppHarness from '../test-harness/AppHarness.svelte';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 
 /**
@@ -14,7 +14,7 @@ import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
  * Session tab shows Recording selected with Synth still available.
  */
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(__dirname, '../test-fixtures/fixture-catalog/recording-aligned');
+const root = path.resolve(__dirname, '../../test-fixtures/fixture-catalog/recording-aligned');
 const gp = fs.readFileSync(path.join(root, 'recording-aligned.gp'));
 const mp3 = fs.readFileSync(path.join(root, 'recording.mp3'));
 const syncPoints = JSON.parse(fs.readFileSync(path.join(root, 'meta.json'), 'utf8')).syncPoints;
