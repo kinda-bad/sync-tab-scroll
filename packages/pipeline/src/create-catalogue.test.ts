@@ -51,8 +51,9 @@ describe('createCatalogue', () => {
     expect(fs.existsSync(path.join(catalogRoot, 'free-pack', 'catalogue.json'))).toBe(false);
   });
 
-  it('rejects when a private catalogue is requested without a key', async () => {
+  it('rejects when a private catalogue is requested without a key, creating no directory', async () => {
     await expect(createCatalogue(catalogRoot, 'premium-pack', 'Premium Pack', 'private')).rejects.toThrow();
+    expect(fs.readdirSync(catalogRoot)).toEqual([]);
   });
 
   it('writes epoch 1 on a new private catalogue (datamodel.md Activation Key epoch, T012)', async () => {
