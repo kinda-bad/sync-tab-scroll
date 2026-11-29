@@ -206,6 +206,17 @@ and lrclib is sometimes consulted to place them (pipeline.md). Only
 produced when lyrics came from the GP-embedded path in the first place;
 the lrclib.net fallback has no GP track to point at.
 
+**Wire messages are checked against their named types** (constitution IX;
+feedback-code-audit-2026-11-28-0502 F006). Every inbound `ClientMessage`
+(`packages/shared/src/messages.ts`) passes `parseClientMessage`
+(`server/src/client-message-guard.ts`) before any handler runs: each field
+must be present with its declared JSON type, literal unions
+(`ReadinessStatus`, the `playback-control` action, `playbackSource`) must
+name a member, `SelectedPart` must be `null`, `'lyrics'` or a non-negative
+integer track index, and every tick position must be a finite, non-negative
+number. The guard table is keyed by `ClientMessage['type']`, so a new
+message type doesn't compile without one.
+
 ## Consent Record (Public Deployment Only)
 
 Not a field on `CatalogSong` and never sent to any client — it's an

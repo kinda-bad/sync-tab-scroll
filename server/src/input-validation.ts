@@ -7,6 +7,8 @@
 // case), and a fixed max length is enforced. A value that fails validation
 // is reported back to the caller as an error, never mutated and accepted.
 
+import { isValidCatalogueSlug } from '@sync-tab-scroll/shared';
+
 // Control characters: C0 (0x00-0x1F) and DEL/C1 (0x7F-0x9F).
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F]/;
@@ -46,4 +48,33 @@ export function validateDisplayName(input: string): ValidationResult {
 
 export function validateActivationKey(input: string): ValidationResult {
   return validateField(input, ACTIVATION_KEY_MAX_LENGTH);
+}
+
+/**
+ * Catalogue slug check (constitution IX; feedback-code-audit-2026-11-28-0502
+ * F001). The slug names a directory under the catalog root, so it passes the
+ * shared allow-list (`^[a-z0-9-]+$`, at most 64 characters, `default`
+ * reserved) rather than `validateField`'s reject-list.
+ */
+export function validateSlug(input: string): ValidationResult {
+  return isValidCatalogueSlug(input) ? { ok: true, value: input } : { ok: false };
+}
+
+export const SONG_TEXT_MAX_LENGTH = 128;
+
+// Characters a song's artist or title may use: letters and marks in any
+// script, digits, spaces, and punctuation that can't form path syntax.
+// Slashes and backslashes are left out, so the value can never split into
+// more than one path segment. An allow-list, per constitution IX.
+const SONG_TEXT_ALLOWED = /^[\p{L}\p{M}\p{N}\p{Zs}\p{Pd}\p{Ps}\p{Pe}\p{Pi}\p{Pf}.,!?:;#*+=~@$%^_]+$/u;
+
+/**
+ * Artist/title check for the song upload (F001). These are display text that
+ * the pipeline reads back from the staged filename, so they keep their case
+ * and script ("Sigur Rós"), but they must pass `validateField` and an
+ * allow-list with no path separators before going into a path.
+ */
+export function validateSongTextField(input: string): ValidationResult {
+  if (!validateField(input, SONG_TEXT_MAX_LENGTH).ok || !SONG_TEXT_ALLOWED.test(input)) return { ok: false };
+  return { ok: true, value: input };
 }
