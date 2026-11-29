@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PlaybackEngineHarness from './test-harness/PlaybackEngineHarness.svelte';
+import type { PlaybackSource } from '@sync-tab-scroll/shared';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Four bars with in-tab lyrics on track 0, so a bar-3 start is mid-song and
@@ -40,7 +41,7 @@ function makeSession(overrides: {
   hostId: string;
   tickPosition: number;
   status?: 'stopped' | 'running';
-  playbackSource?: 'synth' | 'recording';
+  playbackSource?: PlaybackSource;
   startMarkerBar?: number | null;
 }) {
   return {

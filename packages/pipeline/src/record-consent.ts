@@ -1,5 +1,7 @@
+#!/usr/bin/env node
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { runCli } from '@sync-tab-scroll/shared/cli';
 
 // PRODUCTION ANNOTATION: this placeholder ToS version string stands in for
 // the operator's real distribution-license clause text/version, which is a
@@ -40,10 +42,4 @@ async function main(): Promise<void> {
   console.log(`Recorded consent for ${songSlug} (${catalogRoot})`);
 }
 
-const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
-if (isMain) {
-  main().catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
-}
+runCli(import.meta.url, main);

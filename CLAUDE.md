@@ -1,6 +1,6 @@
 # sync-tab-scroll
 
-This project uses [artifact-driven-dev](https://github.com/[owner]/artifact-driven-dev).
+This project uses [artifact-driven-dev](https://github.com/moui72/artifact-driven-dev).
 See `.project/WORKFLOW.md` for the artifact list and skill commands, and
 `.project/STATUS.md` for current artifact status and open questions.
 

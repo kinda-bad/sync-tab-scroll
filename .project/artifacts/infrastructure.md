@@ -852,24 +852,26 @@ block above might suggest at a glance:
   apply it with `assetOutputDir: false`: font assets (Bravura,
   OFL-licensed) and the SoundFont stay committed in the client's static
   assets and are served from `/font/` and `/soundfont/`, with
-  `core.fontDirectory` pointed at that path.
+  `core.fontDirectory` pointed at that path. Both are unmodified copies of
+  alphaTab 1.9.0's `dist/font/` and `dist/soundfont/`; `client/public/README.md`
+  records their provenance and how to re-check them on an alphaTab upgrade.
 - `core.useWorkers` must be `false` (see code block above) — alphaTab's
   web-worker script auto-detection assumes a single bundled script file,
   which doesn't hold under Vite's ESM module output. Main-thread
   rendering works without issue at the scale this app needs.
-- `settings.core.scriptFile = new URL('/alphaTab.worker.js', location.origin).href`
-  (`client/src/tab-renderer.ts:84`, `createTabRenderer`) — a distinct setting from
-  `core.useWorkers` above, but **not** the mechanism that actually keeps
-  the audio player worker alive in every environment (a previous version
-  of this section claimed it was; corrected 2026-07-04 after a real-browser
-  investigation of feedback-lyrics-only-view-d7d8 traced the actual cause).
-  alphaTab's ESM build *always* attempts
+- No `settings.core.scriptFile` is set, and no worker script is vendored.
+  alphaTab's ESM build *always* starts its audio player worker with
   `new Worker(new URL('./alphaTab.worker.mjs', import.meta.url), {type:
-  'module'})` first, under any Vite/Webpack-bundled environment detection —
+  'module'})` under any Vite/Webpack-bundled environment detection.
   `core.scriptFile` is only a fallback reached inside a `catch` for a
   *synchronous* Worker-construction error, which a Worker pointed at a
   hanging or 404ing URL never produces (`new Worker()` doesn't throw on
-  404). The ESM-URL Worker attempt is made in *both* of this app's
+  404), so it never rescued anything. The app used to set it to a vendored,
+  unpatched 1.8.3 `client/public/alphaTab.worker.js`; both were removed
+  (feedback-code-audit-2026-11-28-0502 F029). An earlier version of this
+  section claimed that setting kept the worker alive; a real-browser
+  investigation of feedback-lyrics-only-view-d7d8 (2026-07-04) traced the
+  actual cause. The ESM-URL Worker attempt is made in *both* of this app's
   environments — it is never skipped — but resolves through two different,
   unrelated mechanisms, verified via a real-browser network trace of each:
   - **Dev server** (`vite`): the request (`new URL('./alphaTab.worker.mjs',
@@ -911,7 +913,7 @@ block above might suggest at a glance:
 
 The audio side of tab rendering also deviates from a bare visual-only
 setup: `settings.player.enablePlayer = true` and `settings.player.soundFont
-= '/soundfont/sonivox.sf2'` (`client/src/tab-renderer.ts:68-69`) wire up
+= '/soundfont/sonivox.sf2'` (`client/src/tab-renderer.ts`, `createTabRenderer`) wire up
 alphaTab's audio engine (ui.md), using the Apache-2.0-licensed Sonivox
 soundfont alphaTab ships rather than sourcing or licensing a separate
 SoundFont asset.
@@ -940,8 +942,9 @@ alphaTab's own chunker (`at.model.Lyrics` — `text` + `finish(false)`,
 never reimplemented), projects the lyrics track's beats to `{
 tickPosition, isRest, isTieDestination }`, and places the chunks with
 `packages/shared/src/lyrics-dispatch.ts#dispatchLyrics`
-(`client/src/lyrics-beat-walk.ts#walkLyricBeatsFromRawLine`; the pipeline
-uses the identical path for `.lrc` — `extractSyllablesFromRawLine`). The
+(`packages/shared/src/lyrics-raw-line.ts#walkSyllablesFromRawLine`, called by
+the client's `walkLyricBeatsFromRawLine` and by the pipeline's
+`extractSyllablesFromRawLine` for `.lrc`, so both run the same code). The
 reason is an alphaTab divergence from Guitar Pro's own dispatch — and
 for GP7/8 files with per-beat `<Lyrics>` XML, alphaTab's `applyLyrics`
 never runs at all (the importer shows the file's hand-placed, possibly

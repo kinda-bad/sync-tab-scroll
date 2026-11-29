@@ -13,15 +13,20 @@ dist
 # populated via a mounted volume (infrastructure.md "Deployment (Railway +
 # Terraform)"), not baked in.
 catalog/
+catalog-originals/
 client/public/test/
 client/test-fixtures/
 
 # Terraform config/state — irrelevant to the runtime image.
 infra/
 
-# Project tooling/docs — irrelevant to the runtime image.
+# Project tooling/docs — irrelevant to the runtime image. tools/ holds
+# operator-only scripts and docs/ operator notes; no build input imports
+# either.
 .project/
 .claude/
+tools/
+docs/
 
 *storybook.log
 storybook-static

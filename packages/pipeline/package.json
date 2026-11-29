@@ -6,7 +6,9 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "extract-lyrics": "./dist/extract-lyrics.js"
+    "extract-lyrics": "./dist/extract-lyrics.js",
+    "record-consent": "./dist/record-consent.js",
+    "create-catalogue": "./dist/create-catalogue.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
