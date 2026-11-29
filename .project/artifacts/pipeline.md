@@ -281,7 +281,10 @@ into an existing `meta.json` rather than replacing it (`mergeMeta` in
 
 The in-app upload route (infrastructure.md) is unaffected: it extracts into
 an empty staging directory and replaces the song directory wholesale, so a
-re-upload is still a full replace.
+re-upload is still a full replace. It writes into the target catalogue's
+directory, `catalog/<catalogue-slug>/<song-slug>/`, never the flat top level
+(feedback-code-audit-2026-11-28-0502 F002), the same as an operator pointing
+`extract-lyrics` at `catalog/<catalogue-slug>`.
 
 **Optional recording assets** (`sync-tabs-to-real-audio`). A song
 directory may additionally hold a `recording.mp3` — an operator-supplied

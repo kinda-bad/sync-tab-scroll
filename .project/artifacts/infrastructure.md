@@ -1207,6 +1207,19 @@ directory or triggers a `catalog` re-broadcast. Owner-authentication (the
 second, defending against a legitimate owner's account being used to
 submit a malformed or oversized file, deliberately or not.
 
+**Uploads land in the catalogue the URL names** (constitution IX;
+feedback-code-audit-2026-11-28-0502 F002). After the owner gate,
+`POST /catalogues/:catalogueId/songs` checks that `:catalogueId` is a valid
+catalogue slug naming an existing directory under the catalog root, on disk
+rather than in `HandlerContext.catalog` (the loader skips an empty public
+catalogue). Otherwise it answers 404 before staging anything; the reserved
+`default` catalogue has no directory, so uploads to it get 404 too. The
+validated song directory then moves to `<catalogRoot>/<catalogueId>/<song-slug>/`,
+and its Consent Record is written there. A re-upload replaces only that
+catalogue's copy, never a same-slug song elsewhere. If the pipeline's
+slugified `artist-title` isn't a valid slug (e.g. a title with no ASCII
+letters or digits), the upload is refused with 400.
+
 **Consent gating (build vs. ship).** The authoring mechanism itself is not
 gated on real consent/ToS text existing (owner decision) — self-hosted/
 local deployments can use it immediately. The **public Railway

@@ -88,6 +88,7 @@ describe('song upload route — size limit + staging (T009)', () => {
 
   beforeEach(() => {
     catalogRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'song-upload-catalog-'));
+    fs.mkdirSync(path.join(catalogRoot, 'kinda-bad')); // the target catalogue exists (F002)
     extractLyricsMock.mockReset();
   });
 
@@ -107,7 +108,7 @@ describe('song upload route — size limit + staging (T009)', () => {
 
     expect(res.status).toBe(413);
     expect(extractLyricsMock).not.toHaveBeenCalled(); // never even reached the pipeline stage
-    expect(fs.readdirSync(catalogRoot)).toEqual([]); // nothing written to the live catalog
+    expect(fs.readdirSync(path.join(catalogRoot, 'kinda-bad'))).toEqual([]); // nothing written to the live catalog
   });
 
   it('a well-under-the-limit upload proceeds to the pipeline stage', async () => {
@@ -234,6 +235,7 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
 
   beforeEach(() => {
     catalogRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'song-upload-catalog-'));
+    fs.mkdirSync(path.join(catalogRoot, 'kinda-bad')); // the target catalogue exists (F002)
     extractLyricsMock.mockReset();
     recordConsentMock.mockReset();
   });
@@ -256,7 +258,7 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
     });
 
     expect(res.status).toBe(400);
-    expect(fs.readdirSync(catalogRoot)).toEqual([]);
+    expect(fs.readdirSync(path.join(catalogRoot, 'kinda-bad'))).toEqual([]);
   });
 
   it('on success, moves the staged output into the live catalog and re-broadcasts', async () => {
@@ -281,12 +283,87 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
     });
 
     expect(res.status).toBe(200);
-    expect(fs.existsSync(path.join(catalogRoot, 'a-b', 'meta.json'))).toBe(true);
+    // F002: the song lands in the catalogue the URL names, not the flat
+    // top-level (public `default`) catalogue.
+    expect(fs.existsSync(path.join(catalogRoot, 'kinda-bad', 'a-b', 'meta.json'))).toBe(true);
+    expect(fs.existsSync(path.join(catalogRoot, 'a-b'))).toBe(false);
     expect(broadcasts.some((m) => (m as { type: string }).type === 'catalog')).toBe(true);
-    expect(ctx.catalog.songs.map((s) => s.id)).toContain('a-b');
+    expect(ctx.catalog.songs.find((s) => s.id === 'a-b')?.catalogueId).toBe('kinda-bad');
     // T015: writes a Consent Record using the same shared writer the CLI's
     // record-consent uses — into the LIVE directory, after the move.
-    expect(recordConsentMock).toHaveBeenCalledWith(catalogRoot, 'a-b', 'S');
+    expect(recordConsentMock).toHaveBeenCalledWith(path.join(catalogRoot, 'kinda-bad'), 'a-b', 'S');
+  });
+
+  it('refuses pipeline output that is not a song-slug directory (e.g. a title with no ASCII letters)', async () => {
+    extractLyricsMock.mockImplementation(async (_gpPath: string, stagingCatalogRoot: string) => {
+      // slugify('') leaves extractLyrics writing straight into the staging root.
+      fs.writeFileSync(path.join(stagingCatalogRoot, 'meta.json'), '{}');
+    });
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    const res = await fetch(`${srv.base}/catalogues/kinda-bad/songs?artist=A&title=B&submitterName=S`, {
+      method: 'POST',
+      headers: { Cookie: 'sts_session=s' },
+      body: Buffer.from('fake-gp-bytes'),
+    });
+
+    expect(res.status).toBe(400);
+    expect(fs.readdirSync(path.join(catalogRoot, 'kinda-bad'))).toEqual([]);
+  });
+
+  it('leaves a same-slug song in the default catalogue untouched (F002)', async () => {
+    const defaultSong = path.join(catalogRoot, 'a-b');
+    fs.mkdirSync(defaultSong);
+    fs.writeFileSync(path.join(defaultSong, 'marker'), 'original');
+    extractLyricsMock.mockImplementation(async (_gpPath: string, stagingCatalogRoot: string) => {
+      const songDir = path.join(stagingCatalogRoot, 'a-b');
+      fs.mkdirSync(songDir, { recursive: true });
+      fs.writeFileSync(path.join(songDir, 'meta.json'), '{}');
+    });
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    const res = await fetch(`${srv.base}/catalogues/kinda-bad/songs?artist=A&title=B&submitterName=S`, {
+      method: 'POST',
+      headers: { Cookie: 'sts_session=s' },
+      body: Buffer.from('fake-gp-bytes'),
+    });
+
+    expect(res.status).toBe(200);
+    expect(fs.readFileSync(path.join(defaultSong, 'marker'), 'utf8')).toBe('original');
+  });
+
+  // F002 / constitution IX: the catalogue id from the URL picks where the
+  // song is written, so it must name an existing catalogue directory.
+  it.each([
+    ['a catalogue with no directory', 'no-such-catalogue'],
+    ['the reserved default catalogue', 'default'],
+    ['a traversal', encodeURIComponent('../escape')],
+    ['an encoded separator', 'kinda-bad%2F..'],
+  ])('answers 404 for %s, before the pipeline runs', async (_label, catalogueId) => {
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    const res = await fetch(`${srv.base}/catalogues/${catalogueId}/songs?artist=A&title=B&submitterName=S`, {
+      method: 'POST',
+      headers: { Cookie: 'sts_session=s' },
+      body: Buffer.from('fake-gp-bytes'),
+    });
+
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toMatch(/catalogue not found/);
+    expect(extractLyricsMock).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 when the catalogue id names a file, not a directory', async () => {
+    fs.writeFileSync(path.join(catalogRoot, 'a-file'), '');
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    const res = await fetch(`${srv.base}/catalogues/a-file/songs?artist=A&title=B&submitterName=S`, {
+      method: 'POST',
+      headers: { Cookie: 'sts_session=s' },
+      body: Buffer.from('fake-gp-bytes'),
+    });
+
+    expect(res.status).toBe(404);
   });
 
   it('times out a hung pipeline stage rather than hanging the response, and nothing reaches the live catalog', async () => {
@@ -300,6 +377,6 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
     });
 
     expect(res.status).toBe(504);
-    expect(fs.readdirSync(catalogRoot)).toEqual([]);
+    expect(fs.readdirSync(path.join(catalogRoot, 'kinda-bad'))).toEqual([]);
   });
 });

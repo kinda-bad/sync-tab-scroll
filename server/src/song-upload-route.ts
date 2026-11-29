@@ -7,7 +7,8 @@ import type { AccountStore } from './accounts/store.js';
 import { rescanAndBroadcastCatalog } from './authoring-rescan.js';
 import type { HandlerContext } from './handlers/context.js';
 import { fail, json, requireOwner } from './http-util.js';
-import { validateField, validateSongTextField } from './input-validation.js';
+import { isValidSlug } from '@sync-tab-scroll/shared';
+import { validateField, validateSlug, validateSongTextField } from './input-validation.js';
 
 // T010: artist/title/submitterName field cap (implementation-time judgment,
 // following input-validation.ts's precedent — plan's Open Questions). These
@@ -92,6 +93,21 @@ function stageUpload(req: IncomingMessage, destPath: string, maxUploadBytes: num
   });
 }
 
+/**
+ * The upload's target catalogue directory, or `null` when `catalogueId`
+ * isn't a valid catalogue slug (which also refuses the reserved, flat
+ * `default`) or names no directory under `catalogRoot`.
+ */
+function resolveCatalogueDir(catalogRoot: string, catalogueId: string): string | null {
+  if (!validateSlug(catalogueId).ok) return null;
+  const dir = resolveUnder(catalogRoot, catalogueId);
+  try {
+    return fs.statSync(dir).isDirectory() ? dir : null;
+  } catch {
+    return null;
+  }
+}
+
 /** `<artist>-<title>-MM-DD-YYYY.gp` — the filename shape `extractLyrics`'s `parseSongFilename` requires (pipeline.md), built from the submitted metadata rather than an attacker-controlled original filename. */
 function buildStagedFilename(artist: string, title: string): string {
   const now = new Date();
@@ -143,13 +159,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<{ ok: true; va
  * Mounts `POST /catalogues/:catalogueId/songs` — the authenticated,
  * owner-only, in-app song-upload trust surface (infrastructure.md "In-App
  * Authoring" / "Upload trust surface"; T008/T009/T010). Gate one:
- * `CatalogueOwnership` (403 for a non-owner, 401 for anonymous). Gate two,
+ * `CatalogueOwnership` (403 for a non-owner, 401 for anonymous), then the
+ * target catalogue's directory must exist (404 otherwise; F002). Gate two,
  * independent of who's uploading: a request body size limit and a staged,
  * never-live-until-validated write, and a parse timeout on the pipeline's
  * extraction stage — defending against a legitimate owner's account
  * submitting a malformed or oversized file, deliberately or not. On success,
- * the validated song directory is moved from staging into the live catalog
- * and `rescanAndBroadcastCatalog` fires; on ANY failure (oversized, malformed
+ * the validated song directory is moved from staging into
+ * `<catalogRoot>/<catalogueId>/<song-slug>/` and `rescanAndBroadcastCatalog` fires; on ANY failure (oversized, malformed
  * upload, parse error, timeout), the staged file/output is discarded and
  * nothing reaches the live catalog directory or triggers a re-broadcast.
  */
@@ -176,6 +193,17 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
 
     // 401/403 drain any body the client sends anyway.
     if (!(await requireOwner(store, req, res, catalogueId))) return;
+
+    // F002 / constitution IX: the URL's catalogue id decides where the song
+    // is written, so it must name an existing catalogue directory. Checked
+    // on disk, not in ctx.catalog, which skips an empty public catalogue.
+    // After the owner gate, so a non-owner can't probe which ids exist.
+    const catalogueDir = resolveCatalogueDir(catalogRoot, catalogueId);
+    if (!catalogueDir) {
+      json(res, 404, { error: 'catalogue not found' });
+      req.resume();
+      return;
+    }
 
     const artist = url.searchParams.get('artist')?.trim();
     const title = url.searchParams.get('title')?.trim();
@@ -240,16 +268,24 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
         json(res, 500, { error: 'pipeline produced no output' });
         return;
       }
-      fs.mkdirSync(catalogRoot, { recursive: true });
-      const destDir = path.join(catalogRoot, songSlug);
-      fs.rmSync(destDir, { recursive: true, force: true }); // re-upload of the same song overwrites cleanly
-      fs.renameSync(path.join(stagingCatalogRoot, songSlug), destDir);
+      // The pipeline slugifies artist-title to ASCII; a title with no ASCII
+      // letters or digits yields no usable song id (constitution IX).
+      const stagedSongDir = path.join(stagingCatalogRoot, songSlug);
+      if (!isValidSlug(songSlug) || !fs.statSync(stagedSongDir).isDirectory()) {
+        json(res, 400, { error: 'artist and title must contain some letters or digits (a–z, 0–9) to form a song id' });
+        return;
+      }
+      // F002: into the target catalogue, never the flat top level (the
+      // public `default` catalogue).
+      const destDir = resolveUnder(catalogueDir, songSlug);
+      fs.rmSync(destDir, { recursive: true, force: true }); // re-upload of the same song to this catalogue overwrites cleanly
+      fs.renameSync(stagedSongDir, destDir);
 
       // T015: same shape/writer the CLI's `record-consent` uses (datamodel.md
       // Consent Record) — one format, two entry points, not a second
       // implementation. Written into the LIVE directory, after the move, so a
       // discarded/staged-only upload never gets a consent record either.
-      recordConsent(catalogRoot, songSlug, submitterName);
+      recordConsent(catalogueDir, songSlug, submitterName);
 
       if (ctx) rescanAndBroadcastCatalog(ctx, catalogRoot, requireSongConsent);
 
