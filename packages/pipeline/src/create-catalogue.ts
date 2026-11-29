@@ -25,6 +25,27 @@ export interface CatalogueRecord {
   epoch?: number;
 }
 
+const HEX = /^(?:[0-9a-f]{2})+$/i;
+
+/**
+ * Parses and validates a `catalogue.json` (constitution IX: the file is
+ * operator-edited input). Throws an Error naming the first problem. A record
+ * that parses but has the wrong shape could never be unlocked, so callers
+ * treat it like unparseable JSON rather than serving the catalogue.
+ */
+export function parseCatalogueRecord(text: string): CatalogueRecord {
+  const value: unknown = JSON.parse(text);
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('not a JSON object');
+  const { name, salt, hash, epoch } = value as Record<string, unknown>;
+  if (typeof name !== 'string' || name === '') throw new Error('"name" must be a non-empty string');
+  if (typeof salt !== 'string' || !HEX.test(salt)) throw new Error('"salt" must be a hex string');
+  if (typeof hash !== 'string' || !HEX.test(hash) || hash.length !== CATALOGUE_KEY_HASH_BYTES * 2) {
+    throw new Error(`"hash" must be ${CATALOGUE_KEY_HASH_BYTES} bytes of hex`);
+  }
+  if (epoch !== undefined && !(Number.isInteger(epoch) && (epoch as number) >= 1)) throw new Error('"epoch" must be a positive integer');
+  return epoch === undefined ? { name, salt, hash } : { name, salt, hash, epoch: epoch as number };
+}
+
 const scrypt = promisify(crypto.scrypt) as (password: string, salt: string, keylen: number) => Promise<Buffer>;
 
 function serializeRecord(record: CatalogueRecord): string {
@@ -83,7 +104,7 @@ export function rotateCatalogueKey(catalogRoot: string, slug: string, newKey: st
   if (!fs.existsSync(catalogueJsonPath)) {
     throw new Error(`No private catalogue.json to rotate at ${catalogueJsonPath} (a public catalogue has no key).`);
   }
-  const existing = JSON.parse(fs.readFileSync(catalogueJsonPath, 'utf8')) as CatalogueRecord;
+  const existing = parseCatalogueRecord(fs.readFileSync(catalogueJsonPath, 'utf8'));
 
   // Sync scrypt is fine here: rotation runs only from the operator CLI.
   const salt = crypto.randomBytes(16).toString('hex');

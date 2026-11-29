@@ -5,6 +5,9 @@ import * as path from 'node:path';
 import type { CatalogSong } from '@sync-tab-scroll/shared';
 import { loadCatalog } from './catalog-loader.js';
 
+/** A well-formed 64-byte key hash (hex). Its value never has to match a key here. */
+const VALID_HASH = 'cd'.repeat(64);
+
 let catalogRoot: string;
 
 beforeEach(() => {
@@ -361,7 +364,7 @@ describe('loadCatalog catalogue discovery', () => {
     fs.mkdirSync(path.join(catalogRoot, 'premium-pack'), { recursive: true });
     fs.writeFileSync(
       path.join(catalogRoot, 'premium-pack', 'catalogue.json'),
-      JSON.stringify({ name: 'Premium Pack', salt: 'ab12', hash: 'deadbeef' }),
+      JSON.stringify({ name: 'Premium Pack', salt: 'ab12', hash: VALID_HASH }),
     );
     writeNestedSong('premium-pack', 'creep');
 
@@ -376,7 +379,7 @@ describe('loadCatalog catalogue discovery', () => {
     fs.mkdirSync(path.join(catalogRoot, 'premium-pack'), { recursive: true });
     fs.writeFileSync(
       path.join(catalogRoot, 'premium-pack', 'catalogue.json'),
-      JSON.stringify({ name: 'Premium Pack', salt: 'ab12', hash: 'deadbeef' }), // no epoch
+      JSON.stringify({ name: 'Premium Pack', salt: 'ab12', hash: VALID_HASH }), // no epoch
     );
     writeNestedSong('premium-pack', 'creep');
 
@@ -388,12 +391,33 @@ describe('loadCatalog catalogue discovery', () => {
     fs.mkdirSync(path.join(catalogRoot, 'premium-pack'), { recursive: true });
     fs.writeFileSync(
       path.join(catalogRoot, 'premium-pack', 'catalogue.json'),
-      JSON.stringify({ name: 'Premium Pack', salt: 'ab12', hash: 'deadbeef', epoch: 3 }),
+      JSON.stringify({ name: 'Premium Pack', salt: 'ab12', hash: VALID_HASH, epoch: 3 }),
     );
     writeNestedSong('premium-pack', 'creep');
 
     const premium = (await loadCatalog(catalogRoot)).catalogues.find((c) => c.id === 'premium-pack');
     expect(premium?.epoch).toBe(3);
+  });
+
+  // F043: a catalogue.json that parses but has the wrong shape can never be
+  // unlocked. Skip it, with an error naming the problem, so the operator
+  // sees it, and never serve its songs.
+  it.each([
+    ['a hash shorter than 64 bytes', { name: 'Premium Pack', salt: 'ab12', hash: 'deadbeef' }],
+    ['no salt', { name: 'Premium Pack', hash: 'cd'.repeat(64) }],
+    ['a string epoch', { name: 'Premium Pack', salt: 'ab12', hash: 'cd'.repeat(64), epoch: '2' }],
+  ])('skips a private catalogue whose catalogue.json has %s, and logs why', async (_label, record) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    fs.mkdirSync(path.join(catalogRoot, 'premium-pack'), { recursive: true });
+    fs.writeFileSync(path.join(catalogRoot, 'premium-pack', 'catalogue.json'), JSON.stringify(record));
+    writeNestedSong('premium-pack', 'creep');
+
+    const { catalogues, songs } = await loadCatalog(catalogRoot);
+
+    expect(catalogues.find((c) => c.id === 'premium-pack')).toBeUndefined();
+    expect(songs.find((s) => s.catalogueId === 'premium-pack')).toBeUndefined();
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('premium-pack'), expect.anything());
+    error.mockRestore();
   });
 
   it('treats a subdirectory with nested song dirs but no catalogue.json as a public Catalogue', async () => {
@@ -410,7 +434,7 @@ describe('loadCatalog catalogue discovery', () => {
     writeNestedSong('premium-pack', 'creep');
     fs.writeFileSync(
       path.join(catalogRoot, 'premium-pack', 'catalogue.json'),
-      JSON.stringify({ name: 'Premium Pack', salt: 'ab12', hash: 'deadbeef' }),
+      JSON.stringify({ name: 'Premium Pack', salt: 'ab12', hash: VALID_HASH }),
     );
 
     const { songs } = await loadCatalog(catalogRoot);

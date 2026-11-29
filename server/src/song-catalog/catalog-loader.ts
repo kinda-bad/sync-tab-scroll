@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { CatalogPart, CatalogSong, Catalogue, FlatSyncPoint, PassLyricRawLine } from '@sync-tab-scroll/shared';
-import type { CatalogueRecord } from '@sync-tab-scroll/pipeline';
+import { parseCatalogueRecord, type CatalogueRecord } from '@sync-tab-scroll/pipeline';
 import { hasConsent } from './consent.js';
 
 const DEFAULT_CATALOGUE_ID = 'default';
@@ -238,12 +238,14 @@ export async function loadCatalog(catalogRoot: string, requireSongConsent = fals
     if (isPrivate) {
       let record: CatalogueRecord;
       try {
-        record = JSON.parse(await fs.promises.readFile(catalogueJsonPath, 'utf8'));
+        record = parseCatalogueRecord(await fs.promises.readFile(catalogueJsonPath, 'utf8'));
       } catch (err) {
+        // Fail closed: a record that doesn't parse, or has the wrong shape,
+        // could never be unlocked, so its songs are not served at all.
         console.error(`[catalog-loader] skipping catalogue "${entry.name}": malformed catalogue.json:`, err instanceof Error ? err.message : err);
         continue;
       }
-      catalogue = { id: entry.name, name: record.name ?? entry.name, public: false, salt: record.salt, hash: record.hash, epoch: record.epoch ?? 1 };
+      catalogue = { id: entry.name, name: record.name, public: false, salt: record.salt, hash: record.hash, epoch: record.epoch ?? 1 };
     } else {
       catalogue = { id: entry.name, name: entry.name, public: true };
     }

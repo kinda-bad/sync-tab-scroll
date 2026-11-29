@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
-import { createCatalogue, rotateCatalogueKey } from './create-catalogue.js';
+import { createCatalogue, parseCatalogueRecord, rotateCatalogueKey } from './create-catalogue.js';
 
 let catalogRoot: string;
 
@@ -102,5 +102,42 @@ describe('createCatalogue', () => {
     it('refuses a slug that resolves outside catalogRoot', () => {
       expect(() => rotateCatalogueKey(catalogRoot, '../x', 'k')).toThrow(/outside/);
     });
+  });
+});
+
+describe('parseCatalogueRecord', () => {
+  const salt = 'ab'.repeat(16);
+  const hash = 'cd'.repeat(64);
+
+  it('accepts a record as createCatalogue writes it', () => {
+    expect(parseCatalogueRecord(JSON.stringify({ name: 'Premium', salt, hash, epoch: 2 }))).toEqual({ name: 'Premium', salt, hash, epoch: 2 });
+  });
+
+  it('accepts a record written before epochs existed', () => {
+    expect(parseCatalogueRecord(JSON.stringify({ name: 'Premium', salt, hash }))).toEqual({ name: 'Premium', salt, hash });
+  });
+
+  it.each([
+    ['not JSON', '{'],
+    ['not an object', '[]'],
+    ['a missing name', JSON.stringify({ salt, hash })],
+    ['an empty name', JSON.stringify({ name: '', salt, hash })],
+    ['a missing salt', JSON.stringify({ name: 'P', hash })],
+    ['a salt that is not hex', JSON.stringify({ name: 'P', salt: 'zz', hash })],
+    ['a missing hash', JSON.stringify({ name: 'P', salt })],
+    ['a hash that is not hex', JSON.stringify({ name: 'P', salt, hash: 'z'.repeat(128) })],
+    ['a hash shorter than 64 bytes', JSON.stringify({ name: 'P', salt, hash: 'deadbeef' })],
+    ['a hash longer than 64 bytes', JSON.stringify({ name: 'P', salt, hash: hash + 'ab' })],
+    ['an epoch of 0', JSON.stringify({ name: 'P', salt, hash, epoch: 0 })],
+    ['a fractional epoch', JSON.stringify({ name: 'P', salt, hash, epoch: 1.5 })],
+    ['a string epoch', JSON.stringify({ name: 'P', salt, hash, epoch: '2' })],
+  ])('rejects %s', (_label, text) => {
+    expect(() => parseCatalogueRecord(text)).toThrow();
+  });
+
+  it('round-trips what createCatalogue writes', async () => {
+    await createCatalogue(catalogRoot, 'round-trip', 'Round Trip', 'private', 'k3y');
+    const text = fs.readFileSync(path.join(catalogRoot, 'round-trip', 'catalogue.json'), 'utf8');
+    expect(parseCatalogueRecord(text)).toMatchObject({ name: 'Round Trip', epoch: 1 });
   });
 });

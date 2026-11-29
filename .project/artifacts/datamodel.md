@@ -278,6 +278,15 @@ public (`Catalogue.public`, above).
 | hash | string | `crypto.scrypt(key, salt, 64)` (hex) of the activation key — the raw key itself is never written to disk anywhere; only entered once, on the operator's own machine, when running the pipeline's `create-catalogue` CLI (pipeline.md) |
 | epoch | number | Monotonic key generation, starting at `1`. Rotating a leaked key (regenerating `salt`/`hash` for a new key) bumps `epoch`. A durable `CatalogueMembership` granted `via:'key'` records the `epoch` it redeemed; a membership whose `keyEpoch` is below the catalogue's current `epoch` is stale and no longer grants access — this is what lets a key rotation actually revoke previously-redeemed leaked-key access (§13 S5 of the accounts design). Absent/treated as `1` for a pre-existing `catalogue.json` written before this field |
 
+The loader validates the record with `parseCatalogueRecord` (pipeline):
+`name` must be a non-empty string, `salt` hex, `hash` exactly
+`CATALOGUE_KEY_HASH_BYTES` (64) bytes of hex, and `epoch`, if present, a
+positive integer. A record that fails, like one that isn't JSON, is logged
+and the catalogue is skipped with its songs, so it fails closed: a
+malformed record could never be unlocked anyway, and the log tells the
+operator why it vanished. The unlock handler also refuses any stored hash
+that isn't 64 bytes.
+
 Verified server-side with `crypto.timingSafeEqual` against a
 freshly-computed hash of the submitted key (`catalogue-unlock`,
 infrastructure.md) — not a plain `===` string comparison, to avoid a
