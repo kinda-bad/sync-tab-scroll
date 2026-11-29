@@ -7,7 +7,7 @@
   import TextInput from './TextInput.svelte';
   import { activationKeyError } from '../input-validation';
   import { filterSongs, normalizeForSearch } from '../song-search';
-  import { collapsedCatalogues } from '../preferences';
+  import { collapsedCatalogues } from '../preferences/preferences';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
   import type { SelectedPart } from '@sync-tab-scroll/shared';

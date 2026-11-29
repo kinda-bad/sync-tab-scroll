@@ -3,7 +3,7 @@
   import SettingSection from './settings/SettingSection.svelte';
   import ToggleButton from './settings/ToggleButton.svelte';
   import { lyricsTickerAvailability } from '../lyrics-availability';
-  import { lyricsVisible } from '../preferences';
+  import { lyricsVisible } from '../preferences/preferences';
 
   // Show lyrics (Settings › Lyrics, menu-consolidation; rendered first in
   // settings/LyricsTab.svelte): was the Bar's

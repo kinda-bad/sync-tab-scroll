@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
-import ThemeHarness from './test-harness/ThemeHarness.svelte';
+import ThemeHarness from '../test-harness/ThemeHarness.svelte';
 
 type ThemeApi = {
   applyTheme: (t: string) => void;

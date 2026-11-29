@@ -4,7 +4,7 @@ import { darkTabColors, lightTabColors, cyberpunkDarkTabColors, cyberpunkLightTa
 import { tabScaleForViewportWidth } from './tab-scale';
 import { createHorizontalScrollHandler } from './horizontal-scroll-handler';
 import { createVerticalScrollHandler } from './vertical-scroll-handler';
-import type { Theme } from './theme';
+import type { Theme } from './preferences/theme';
 
 
 export interface TabRendererOptions {

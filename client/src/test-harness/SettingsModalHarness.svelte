@@ -5,7 +5,7 @@
   import Menu from '../components/Menu.svelte';
   import { clientStore, initialClientState } from '../store';
   import { barTickMap, type BarTickMap } from '../bar-tick';
-  import { startDocumentTheme } from '../theme';
+  import { startDocumentTheme } from '../preferences/theme';
   import type { WsClient } from '../ws-client';
   import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 

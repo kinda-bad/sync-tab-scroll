@@ -8,7 +8,7 @@
   import TrackRow from '../TrackRow.svelte';
   import SettingSection from './SettingSection.svelte';
   import ToggleButton from './ToggleButton.svelte';
-  import { audibleMetronome, trackMute, trackMutes, visualMetronome } from '../../preferences';
+  import { audibleMetronome, trackMute, trackMutes, visualMetronome } from '../../preferences/preferences';
   import { readable } from 'svelte/store';
   import { isRecordingCapable, type PlaybackSource } from '@sync-tab-scroll/shared';
 

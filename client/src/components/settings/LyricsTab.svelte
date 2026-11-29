@@ -19,7 +19,7 @@
     measureBarNumber,
     type LyricsTickerAnchor,
     type LyricsTickerScroll,
-  } from '../../preferences';
+  } from '../../preferences/preferences';
   import { selectedSong, selfParticipant } from '../../store';
   import { lyricsTickerSettingsUsable } from '../../lyrics-availability';
 

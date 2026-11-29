@@ -4,7 +4,7 @@
   import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './store';
   import { playbackProgress } from './playback-progress';
   import { beatWidgetState } from './beat-widget-driver';
-  import { horizontalView, lyricsVisible, visualMetronome } from './preferences';
+  import { horizontalView, lyricsVisible, visualMetronome } from './preferences/preferences';
   import { bindPlaybackEngine } from './engine-binding';
   import BeatWidget from './components/BeatWidget.svelte';
   import Landing from './views/Landing.svelte';

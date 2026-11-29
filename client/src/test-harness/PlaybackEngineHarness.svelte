@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { ensurePlaybackEngine, renderNowVisible, setEngineEarlyStop, setEngineBarsPerRow, __getEngineStateForTesting } from '../playback-engine';
-  import { lyricsTickerScroll, trackMute } from '../preferences';
+  import { lyricsTickerScroll, trackMute } from '../preferences/preferences';
   import { clientStore } from '../store';
   import { playbackProgress } from '../playback-progress';
   import { barTickMap } from '../bar-tick';

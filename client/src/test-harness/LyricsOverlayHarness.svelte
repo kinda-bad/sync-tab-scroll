@@ -9,7 +9,7 @@
     lyricsVisible,
     measureBarLine,
     measureBarNumber,
-  } from '../preferences';
+  } from '../preferences/preferences';
   import type { Syllable } from '../lyrics-beat-walk';
   import type { AlphaTabApi } from '@coderline/alphatab';
 
