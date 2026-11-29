@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+
   export let label: string;
   export let value: string = '';
   export let placeholder: string = '';
@@ -9,12 +11,22 @@
   // enforcement always stays server-side (infrastructure.md Input Validation).
   export let error: string | null = null;
   export let onblur: (() => void) | undefined = undefined;
+  // Focus the field when it appears, but only with a precise pointer (mouse
+  // or trackpad): on a touch screen focusing would pop up the keyboard
+  // over the list (feedback-prod-walkthrough-2026-11-28-4c03 F007).
+  export let focusOnOpen = false;
+
+  let input: HTMLInputElement;
+  onMount(() => {
+    if (focusOnOpen && window.matchMedia('(pointer: fine)').matches) input.focus();
+  });
 </script>
 
 <label class="field">
   <span class="field-label">{label}</span>
   <input
     {type}
+    bind:this={input}
     bind:value
     {placeholder}
     class="field-input"

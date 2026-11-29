@@ -116,6 +116,15 @@ describe('session toasts (ui.md States, Lobby toasts)', () => {
     expect(t.pushed.map((p) => p.message)).toEqual(["Everyone's ready"]);
   });
 
+  it("says everyone's ready when the only one not ready has dropped off (F004)", () => {
+    const t = setup('carol');
+    let s = withReadiness(session(), { host: 'ready', carol: 'ready' });
+    s = { ...s, participants: s.participants.map((p) => (p.id === 'dave' ? { ...p, connectionStatus: 'disconnected' as const } : p)) };
+    t.update(s);
+    t.update(withReadiness(s, { bob: 'ready' }));
+    expect(t.pushed.map((p) => p.message)).toEqual(["Everyone's ready"]);
+  });
+
   it('ignores readiness outside the Lobby', () => {
     const t = setup();
     const s = session();

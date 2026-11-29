@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Participant, Session } from '@sync-tab-scroll/shared';
-import { lobbyStatus } from './lobby-status';
+import { lobbyStatus, readyCount } from './lobby-status';
 
 function participant(id: string, over: Partial<Participant> = {}): Participant {
   return { id, displayName: id, role: 'member', connectionStatus: 'connected', selectedPart: 0, readiness: 'loaded', joinedAt: 0, userId: null, ...over };
@@ -48,6 +48,18 @@ describe('lobbyStatus (the Bar status line, ui.md Lobby View)', () => {
 
   it('says everyone is ready when they are', () => {
     const s = session({ participants: [participant('host', { role: 'host', readiness: 'ready' }), participant('bob', { readiness: 'ready' })] });
+    expect(lobbyStatus(s, 'bob')).toBe('All ready');
+  });
+
+  it('leaves out people who have dropped off (F004)', () => {
+    const s = session({
+      participants: [
+        participant('host', { role: 'host', readiness: 'ready' }),
+        participant('bob', { readiness: 'ready' }),
+        participant('cam', { connectionStatus: 'disconnected', readiness: 'no-part' }),
+      ],
+    });
+    expect(readyCount(s)).toEqual({ ready: 2, total: 2 });
     expect(lobbyStatus(s, 'bob')).toBe('All ready');
   });
 });

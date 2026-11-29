@@ -26,7 +26,15 @@
 
 <span class="section-label">Show lyrics</span>
 <div class="control-row">
-  <Button variant={visible ? 'riot' : 'ghost'} label={visible ? 'Lyrics: On' : 'Lyrics: Off'} disabled={!availability.available} onclick={toggle} />
+  <!-- Unavailable reads Off, whatever the saved preference: nothing shows
+       (feedback-prod-walkthrough-2026-11-28-4c03 F006). The preference is
+       kept for parts and songs that do have in-tab lyrics. -->
+  <Button
+    variant={visible && availability.available ? 'riot' : 'ghost'}
+    label={visible && availability.available ? 'Lyrics: On' : 'Lyrics: Off'}
+    disabled={!availability.available}
+    onclick={toggle}
+  />
 </div>
 <p class="hint">{availability.reason ?? 'Shows the lyrics ticker over your tab. Only your screen changes.'}</p>
 

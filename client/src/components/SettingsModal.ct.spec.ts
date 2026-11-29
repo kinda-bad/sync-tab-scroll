@@ -664,6 +664,9 @@ test('the host sees a "Remove" control on every other row but not their own, and
 
   await expect(component.getByRole('button', { name: 'Remove' })).toHaveCount(1);
   await component.getByRole('button', { name: 'Remove' }).click();
+  // Nothing is sent until the host confirms (F005).
+  expect(await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages)).toEqual([]);
+  await component.getByRole('button', { name: 'Confirm remove' }).click();
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
   expect(sent).toContainEqual({ type: 'host-remove-participant', participantId: 'member-1' });

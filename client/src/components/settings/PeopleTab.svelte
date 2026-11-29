@@ -3,6 +3,7 @@
   // transfer. Self-contained: reads the session from clientStore and sends
   // its own WS messages, so any shell can place it.
   import './settings-panel.css';
+  import { onDestroy } from 'svelte';
   import { clientStore } from '../../store';
   import Button from '../Button.svelte';
   import ReadinessBadge from '../ReadinessBadge.svelte';
@@ -22,9 +23,32 @@
     wsClient?.send({ type: 'host-delegate', targetParticipantId });
   }
 
+  // Remove asks once more before it acts (feedback-prod-walkthrough-
+  // 2026-11-28-4c03 F005): one tap used to drop someone at once, and on a
+  // phone Remove sits right beside Make host. The first tap turns the row's
+  // buttons into "Confirm remove" and "Cancel"; the question goes away on
+  // its own after a few seconds.
+  const CONFIRM_REMOVE_MS = 5000;
+  let confirmingRemoveId: string | null = null;
+  let confirmTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function askToRemove(participantId: string) {
+    clearTimeout(confirmTimer);
+    confirmingRemoveId = participantId;
+    confirmTimer = setTimeout(() => (confirmingRemoveId = null), CONFIRM_REMOVE_MS);
+  }
+
+  function cancelRemove() {
+    clearTimeout(confirmTimer);
+    confirmingRemoveId = null;
+  }
+
   function removeParticipant(participantId: string) {
+    cancelRemove();
     wsClient?.send({ type: 'host-remove-participant', participantId });
   }
+
+  onDestroy(() => clearTimeout(confirmTimer));
 
   function requestHost() {
     wsClient?.send({ type: 'request-host' });
@@ -60,8 +84,13 @@
             <ReadinessBadge readiness={p.readiness} connected={p.connectionStatus === 'connected'} />
           {/if}
           {#if isHost && !isSelf}
-            <Button variant="ghost" label="Make host" onclick={() => delegateHost(p.id)} />
-            <Button variant="ghost" label="Remove" onclick={() => removeParticipant(p.id)} />
+            {#if confirmingRemoveId === p.id}
+              <Button variant="riot" label="Confirm remove" onclick={() => removeParticipant(p.id)} />
+              <Button variant="ghost" label="Cancel" onclick={cancelRemove} />
+            {:else}
+              <Button variant="ghost" label="Make host" onclick={() => delegateHost(p.id)} />
+              <Button variant="ghost" label="Remove" onclick={() => askToRemove(p.id)} />
+            {/if}
           {/if}
           {#if !isHost && isSelf}
             <Button variant="ghost" label="Request to become host" disabled={session.pendingHostRequest !== null} onclick={requestHost} />

@@ -70,7 +70,9 @@ test('host removing a participant removes them from the other participant list, 
   // than sending the WS message directly — this also exercises the
   // removed participant's client-side self-removal handling (ws-client.ts),
   // not just the server handler.
+  // Remove asks once more (feedback-prod-walkthrough-2026-11-28-4c03 F005).
   await page.getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('button', { name: 'Confirm remove' }).click();
 
   await expect(page.getByText('Member', { exact: true })).toHaveCount(0, { timeout: 10_000 });
 

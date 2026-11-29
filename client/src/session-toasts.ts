@@ -1,4 +1,5 @@
 import type { CatalogSong, Participant, Session } from '@sync-tab-scroll/shared';
+import { readyCount } from './lobby-status';
 import type { ViewState } from './store';
 import { barAtTick, type BarTickMap } from './bar-tick';
 import type { ToastOptions } from './toast-store';
@@ -160,8 +161,7 @@ export function createSessionToaster(push: ToastPush, now: () => number = () => 
     if (ctx.view === 'lobby') {
       const changed = readinessChanges(before, next, ctx.selfId);
       if (changed.length > 0) {
-        const ready = next.participants.filter((p) => p.readiness === 'ready').length;
-        const total = next.participants.length;
+        const { ready, total } = readyCount(next);
         const t = now();
         let message: string;
         if (ready === total) message = "Everyone's ready";
