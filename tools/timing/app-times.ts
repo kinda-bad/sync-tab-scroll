@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadScore, findLyricsSource, extractSyllables, extractSyllablesFromRawLine } from '../../packages/pipeline/src/gp-parser.ts';
+import { loadScore, findLyricsSource, extractSyllables, extractSyllablesFromRawLine } from '@sync-tab-scroll/pipeline';
 
 // Usage: app-times.ts <songDir>  -> JSON of syllables with tab tick and recording ms
 const dir = process.argv[2];

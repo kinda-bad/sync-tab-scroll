@@ -30,7 +30,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as at from '@coderline/alphatab';
-import { loadScore } from '../../packages/pipeline/src/gp-parser.ts';
+import { loadScore } from '@sync-tab-scroll/pipeline';
 
 const dir = process.argv[2];
 const gp = fs.readdirSync(dir).find((f) => f.endsWith('.gp') && !f.startsWith('._'))!;

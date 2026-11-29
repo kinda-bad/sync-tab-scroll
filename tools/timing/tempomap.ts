@@ -1,6 +1,6 @@
 // Usage: tempomap.ts <songDir>  -> tempo changes, time-signature changes, total ticks, notated (synth) end ms, and per-bar synth ms (JSON on last line)
 import fs from 'node:fs'; import path from 'node:path';
-import { loadScore, buildTickToMs } from '../../packages/pipeline/src/gp-parser.ts';
+import { loadScore, buildTickToMs } from '@sync-tab-scroll/pipeline';
 const d = process.argv[2]; const gp = fs.readdirSync(d).find((f) => f.endsWith('.gp') && !f.startsWith('._'))!;
 const s = loadScore(path.join(d, gp)); const t2ms = buildTickToMs(s);
 const barStart: number[] = []; let cum = 0; let ts = ''; const tsChanges: string[] = []; const tempo: string[] = [];
