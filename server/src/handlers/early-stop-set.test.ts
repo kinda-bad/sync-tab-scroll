@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { NullAccountStore } from '../accounts/null-store.js';
 import type { WebSocket } from 'ws';
 import type { ServerMessage } from '@sync-tab-scroll/shared';
-import { SessionStore } from '../session/session-store.js';
-import { ConnectionRegistry } from '../connections.js';
-import type { HandlerContext } from '../context.js';
 import { handleEarlyStopSet } from './early-stop-set.js';
+import { makeTestContext } from '../test-context.js';
 
 // T017 (host-set-early-stop-point-for): a new host-only `early-stop-set`
 // message updates Session.earlyStopTick and broadcasts session-state, and is
@@ -16,7 +13,7 @@ function fakeSocket(): WebSocket {
 }
 
 function makeCtx() {
-  return { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues: [], songs: [] } } satisfies HandlerContext;
+  return makeTestContext();
 }
 
 describe('early-stop-set', () => {

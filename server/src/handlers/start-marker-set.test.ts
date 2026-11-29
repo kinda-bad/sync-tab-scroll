@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { NullAccountStore } from '../accounts/null-store.js';
 import type { WebSocket } from 'ws';
 import type { ServerMessage } from '@sync-tab-scroll/shared';
-import { SessionStore } from '../session/session-store.js';
-import { ConnectionRegistry } from '../connections.js';
-import type { HandlerContext } from '../context.js';
 import { handleStartMarkerSet } from './start-marker-set.js';
+import { makeTestContext } from '../test-context.js';
 
 // per-song-default-start-point: the host-only `start-marker-set` message sets
 // or clears Session.startMarkerBar — same host-only set/clear pattern as
@@ -16,7 +13,7 @@ function fakeSocket(): WebSocket {
 }
 
 function hostCtx() {
-  const ctx = { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues: [], songs: [] } } satisfies HandlerContext;
+  const ctx = makeTestContext();
   const session = ctx.sessionStore.create('host-1');
   const hostSocket = fakeSocket();
   ctx.connections.attach(hostSocket, { sessionCode: session.code, participantId: 'host-1' });

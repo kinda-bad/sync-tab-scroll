@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { CatalogueMembership, ServerMessage } from '@sync-tab-scroll/shared';
-import { SessionStore } from './session-store.js';
-import { ConnectionRegistry } from '../connections.js';
 import { NullAccountStore } from '../accounts/null-store.js';
 import type { HandlerContext } from '../context.js';
 import type { LoadedCatalog, LoadedCatalogue } from '../song-catalog/catalog-loader.js';
 import { membershipDerivedUnlocks, rederiveHostMembershipUnlocks, seedHostMembershipUnlocks } from './membership-unlock.js';
+import { makeTestContext } from '../test-context.js';
 
 const CATALOGUES: LoadedCatalogue[] = [
   { id: 'default', name: 'default', public: true },
@@ -39,7 +38,7 @@ function ctxWith(memberships: CatalogueMembership[]) {
   const store = new NullAccountStore();
   store.getMembershipsByUser = vi.fn(async () => memberships);
   const catalog: LoadedCatalog = { catalogues: CATALOGUES, songs: [] };
-  const ctx = { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: store, catalog } satisfies HandlerContext;
+  const ctx = makeTestContext({ accountStore: store, catalog });
   const broadcasts: ServerMessage[] = [];
   ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));
   return { ctx, broadcasts };

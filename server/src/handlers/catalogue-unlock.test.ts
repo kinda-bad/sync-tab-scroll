@@ -3,11 +3,10 @@ import { NullAccountStore } from '../accounts/null-store.js';
 import * as crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import type { CatalogSong, ServerMessage } from '@sync-tab-scroll/shared';
-import { SessionStore } from '../session/session-store.js';
-import { ConnectionRegistry } from '../connections.js';
 import type { HandlerContext } from '../context.js';
 import type { LoadedCatalog } from '../song-catalog/catalog-loader.js';
 import { handleCatalogueUnlock } from './catalogue-unlock.js';
+import { makeTestContext } from '../test-context.js';
 
 function fakeSocket(): WebSocket {
   return { send: () => {} } as unknown as WebSocket;
@@ -42,7 +41,7 @@ function makeCtx(): HandlerContext {
     ],
     songs: [fakeSong('creep', 'default'), fakeSong('bonus', 'premium-pack')],
   };
-  return { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog } satisfies HandlerContext;
+  return makeTestContext({ catalog });
 }
 
 /** Sets up a session with a connected host and returns the ctx + host socket, capturing sent + broadcast messages. */

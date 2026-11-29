@@ -1,17 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NullAccountStore } from '../accounts/null-store.js';
 import type { WebSocket } from 'ws';
 import { SessionStore } from '../session/session-store.js';
-import { ConnectionRegistry } from '../connections.js';
-import type { HandlerContext } from '../context.js';
 import { handleSessionJoin } from './session-join.js';
+import { makeTestContext } from '../test-context.js';
 
 function fakeSocket(): WebSocket {
   return { send: () => {} } as unknown as WebSocket;
 }
 
 function makeCtx() {
-  return { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues: [], songs: [] } } satisfies HandlerContext;
+  return makeTestContext();
 }
 
 describe('session-join absent-host reassignment (rejoin into an empty session)', () => {
@@ -27,7 +25,7 @@ describe('session-join absent-host reassignment (rejoin into an empty session)',
     // With a long empty-session TTL, a member can rejoin hours after everyone
     // left; scheduleHostReassignment only fires on host *disconnect*, so
     // without a join-time check the absent host would stay hostId forever.
-    const ctx = { sessionStore: new SessionStore(1000), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues: [], songs: [] } } satisfies HandlerContext;
+    const ctx = makeTestContext({ sessionStore: new SessionStore(1000) });
     const session = ctx.sessionStore.create('host-1');
     session.participants.push({ id: 'host-1', displayName: 'Host', role: 'host', connectionStatus: 'disconnected', selectedPart: null, readiness: 'no-part', joinedAt: 0, userId: null });
     ctx.connections.broadcast = () => {};
@@ -42,7 +40,7 @@ describe('session-join absent-host reassignment (rejoin into an empty session)',
   });
 
   it('does not reassign when the disconnected host reclaims their own seat', () => {
-    const ctx = { sessionStore: new SessionStore(1000), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues: [], songs: [] } } satisfies HandlerContext;
+    const ctx = makeTestContext({ sessionStore: new SessionStore(1000) });
     const session = ctx.sessionStore.create('host-1');
     session.participants.push({ id: 'host-1', displayName: 'Host', role: 'host', connectionStatus: 'disconnected', selectedPart: null, readiness: 'no-part', joinedAt: 0, userId: null });
     ctx.connections.broadcast = () => {};

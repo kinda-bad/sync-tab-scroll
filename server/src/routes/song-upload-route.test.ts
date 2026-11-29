@@ -6,11 +6,10 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NullAccountStore } from '../accounts/null-store.js';
 import type { AccountStore } from '../accounts/store.js';
-import { SessionStore } from '../session/session-store.js';
-import { ConnectionRegistry } from '../connections.js';
 import type { HandlerContext } from '../context.js';
 import { loadCatalog } from '../song-catalog/catalog-loader.js';
 import { createSongUploadRequestHandler, type SongUploadRouteOptions } from './song-upload-route.js';
+import { makeTestContext } from '../test-context.js';
 
 const extractLyricsMock = vi.hoisted(() => vi.fn());
 const recordConsentMock = vi.hoisted(() => vi.fn());
@@ -269,7 +268,7 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
       fs.writeFileSync(path.join(songDir, 'song.gp'), '');
     });
 
-    const ctx: HandlerContext = { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: loadCatalog(catalogRoot) };
+    const ctx: HandlerContext = makeTestContext({ catalog: loadCatalog(catalogRoot) });
     const broadcasts: unknown[] = [];
     ctx.sessionStore.create('host-1');
     ctx.connections.broadcast = (_code, build) => broadcasts.push(build('host-1'));

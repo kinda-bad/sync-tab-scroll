@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { NullAccountStore } from '../accounts/null-store.js';
 import type { WebSocket } from 'ws';
 import type { CatalogSong, Catalogue } from '@sync-tab-scroll/shared';
-import { SessionStore } from '../session/session-store.js';
-import { ConnectionRegistry } from '../connections.js';
-import type { HandlerContext } from '../context.js';
 import { handleSongSelect } from './song-select.js';
+import { makeTestContext } from '../test-context.js';
 
 function fakeSocket(): WebSocket {
   return { send: () => {} } as unknown as WebSocket;
@@ -29,7 +26,7 @@ function fakeSong(id: string, catalogueId = 'default'): CatalogSong {
 }
 
 function makeCtx(songs: CatalogSong[], catalogues: Catalogue[] = []) {
-  return { sessionStore: new SessionStore(), connections: new ConnectionRegistry(), accountStore: new NullAccountStore(), catalog: { catalogues, songs } } satisfies HandlerContext;
+  return makeTestContext({ catalog: { catalogues, songs } });
 }
 
 describe('song-select', () => {
