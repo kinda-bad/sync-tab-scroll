@@ -1,4 +1,5 @@
-import type { CatalogSong, Catalogue, HostBarsPerRow, ReadinessStatus, SelectedPart, Session } from './index.js';
+import type { CatalogSong, Catalogue } from './catalog.js';
+import type { HostBarsPerRow, PlaybackAction, PlaybackSource, ReadinessStatus, SelectedPart, Session } from './session.js';
 
 export type ClientMessage =
   | { type: 'session-create'; displayName: string }
@@ -12,7 +13,7 @@ export type ClientMessage =
   // Negotiation): proceed → run the normal start flow; cancel → no start.
   | { type: 'start-confirmation-answer'; proceed: boolean }
   | { type: 'host-remove-participant'; participantId: string }
-  | { type: 'playback-control'; action: 'start' | 'pause' | 'resume' | 'stop' | 'seek'; tickPosition?: number }
+  | { type: 'playback-control'; action: PlaybackAction; tickPosition?: number }
   | { type: 'lobby-cursor-set'; tickPosition: number | null }
   | { type: 'spotlight-mode-set'; enabled: boolean }
   // Host's "Everyone follows my bars per row": the host's own choice while on,
@@ -23,7 +24,7 @@ export type ClientMessage =
   // null to clear it so Stop returns to bar 1.
   | { type: 'start-marker-set'; bar: number | null }
   | { type: 'count-in-set'; enabled: boolean }
-  | { type: 'playback-source-set'; source: 'synth' | 'recording' }
+  | { type: 'playback-source-set'; source: PlaybackSource }
   | { type: 'song-select'; songId: string }
   | { type: 'catalogue-unlock'; key: string }
   | { type: 'playback-tick-report'; tickPosition: number }
