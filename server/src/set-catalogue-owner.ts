@@ -1,7 +1,7 @@
 import type { CatalogueMembership, OAuthProvider } from '@sync-tab-scroll/shared';
 import type { AccountStore } from './accounts/store.js';
 import { createAccountStore } from './accounts/factory.js';
-import { loadConfig } from './config.js';
+import { loadCliDatabaseUrl } from './config.js';
 import { runCli } from '@sync-tab-scroll/shared/cli';
 
 /**
@@ -50,8 +50,10 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  // Config comes through the config module, like the server's (constitution Principle VIII).
-  const { databaseUrl } = loadConfig().account;
+  // Config comes through the config module, like the server's (constitution
+  // Principle VIII). The CLI never signs a cookie, so it doesn't need
+  // SESSION_COOKIE_SECRET (F042).
+  const databaseUrl = loadCliDatabaseUrl();
   if (!databaseUrl) {
     console.error('DATABASE_URL must be set — the account store is where owner memberships live.');
     process.exit(1);

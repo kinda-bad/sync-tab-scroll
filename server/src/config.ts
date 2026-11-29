@@ -82,6 +82,26 @@ function assertSessionCookieSecret(account: AccountConfig): void {
   }
 }
 
+/**
+ * `DATABASE_URL`, read in this one place. An empty string is treated as
+ * unset (accounts disabled): the factory's `!databaseUrl` selects the null
+ * store either way (design §2).
+ */
+function readDatabaseUrl(): string | undefined {
+  return process.env.DATABASE_URL || undefined;
+}
+
+/**
+ * The account-store connection string for the operator CLIs
+ * (`set-catalogue-owner`). They only open the account store and never sign a
+ * cookie, so unlike `loadConfig` this skips the `SESSION_COOKIE_SECRET` boot
+ * check (F042), while still keeping this module the only reader of
+ * `process.env` (constitution VIII).
+ */
+export function loadCliDatabaseUrl(): string | undefined {
+  return readDatabaseUrl();
+}
+
 export function loadConfig(): ServerConfig {
   const config: ServerConfig = {
     port: Number(process.env.PORT ?? 6080),
@@ -93,9 +113,7 @@ export function loadConfig(): ServerConfig {
     clientRoot: process.env.CLIENT_ROOT ?? '../client/dist',
     devUnlockAllCatalogues: process.env.DEV_UNLOCK_ALL_CATALOGUES === 'true',
     account: {
-      // Empty string is treated as unset (accounts disabled) — the factory's
-      // `!databaseUrl` selects the null store either way (design §2).
-      databaseUrl: process.env.DATABASE_URL || undefined,
+      databaseUrl: readDatabaseUrl(),
       sessionCookieSecret: process.env.SESSION_COOKIE_SECRET ?? '',
       publicBaseUrl: process.env.PUBLIC_BASE_URL ?? 'http://localhost:6100',
       google: {

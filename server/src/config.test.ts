@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { loadConfig } from './config.js';
+import { loadCliDatabaseUrl, loadConfig } from './config.js';
 
 const ENV_KEYS = [
   'PORT',
@@ -159,5 +159,21 @@ describe('loadConfig', () => {
     process.env.SONG_UPLOAD_ENABLED = 'false';
 
     expect(loadConfig().songUploadEnabled).toBe(false);
+  });
+});
+
+// F042: the operator CLIs (set-catalogue-owner) only open the account store;
+// they never sign a cookie, so they don't need SESSION_COOKIE_SECRET.
+describe('loadCliDatabaseUrl', () => {
+  it('returns DATABASE_URL without requiring SESSION_COOKIE_SECRET', () => {
+    process.env.DATABASE_URL = 'postgres://localhost/db';
+    expect(() => loadConfig()).toThrow(/SESSION_COOKIE_SECRET/);
+    expect(loadCliDatabaseUrl()).toBe('postgres://localhost/db');
+  });
+
+  it('treats an empty DATABASE_URL as unset, like loadConfig', () => {
+    expect(loadCliDatabaseUrl()).toBeUndefined();
+    process.env.DATABASE_URL = '';
+    expect(loadCliDatabaseUrl()).toBeUndefined();
   });
 });

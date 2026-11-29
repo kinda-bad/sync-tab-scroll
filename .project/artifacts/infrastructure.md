@@ -1423,7 +1423,10 @@ tokens, so `loadConfig` throws when `DATABASE_URL` is set and the secret is
 missing, shorter than `SESSION_COOKIE_SECRET_MIN_LENGTH` (32 characters), or
 the `.env.example` placeholder. The error names the variable and the rule,
 never the value. With `DATABASE_URL` unset the secret is unused and may stay
-empty, so local dev and the test tiers boot without one.
+empty, so local dev and the test tiers boot without one. The operator CLI
+`set-catalogue-owner` only opens the account store and never signs a
+cookie, so it reads `DATABASE_URL` through `loadCliDatabaseUrl` (still in
+the config module) and needs no secret (F042).
 
 **New repo layout**: a top-level `Dockerfile` (builds the pnpm workspace,
 runs the server) and an `infra/` directory (Terraform config: Railway
