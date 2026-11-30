@@ -113,6 +113,9 @@ too. Leave every other field alone.
 ### 4. Check it in the app
 
 Run the app locally (`README.md`), open the song, and pick the new part.
+Until the Custom badge exists, the picker shows it like any other part: the
+instrument, numbered when the song has others of the same kind ("Guitar 3"),
+with the player's name beneath it.
 Its tab should show for the whole song, and every original part should look
 and sound exactly as before. The synth plays every track, so with the copy
 in place the adapted instrument plays twice; mute one of the two in
