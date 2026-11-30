@@ -31,27 +31,28 @@ in a playback-only variant rather than in `HazardBar` itself.
   possible"). Fall back to the nearest bar start only if beats turn out to
   be impractical. The bar map (`bar-tick.ts`) turns bars into ticks; beats
   need a finer map.
-- **Only the host can seek** from the strip, for now. For everyone else the
-  strip is read-only.
+- **Only the host can seek** from the strip, and only while paused or
+  stopped, as with seeking today (ui.md, Host controls), for now. For
+  everyone else the strip is read-only.
 - **Every time label is the time since the start of the song**, the current
   time and each marker's time alike. Nothing is relative to the start
   marker or to another marker ("nothing relative").
-- **Hovering shows a preview** of where a click would land.
-- **The Left and Right arrow keys seek.**
+- **Hovering shows a preview** of where a click would land: both the time
+  and the bar and beat.
+- **The Left and Right arrow keys seek by one bar** ("by bar i guess"), so
+  a click snaps to a beat but an arrow press moves a whole bar.
+- **The right edge shows the whole song's length.**
 
 To decide:
-- Whether host seeking from the strip is allowed during playback or, like
-  seeking today, only while paused or stopped (ui.md, Host controls).
-- How far one arrow-key press moves (a beat, to match the snap, or a bar),
-  and whether the strip must have focus or the arrows work anywhere on the
-  page.
-- What the hover preview shows: the time, the bar and beat, or both.
+- Whether the arrows only work when the strip has focus, or anywhere on
+  the page.
+- Where an arrow press lands from mid-bar: the start of the next or
+  previous bar, or the same beat one bar along.
 - How thick, and how the labels stay readable on each theme's fill (riot
   stripes, cyberpunk marquee, mono) and at phone width: the current-time
   label must not collide with the duration or marker labels near the ends.
-- Which length to show at the right edge. The whole song fits the "nothing
-  relative" decision, but this wasn't asked directly. Also whether times follow the recording or the synth
-  when the audio source is a recording (`sync-tabs-to-real-audio`).
+- Whether times follow the recording or the synth when the audio source is
+  a recording (`sync-tabs-to-real-audio`).
 - How the markers look (ticks, flags) and whether they appear in the Lobby
   as well as during playback.
 - Accessibility: the strip is a `progressbar` today. For the host, a
