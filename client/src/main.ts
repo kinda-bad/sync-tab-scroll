@@ -3,6 +3,7 @@ import App from './App.svelte';
 import { startSessionPersistence } from './session/session-persistence';
 import { startDocumentTheme } from './preferences/theme';
 import { loadAccount } from './account/account';
+import { captureInviteFromUrl, redeemPendingInvite } from './account/invite';
 import { __getPlaybackPositionForE2E } from './playback/playback-engine';
 import './styles/tokens.css';
 import './styles/motifs.css';
@@ -22,5 +23,10 @@ startDocumentTheme();
 // Resolve /me on load (ui.md Account & Sign-In). Fire-and-forget: the account
 // store starts 'unknown' and updates when this resolves; a server with no DB
 // resolves to 'unavailable' (affordances absent), never blocking boot.
-void loadAccount();
+// An invite link (`?invite=`) is remembered first and redeemed as soon as
+// the person is signed in, here or after the sign-in round trip.
+captureInviteFromUrl();
+void loadAccount().then((state) => {
+  if (state.status === 'signed-in') void redeemPendingInvite();
+});
 mount(App, { target: document.getElementById('app')! });

@@ -8,6 +8,7 @@ import { rescanAndBroadcastCatalog } from '../song-catalog/authoring-rescan.js';
 import type { HandlerContext } from '../context.js';
 import { fail as failRoute, json, readJsonBody, requireOwner } from './http-util.js';
 import { validateField, validateSlug } from '../input-validation.js';
+import { isMemberInvitePayload } from '../member-invite.js';
 
 // T008/T010: Phase 2 authoring field caps (implementation-time judgment,
 // following input-validation.ts's 64/256-char precedent — plan's Open
@@ -164,13 +165,18 @@ export function createCatalogueAuthoringRequestHandler(opts: CatalogueAuthoringR
       json(res, 400, { error: 'invalid or tampered invite token' });
       return;
     }
-    let payload: InviteTokenPayload;
+    let parsed: unknown;
     try {
-      payload = JSON.parse(raw) as InviteTokenPayload;
+      parsed = JSON.parse(raw);
     } catch {
       json(res, 400, { error: 'malformed invite token' });
       return;
     }
+    if (isMemberInvitePayload(parsed)) {
+      await redeemMemberInvite(userId, parsed.catalogueIds, parsed.exp, res);
+      return;
+    }
+    const payload = parsed as InviteTokenPayload;
     if (typeof payload.catalogueId !== 'string' || typeof payload.exp !== 'number') {
       json(res, 400, { error: 'malformed invite token' });
       return;
@@ -189,6 +195,35 @@ export function createCatalogueAuthoringRequestHandler(opts: CatalogueAuthoringR
     await store.upsertMembership({ userId, catalogueId: payload.catalogueId, grantedVia: 'invite', keyEpoch: null });
 
     json(res, 200, { ok: true, catalogueId: payload.catalogueId });
+  }
+
+  // A member invite (member-invite.ts): access only, one membership per named
+  // catalogue, never ownership. A catalogue the user already owns keeps its
+  // owner grant (an upsert would otherwise downgrade it), and one no longer
+  // on the server is skipped. The response names what was unlocked so the
+  // client can say so.
+  async function redeemMemberInvite(userId: string, catalogueIds: string[], exp: number, res: ServerResponse): Promise<void> {
+    if (exp <= Date.now()) {
+      json(res, 400, { error: 'invite link has expired' });
+      return;
+    }
+    const existing = await store.getMembershipsByUser(userId);
+    const catalogues = ctx.catalogStore.get().catalogues;
+    const unlocked: { id: string; name: string }[] = [];
+    for (const id of catalogueIds) {
+      const catalogue = catalogues.find((c) => c.id === id && !c.public);
+      if (!catalogue) continue;
+      const owned = existing.some((m) => m.catalogueId === id && m.grantedVia === 'owner');
+      if (!owned) {
+        const membership = await store.upsertMembership({ userId, catalogueId: id, grantedVia: 'invite', keyEpoch: null });
+        if (!membership) {
+          json(res, 500, { error: 'account store unavailable' });
+          return;
+        }
+      }
+      unlocked.push({ id, name: catalogue.name });
+    }
+    json(res, 200, { ok: true, access: 'member', catalogues: unlocked });
   }
 
   async function handleListOwners(catalogueId: string, req: IncomingMessage, res: ServerResponse): Promise<void> {

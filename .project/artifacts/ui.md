@@ -190,6 +190,19 @@ distinct activity from picking a song to play, not a mode of either.
   step distinct from following the link while signed in, mirroring the
   existing pattern of host actions in this app being immediate and terse
   (Lobby View's "Make host" control, below, is the precedent).
+- **Member invites (2026-11-30)** — an access-only link for people who
+  should hear the private songs but not edit them (the band). It names one
+  or more private catalogues and lasts 30 days by default; the operator
+  makes it with the `create-member-invite` CLI (infrastructure.md). Opening
+  `/?invite=<token>` takes the token off the address and remembers it on
+  the device. Signed out, Landing shows "You've been invited to the band's
+  private songs. Sign in to unlock them; you won't need a code." with
+  Google and GitHub sign-in buttons. Once signed in (on that load, or after
+  the sign-in round trip), it is redeemed with no further step and a toast
+  names what was unlocked ("Invite accepted: Kinda Bad I and Kinda Bad II
+  are unlocked for you."); an expired or refused link is dropped with a
+  toast saying to ask for a new one. Each catalogue then unlocks whenever
+  that person hosts, like a typed key.
 - **Unpublished catalogue visibility** — an owner sees their own
   not-yet-shared-with-anyone catalogue in the Lobby's song picker the
   moment they join a session, even though no one has unlocked it by key —

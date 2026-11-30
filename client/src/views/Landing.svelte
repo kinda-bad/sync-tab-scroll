@@ -3,6 +3,7 @@
   import { connect } from '../session/ws-client';
   import { loadStoredSession } from '../session/session-persistence';
   import { accountStore, signIn, signOut, authoringModalOpen } from '../account/account';
+  import { pendingInvite } from '../account/invite';
   import TextInput from '../components/TextInput.svelte';
   import Button from '../components/Button.svelte';
   import AccountMenu from '../components/AccountMenu.svelte';
@@ -57,6 +58,17 @@
     </h1>
     <p class="landing-tagline">Live session viewer</p>
 
+    {#if $pendingInvite && $accountStore.status === 'signed-out'}
+      <!-- An invite link waits for sign-in (account/invite.ts): signing in
+           unlocks the private songs it names, for good. -->
+      <div class="landing-invite" role="status">
+        <p>You've been invited to the band's private songs. Sign in to unlock them; you won't need a code.</p>
+        <div class="landing-invite-actions">
+          <Button variant="riot" label="Sign in with Google" onclick={() => signIn('google')} />
+          <Button variant="ghost" label="Sign in with GitHub" onclick={() => signIn('github')} />
+        </div>
+      </div>
+    {/if}
     {#if mode === 'choice'}
       <div class="landing-choice">
         <Button variant="riot" label="Create a session" onclick={() => (mode = 'create')} />
@@ -126,6 +138,27 @@
     line-height: 1;
     white-space: nowrap;
     margin: 0;
+  }
+
+  .landing-invite {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--hazard);
+    background: var(--surface);
+  }
+
+  .landing-invite p {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+
+  .landing-invite-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 
   .landing-title-dash {

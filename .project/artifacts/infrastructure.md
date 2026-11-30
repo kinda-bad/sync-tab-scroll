@@ -1453,6 +1453,20 @@ empty, so local dev and the test tiers boot without one. The operator CLI
 cookie, so it reads `DATABASE_URL` through `loadCliDatabaseUrl` (still in
 the config module) and needs no secret (F042).
 
+**Member invites (2026-11-30)**: `create-member-invite <catalogue-id>...
+[--days N]` (server package; run on the deployed service over `railway ssh`,
+as `node dist/create-member-invite.js`) prints an access-only invite link,
+`${PUBLIC_BASE_URL}/?invite=<token>`. The token is signed like the owner
+invite (`SESSION_COOKIE_SECRET`) and carries `{ access: 'member',
+catalogueIds, exp }` (30 days by default). It refuses an id that isn't a
+private catalogue on disk. `POST /invites/redeem` (signed in) recognizes it
+and upserts `CatalogueMembership(grantedVia:'invite', keyEpoch: null)` for
+each named private catalogue still on the server, never `CatalogueOwnership`,
+and never over an existing `'owner'` grant. It answers with the catalogues
+it unlocked (`{ ok, access: 'member', catalogues: [{ id, name }] }`). Anyone
+holding the link can redeem it until it expires, so it is shared like the
+activation key itself.
+
 **New repo layout**: a top-level `Dockerfile` (builds the pnpm workspace,
 runs the server) and an `infra/` directory (Terraform config: Railway
 project, service, volume, and environment variables — **not** the Postgres

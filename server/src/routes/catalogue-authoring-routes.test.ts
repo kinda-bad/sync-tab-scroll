@@ -9,6 +9,8 @@ import type { AccountStore } from '../accounts/store.js';
 import type { HandlerContext } from '../context.js';
 import { makeTestContext } from '../test-context.js';
 import { createCatalogueAuthoringRequestHandler, type CatalogueAuthoringRouteOptions } from './catalogue-authoring-routes.js';
+import { CatalogStore } from '../song-catalog/catalog-store.js';
+import { signMemberInvite } from '../member-invite.js';
 
 /** Mounts the routes on a throwaway server. `store` becomes the context's account store unless the test passes its own `ctx`. */
 function startServer(overrides: Partial<Omit<CatalogueAuthoringRouteOptions, 'ctx'>> & { store: AccountStore; catalogRoot: string; ctx?: HandlerContext }) {
@@ -303,5 +305,89 @@ describe('GET /catalogues/:id/owners — co-owners roster (T018)', () => {
         { userId: 'owner-2', displayName: 'Bo' },
       ],
     });
+  });
+});
+
+// Owner request 2026-11-30: an invite that unlocks the private songs for
+// someone without an account yet, granting access only (no co-ownership).
+describe('Member invite links (access only)', () => {
+  let catalogRoot: string;
+  let srv: ReturnType<typeof startServer>;
+  const SECRET = 'test-secret';
+
+  beforeEach(() => {
+    catalogRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sts-member-invite-'));
+  });
+  afterEach(async () => {
+    await srv?.close();
+    fs.rmSync(catalogRoot, { recursive: true, force: true });
+  });
+
+  async function serve(store: AccountStore) {
+    const catalogStore = await CatalogStore.load(async () => ({
+      catalogues: [
+        { id: 'default', name: 'default', public: true },
+        { id: 'band-i', name: 'Band I', public: false, salt: 'aa', hash: 'bb', epoch: 1 },
+        { id: 'band-ii', name: 'Band II', public: false, salt: 'aa', hash: 'bb', epoch: 1 },
+      ],
+      songs: [],
+    }));
+    srv = startServer({ store, catalogRoot, sessionCookieSecret: SECRET, ctx: makeTestContext({ accountStore: store, catalogStore }) });
+  }
+  const redeem = (token: string) =>
+    fetch(`${srv.base}/invites/redeem`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Cookie: 'sts_session=s' },
+      body: JSON.stringify({ token }),
+    });
+
+  it('grants a membership for each catalogue it names, and no ownership', async () => {
+    const store = signedInStore('friend-1');
+    store.createOwnership = vi.fn();
+    store.upsertMembership = vi.fn(async (input) => ({ id: 'm', grantedAt: 0, ...input }));
+    await serve(store);
+
+    const res = await redeem(signMemberInvite(['band-i', 'band-ii'], Date.now() + 60_000, SECRET));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ok: true,
+      access: 'member',
+      catalogues: [
+        { id: 'band-i', name: 'Band I' },
+        { id: 'band-ii', name: 'Band II' },
+      ],
+    });
+    expect(store.createOwnership).not.toHaveBeenCalled();
+    expect(store.upsertMembership).toHaveBeenCalledWith({ userId: 'friend-1', catalogueId: 'band-i', grantedVia: 'invite', keyEpoch: null });
+    expect(store.upsertMembership).toHaveBeenCalledWith({ userId: 'friend-1', catalogueId: 'band-ii', grantedVia: 'invite', keyEpoch: null });
+  });
+
+  it("keeps an owner's grant instead of downgrading it, and skips a catalogue that isn't on the server", async () => {
+    const store = signedInStore('owner-1');
+    store.getMembershipsByUser = vi.fn(async () => [{ id: 'm0', userId: 'owner-1', catalogueId: 'band-i', grantedVia: 'owner' as const, keyEpoch: null, grantedAt: 0 }]);
+    store.upsertMembership = vi.fn(async (input) => ({ id: 'm', grantedAt: 0, ...input }));
+    await serve(store);
+
+    const res = await redeem(signMemberInvite(['band-i', 'gone', 'band-ii'], Date.now() + 60_000, SECRET));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { catalogues: { id: string }[] }).catalogues.map((c) => c.id)).toEqual(['band-i', 'band-ii']);
+    expect(store.upsertMembership).toHaveBeenCalledTimes(1);
+    expect(store.upsertMembership).toHaveBeenCalledWith({ userId: 'owner-1', catalogueId: 'band-ii', grantedVia: 'invite', keyEpoch: null });
+  });
+
+  it('refuses an expired member invite', async () => {
+    const store = signedInStore('friend-1');
+    store.upsertMembership = vi.fn();
+    await serve(store);
+    const res = await redeem(signMemberInvite(['band-i'], Date.now() - 1, SECRET));
+    expect(res.status).toBe(400);
+    expect(store.upsertMembership).not.toHaveBeenCalled();
+  });
+
+  it('refuses a member invite signed with another secret', async () => {
+    const store = signedInStore('friend-1');
+    await serve(store);
+    const res = await redeem(signMemberInvite(['band-i'], Date.now() + 60_000, 'some-other-secret'));
+    expect(res.status).toBe(400);
   });
 });
