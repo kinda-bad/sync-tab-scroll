@@ -4,7 +4,7 @@
   import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './session/store';
   import { playbackProgress } from './playback/playback-progress';
   import { beatWidgetState } from './playback/beat-widget-driver';
-  import { horizontalView, lyricsVisible, visualMetronome } from './preferences/preferences';
+  import { horizontalView, lyricsVisible, soundMuted, visualMetronome } from './preferences/preferences';
   import { bindPlaybackEngine } from './playback/engine-binding';
   import BeatWidget from './components/BeatWidget.svelte';
   import Landing from './views/Landing.svelte';
@@ -48,6 +48,8 @@
   import ListMusic from '@lucide/svelte/icons/list-music';
   import Clock from '@lucide/svelte/icons/clock';
   import Check from '@lucide/svelte/icons/check';
+  import Volume2 from '@lucide/svelte/icons/volume-2';
+  import VolumeOff from '@lucide/svelte/icons/volume-off';
 
   // The composition root (constitution Principle III): this file places the
   // views, the Bar and the overlays and owns which overlay is open. The
@@ -258,6 +260,16 @@
       <!-- Settings, Help, About, Show lyrics and Leave session
            (menu-consolidation, ui.md Menu). -->
       <Button variant="ghost" label="Menu" iconOnly icon={MenuIcon} expanded={menuOpen} controls={MENU_ID} onclick={() => (menuOpen = !menuOpen)} />
+      <!-- Mute sound (ui.md Bar, user 2026-11-30): anyone, this device only;
+           silences the recording, synth and metronome. Same icon and riot
+           "on" look as a part's mute (TrackRow). -->
+      <Button
+        variant={$soundMuted ? 'riot' : 'ghost'}
+        label={$soundMuted ? 'Unmute sound' : 'Mute sound'}
+        iconOnly
+        icon={$soundMuted ? VolumeOff : Volume2}
+        onclick={() => soundMuted.update((m) => !m)}
+      />
       {#if $isHost}
         {#if view === 'lobby'}
           <Button variant="riot" label="Start" iconOnly icon={Play} disabled={!session.selectedSong} onclick={start} />

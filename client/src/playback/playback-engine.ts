@@ -6,10 +6,11 @@ import { get } from 'svelte/store';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 import { createTabRenderer, setTheme, switchTrack } from '../tab/tab-renderer';
 import { themePreference, type Theme } from '../preferences/theme';
-import { audibleMetronome, trackMute } from '../preferences/preferences';
+import { audibleMetronome, soundMuted, trackMute } from '../preferences/preferences';
 import { onChange } from '../preferences/persisted';
 import { createHeadlessPlayer } from './headless-player';
 import { reportAssetReadiness, warmUpAudioOutput } from './readiness';
+import { applySoundMuted } from './sound-mute';
 import { installCountInCursorGuard } from './playback-sync';
 import { clientStore } from '../session/store';
 import { playbackProgress } from './playback-progress';
@@ -177,6 +178,7 @@ export function ensurePlaybackEngine(
   // preferences.ts), not session state: applied at creation and on every
   // later change (the subscription below).
   api.metronomeVolume = get(audibleMetronome) ? 1 : 0;
+  applySoundMuted(api, get(soundMuted));
 
   // Keeps the beat cursor still while the count-in bar plays (see the
   // guard's own doc comment). Installed for the headless engine too — it has
@@ -227,6 +229,7 @@ export function ensurePlaybackEngine(
     onChange(audibleMetronome, (enabled) => {
       api.metronomeVolume = enabled ? 1 : 0;
     }),
+    onChange(soundMuted, (muted) => applySoundMuted(api, muted)),
     onChange(themePreference, (next) => {
       if (next === engineState.theme) return;
       engineState.theme = next;
@@ -244,6 +247,8 @@ export function ensurePlaybackEngine(
   // idempotent, calling it twice is harmless.
   warmUpAudioOutput(api);
   api.playerReady.on(() => warmUpAudioOutput(api));
+  // The recording's <audio> element only exists once the player is ready.
+  api.playerReady.on(() => applySoundMuted(api, get(soundMuted)));
 
   reportAssetReadiness(wsClient, api, { recording: playbackSource === 'recording' });
 
