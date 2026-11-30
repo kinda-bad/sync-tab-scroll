@@ -1,7 +1,8 @@
 ---
 slug: recording-uploads-for-members
-status: backlogged
+status: planned
 logged: 2026-11-30
+plan: plan-recording-uploads-2026-11-30-8122.md
 ---
 
 Find a safe way for band members other than the operator to add a song's
@@ -31,6 +32,15 @@ the current 12 songs.
   Whatever adds the recording should rescan too, so the order doesn't
   matter.
 
+## Decisions (user, 2026-11-30)
+
+- **Option 2, the in-app upload.** Plan:
+  `.project/plans/plan-recording-uploads-2026-11-30-8122.md`.
+- **No backups of replaced recordings**: "the mp3 comes from a hard drive
+  copy which almost certainly came from a retail site and can be
+  redownloaded from there." This replaces the "Recoverable" requirement
+  above.
+
 ## Options
 
 1. **Git LFS in the catalog repo.** Members push `recording.mp3` like any
@@ -53,14 +63,8 @@ the current 12 songs.
 
 ## To decide
 
-- Which option. (Leaning: option 2, because it reuses the upload route's
-  checks and the account layer, and needs no new storage. Option 1 if
-  having every file in one place matters more.)
-- Where the canonical copy of each recording lives, and how it's backed up
-  if not in git.
-- Whether the server re-encodes a variable-bitrate file to CBR itself
-  (needs ffmpeg in the image) or rejects it with instructions.
-- Who may upload: catalogue owners only, or any member of the catalogue.
+Settled in the plan: refuse a variable-bitrate file with the command to fix
+it (no ffmpeg in the image). Still open there: owners only, or members too.
 
 Related: `catalog-sync-from-github`, `docs/adding-songs.md` (steps 7 and
 10), `sync-tabs-to-real-audio`.
