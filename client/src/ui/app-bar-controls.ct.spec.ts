@@ -71,7 +71,7 @@ async function setStore(page: import('@playwright/test').Page, view: 'lobby' | '
 }
 
 // T002/T003 (tasks-bottom-bar-icons-47a6.md), menu-consolidation: the
-// Bar holds Song & part · Menu · transport · Ready, all icon-only, each
+// Bar holds Song & part · Menu · Mute sound · transport · Ready, all icon-only, each
 // still exposing its label via aria-label (Button.svelte's iconOnly).
 // Settings, Help & About, the lyrics toggle and Leave session moved into
 // the Menu (menu.ct.spec.ts).
@@ -229,3 +229,30 @@ test('tooltip stacking: bar sits above the lyrics ticker, which sits above the a
 // The lyrics toggle's disabled reasons and its strip-padding collapse moved
 // with it into Settings › Lyrics: menu.ct.spec.ts ("Show lyrics") and
 // lyrics-availability.test.ts.
+
+// User 2026-11-30, "make it easy to mute the audio in the app": a Bar
+// button anyone can press, in the Lobby and in Playback, that silences
+// this device and is remembered (preferences.ts `soundMuted`).
+test('Mute sound: in the Bar for a non-host too, toggles, and is remembered', async ({ mount, page }) => {
+  await mount(AppHarness);
+  await setStore(page, 'playback', asNonHost(instrumentSession('playback')));
+
+  const mute = page.getByRole('button', { name: 'Mute sound' });
+  await expect(mute).toBeVisible();
+  await expect(mute).toHaveText('');
+  await mute.click();
+
+  const unmute = page.getByRole('button', { name: 'Unmute sound' });
+  await expect(unmute).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:sound-muted'))).toBe('on');
+
+  await unmute.click();
+  await expect(page.getByRole('button', { name: 'Mute sound' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:sound-muted'))).toBe('off');
+});
+
+test('Mute sound: also in the Lobby', async ({ mount, page }) => {
+  await mount(AppHarness);
+  await setStore(page, 'lobby', instrumentSession('lobby'));
+  await expect(page.getByRole('button', { name: 'Mute sound' })).toBeVisible();
+});

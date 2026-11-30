@@ -98,6 +98,14 @@ export const visualMetronome = persisted('sync-tab-scroll:metronome-visual', onO
 export const audibleMetronome = persisted('sync-tab-scroll:metronome-audible', onOffCodec, { default: false, legacyKey: LEGACY_METRONOME_KEY });
 
 /**
+ * Mute sound (ui.md Bar, user 2026-11-30: "make it easy to mute the audio
+ * in the app"): one Bar button silencing everything this device plays, the
+ * recording, the synth and the metronome, without touching any part's own
+ * mute. Default off; kept across reloads like the other Audio settings.
+ */
+export const soundMuted = persisted('sync-tab-scroll:sound-muted', onOffCodec, { default: false });
+
+/**
  * "Mute this part" (ui.md Settings › Audio): every participant plays the
  * full mix locally, so a mute only silences the track for the muter. Keyed
  * per (song, track): a mute of one song's "Bass" must not carry over to

@@ -86,7 +86,7 @@ sign-in.
 **Sign-in affordance.** The same small **account menu** (the `AccountMenu`
 component) renders in both the **Landing View** chooser and, inside a session,
 the foot of the Menu's section list (menu-consolidation moved it off the Bar,
-which keeps only Song & part · Menu · transport · Ready; guess, 2026-11-28 —
+which keeps only Song & part · Menu · Mute sound · transport · Ready; guess, 2026-11-28 —
 the signed-in name and text actions don't fit a 360px Bar), so a signed-in user
 can see who they are and sign out from anywhere — before joining a session and
 inside one. It shows the signed-in
@@ -405,10 +405,22 @@ part (pipeline.md).
 **The Menu (`menu-consolidation`, user 2026-11-28).** One "Menu" control
 (lucide `menu` icon) in the Bar holds what used to be four Bar buttons:
 Settings, Help & About, the lyrics toggle and Leave session. The Bar is
-**Song & part · Menu · transport · Ready**. Song & part stays its own
+**Song & part · Menu · Mute sound · transport · Ready**. Song & part stays its own
 button: it's the main Lobby action, it auto-opens when you need to pick
 something, and the host uses it for every song change, so folding it in
 would add a tap to the most common action (user decision, 2026-11-28).
+
+**Mute sound** (user 2026-11-30: "make it easy to mute the audio in the
+app"). A Bar button for anyone, in the Lobby and in Playback, that
+silences everything this device plays: the recording, the synth and the
+metronome and count-in clicks. It sets alphaTab's `masterVolume` to 0 and
+also `muted` on the recording's audio element, because iOS Safari ignores
+an audio element's volume. Playback and the shared clock keep running.
+It's a separate setting from the parts' own mutes in Settings › Audio, and
+it doesn't change them. Unmuting brings back exactly what was audible
+before. It's personal and kept on this device across reloads; the button
+shows lucide `volume-2` ("Mute sound"), or `volume-off` in the riot
+variant while muted ("Unmute sound"), like a part's mute.
 
 One level of navigation, a list of sections: **People, Playback, View,
 Lyrics, Audio** (Settings, below), then **Help** and **About**, with
@@ -616,6 +628,7 @@ change it:
 | Beat widget | Bar | — (readout) | — |
 | Song & part | Bar (Lobby) | Song: host; part: anyone | session / own part |
 | Menu (Settings, Help, About, Leave session, account) | Bar | Anyone | — |
+| Mute sound | Bar | Anyone | this device |
 | Start / Pause / Resume / Stop | Bar | Host | session |
 | Leave session | Menu, foot of the list | Anyone | own membership |
 | Ready / un-ready | Bar, status | Anyone, own | own readiness |

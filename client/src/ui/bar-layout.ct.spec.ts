@@ -4,7 +4,7 @@ import AppHarness from '../test-harness/AppHarness.svelte';
 import { participant, routeFixtures, session, setStore } from '../test-harness/app-fixtures';
 
 // phone-playback-layout-fixes items 1 and 2, via menu-consolidation: the Bar
-// (Song & part · Menu · transport · Ready) fits one row at 360 and 390 px
+// (Song & part · Menu · Mute sound · transport · Ready) fits one row at 360 and 390 px
 // without clipping, and an icon's tooltip never covers the song title.
 // The Lobby's status line sits beside the join code (feedback-lobby-info-
 // placement-8e47 F001/F002).
