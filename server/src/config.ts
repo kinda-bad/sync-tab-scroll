@@ -43,6 +43,8 @@ export interface ServerConfig {
    * real ToS text is supplied.
    */
   songUploadEnabled: boolean;
+  /** Gates the in-app recording upload (plan-recording-uploads). Default on; separate from `songUploadEnabled`, since a recording is added to a song that already passed the consent gate. */
+  recordingUploadEnabled: boolean;
   /** Built client SPA root served as a static fallback (infrastructure.md "Deployment (Railway + Terraform)"). Unused in local dev, where the client runs its own Vite dev server instead — a missing/nonexistent path here just means every request 404s through client-static.ts, harmlessly. */
   clientRoot: string;
   /**
@@ -134,6 +136,7 @@ export function loadConfig(): ServerConfig {
     sessionEmptyTtlMs: Number(process.env.SESSION_EMPTY_TTL_MS ?? 43_200_000),
     requireSongConsent: process.env.REQUIRE_SONG_CONSENT === 'true',
     songUploadEnabled: process.env.SONG_UPLOAD_ENABLED !== 'false',
+    recordingUploadEnabled: process.env.RECORDING_UPLOAD_ENABLED !== 'false',
     clientRoot: process.env.CLIENT_ROOT ?? '../client/dist',
     devUnlockAllCatalogues: process.env.DEV_UNLOCK_ALL_CATALOGUES === 'true',
     account: {

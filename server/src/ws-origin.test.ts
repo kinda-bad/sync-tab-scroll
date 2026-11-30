@@ -17,7 +17,7 @@ function testConfig(): ServerConfig {
     hostReassignGraceMs: 1000,
     sessionEmptyTtlMs: 30_000,
     requireSongConsent: false,
-    songUploadEnabled: true,
+    songUploadEnabled: true, recordingUploadEnabled: true,
     clientRoot: './__no_such_client__',
     devUnlockAllCatalogues: false,
     account: {

@@ -20,7 +20,7 @@ status: in-progress
 
 ## Phase 4: Config and wiring
 
-- [ ] T004 [artifacts: infrastructure] Add `recordingUploadEnabled: boolean` to `server/src/config.ts` (`process.env.RECORDING_UPLOAD_ENABLED !== 'false'`, so the default is on), with a case in `config.test.ts`, and a commented `RECORDING_UPLOAD_ENABLED=true` line in `.env.example` beside `SONG_UPLOAD_ENABLED`. Mount the recording route in `server/src/server.ts` beside the song upload route. Report `recordingUploadEnabled` on `/me` in `server/src/auth/auth-routes.ts` next to `songUploadEnabled` (same defaulting, with a test in `auth-routes.test.ts`), and parse it in `client/src/account/account.ts` (`AccountState.recordingUploadEnabled`, default `true`, with a case in `account.test.ts`). Run `pnpm --filter server test` and `pnpm --filter client test` and confirm both pass.
+- [x] T004 [artifacts: infrastructure] Add `recordingUploadEnabled: boolean` to `server/src/config.ts` (`process.env.RECORDING_UPLOAD_ENABLED !== 'false'`, so the default is on), with a case in `config.test.ts`, and a commented `RECORDING_UPLOAD_ENABLED=true` line in `.env.example` beside `SONG_UPLOAD_ENABLED`. Mount the recording route in `server/src/server.ts` beside the song upload route. Report `recordingUploadEnabled` on `/me` in `server/src/auth/auth-routes.ts` next to `songUploadEnabled` (same defaulting, with a test in `auth-routes.test.ts`), and parse it in `client/src/account/account.ts` (`AccountState.recordingUploadEnabled`, default `true`, with a case in `account.test.ts`). Run `pnpm --filter server test` and `pnpm --filter client test` and confirm both pass.
 
 ## Phase 5: Client
 
