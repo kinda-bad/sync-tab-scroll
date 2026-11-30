@@ -71,6 +71,16 @@ describe('loadCatalog', () => {
     return pending;
   });
 
+  it('ignores dot directories at the top level and inside catalogues (the catalog sync keeps its staging and backups there)', async () => {
+    writeSong('.catalog-sync-backups');
+    writeSong('band/.old-song');
+    writeSong('band/real-song');
+
+    const { songs } = await loadCatalog(catalogRoot);
+
+    expect(songs.map((s) => s.id)).toEqual(['real-song']);
+  });
+
   it('returns [] for a nonexistent catalogRoot', async () => {
     expect(await loadCatalog(path.join(catalogRoot, 'does-not-exist'))).toEqual({ catalogues: [], songs: [] });
   });

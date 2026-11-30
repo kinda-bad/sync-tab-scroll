@@ -604,7 +604,9 @@ change. Off unless `CATALOG_SYNC_REPO`, `CATALOG_SYNC_GITHUB_TOKEN` and
   late deliveries can't roll back), lists the commit's regular files
   through GitHub's git data API (`github-catalog-source.ts`; a truncated
   tree fails the sync), and downloads only files whose git blob hash
-  differs from what's on disk. Paths with a `.` segment are skipped; any
+  differs from what's on disk. Paths with a `.` segment, and files at the
+  repo's top level (its own docs, some private, which `/catalog/` would
+  otherwise serve), are skipped; any
   absolute, `..`, empty-segment or backslash path refuses the whole sync.
   Downloads are hash-checked and staged in `.catalog-sync-staging/` inside
   the catalog root (same filesystem, so they rename into place); a failed
@@ -625,7 +627,9 @@ change. Off unless `CATALOG_SYNC_REPO`, `CATALOG_SYNC_GITHUB_TOKEN` and
 - **Guards.** A catalog root containing `.git` (a local checkout) is never
   synced. Syncs never overlap; requests during a sync queue at most one
   more. `/catalog/` serves no path with a `.` segment, so the manifest,
-  staging and backups are never public (`catalog-static.ts`).
+  staging and backups are never public (`catalog-static.ts`), and the
+  loader never treats a dot directory as a catalogue or song
+  (`catalog-loader.ts`).
 - **Live sessions** keep the song as loaded: `availableParts` is set when
   the host picks a song and clients have already loaded its `.gp`, so a
   change to a selected song shows the next time it's picked.

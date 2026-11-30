@@ -150,6 +150,15 @@ describe('syncCatalog', () => {
     expect(Object.keys(JSON.parse(read(MANIFEST_FILE)).files)).toEqual(['band/a/meta.json']);
   });
 
+  it("skips the repo's top-level files (its docs, which /catalog/ would otherwise serve)", async () => {
+    const source = fakeSource({ c1: { 'LISTENING-NOTES.md': 'private', 'README.md': 'r', 'band/a/meta.json': 'ok' } }, 'c1');
+
+    const result = await syncCatalog(root, source);
+
+    expect(result.written).toEqual(['band/a/meta.json']);
+    expect(fs.existsSync(path.join(root, 'LISTENING-NOTES.md'))).toBe(false);
+  });
+
   it('refuses to sync a root that is a git checkout', async () => {
     fs.mkdirSync(path.join(root, '.git'));
     await expect(syncCatalog(root, fakeSource({ c1: { 'band/a/meta.json': 'ok' } }, 'c1'))).rejects.toThrow(/\.git/);

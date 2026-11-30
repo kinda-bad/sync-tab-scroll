@@ -77,8 +77,12 @@ sessions live only in the server's memory.
   starts listening, so a redeploy or a missed webhook can't leave the
   volume behind `main`, and a slow or unreachable GitHub never delays boot.
 - **Dot paths are private.** `/catalog/` refuses any path with a segment
-  starting with `.`, so the manifest and staging directory are never
-  served, and the catalog loader already ignores dot entries as songs.
+  starting with `.`, so the manifest, staging and backups are never
+  served, and the catalog loader skips dot directories.
+- **The repo's top-level files aren't synced.** Catalog assets always sit
+  in a song or catalogue directory; the top level holds the repo's docs
+  (`LISTENING-NOTES.md` quotes lyrics, `CUSTOM-PARTS.md` names band
+  members), which `/catalog/` would otherwise serve to anyone.
 - **A catalog root with a `.git` directory is never synced**, so a
   developer's local catalog checkout can't be overwritten by a stray config.
 - **A truncated tree listing fails the sync** (GitHub truncates trees over

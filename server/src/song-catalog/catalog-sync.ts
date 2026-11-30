@@ -64,9 +64,15 @@ export function gitBlobSha(data: Buffer): string {
   return crypto.createHash('sha1').update(`blob ${data.length}\0`).update(data).digest('hex');
 }
 
-/** True for a path with a segment starting with `.`: repo housekeeping (`.gitignore`) and this module's own files, never synced. */
-function isDotPath(p: string): boolean {
-  return p.split('/').some((segment) => segment.startsWith('.'));
+/**
+ * Paths a sync never writes: any with a segment starting with `.` (repo
+ * housekeeping such as `.gitignore`, and this module's own files), and any
+ * file at the repo's top level. Catalog assets always sit in a song or
+ * catalogue directory; top-level files are the repo's own docs (some
+ * private), which `/catalog/` would otherwise serve.
+ */
+function isSkipped(p: string): boolean {
+  return !p.includes('/') || p.split('/').some((segment) => segment.startsWith('.'));
 }
 
 /** A repo path is safe when it is relative, `/`-separated, and has no empty, `.` or `..` segment (constitution IX). */
@@ -132,12 +138,12 @@ export async function syncCatalog(root: string, source: CatalogSource, now: () =
   const commit = await source.headCommit();
   const listed = await source.listFiles(commit);
   for (const f of listed) assertSafePath(f.path);
-  const files = listed.filter((f) => !isDotPath(f.path));
+  const files = listed.filter((f) => !isSkipped(f.path));
 
   const previous = readManifest(root)?.files ?? {};
   const current = new Set(files.map((f) => f.path));
   const toDelete = Object.keys(previous)
-    .filter((p) => !current.has(p) && !isDotPath(p))
+    .filter((p) => !current.has(p) && !isSkipped(p))
     .sort();
   for (const p of toDelete) assertSafePath(p);
 
