@@ -39,15 +39,25 @@ in a playback-only variant rather than in `HazardBar` itself.
   marker or to another marker ("nothing relative").
 - **Hovering shows a preview** of where a click would land: both the time
   and the bar and beat.
-- **The Left and Right arrow keys seek by one bar** ("by bar i guess"), so
-  a click snaps to a beat but an arrow press moves a whole bar.
+- **The Left and Right arrow keys seek by bar** ("by bar i guess"), so a
+  click snaps to a beat but an arrow press moves to a bar start:
+  - **Left**, mid-bar: to the start of the current bar. Already at a bar's
+    start: to the start of the previous bar.
+  - **Right**: to the start of the next bar. At the last bar: back to the
+    start of the song.
+- **The arrows work anywhere on the page**, not only when the strip has
+  focus, except where those keys already do something else. No app code
+  handles the arrows today; the browser does, in text and number fields
+  (the Settings measure inputs), sliders, selects, the Menu's lists, and
+  wherever they scroll the page or the horizontal view, so those keep their
+  own behavior.
 - **The right edge shows the whole song's length.**
 
 To decide:
-- Whether the arrows only work when the strip has focus, or anywhere on
-  the page.
-- Where an arrow press lands from mid-bar: the start of the next or
-  previous bar, or the same beat one bar along.
+- Whether "the start" Right wraps to means bar 1 or the custom start
+  marker when one is set.
+- Whether an arrow press while a modal or the phone Menu page is open
+  should seek at all.
 - How thick, and how the labels stay readable on each theme's fill (riot
   stripes, cyberpunk marquee, mono) and at phone width: the current-time
   label must not collide with the duration or marker labels near the ends.
