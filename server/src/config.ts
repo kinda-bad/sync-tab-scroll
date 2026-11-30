@@ -54,6 +54,30 @@ export interface ServerConfig {
   devUnlockAllCatalogues: boolean;
   /** Optional OAuth account layer (infrastructure.md User Accounts). */
   account: AccountConfig;
+  /** Catalog sync from GitHub (infrastructure.md "Catalog sync"); `null` (off) unless the repo, token and webhook secret are all set. */
+  catalogSync: CatalogSyncConfig | null;
+}
+
+export interface CatalogSyncConfig {
+  /** The catalog repo, `owner/name`. */
+  repo: string;
+  /** The branch synced; default `main`. */
+  branch: string;
+  /** Fine-grained token with read-only Contents access to `repo`. */
+  githubToken: string;
+  /** The webhook's shared secret (`X-Hub-Signature-256`). */
+  webhookSecret: string;
+}
+
+const REPO_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+function readCatalogSync(): CatalogSyncConfig | null {
+  const repo = process.env.CATALOG_SYNC_REPO ?? '';
+  const githubToken = process.env.CATALOG_SYNC_GITHUB_TOKEN ?? '';
+  const webhookSecret = process.env.CATALOG_SYNC_WEBHOOK_SECRET ?? '';
+  if (!repo || !githubToken || !webhookSecret) return null;
+  if (!REPO_NAME.test(repo)) throw new Error('CATALOG_SYNC_REPO must be owner/name, e.g. kinda-bad/sts-catalog');
+  return { repo, branch: process.env.CATALOG_SYNC_BRANCH || 'main', githubToken, webhookSecret };
 }
 
 /**
@@ -125,7 +149,9 @@ export function loadConfig(): ServerConfig {
         clientSecret: process.env.GITHUB_OAUTH_CLIENT_SECRET ?? '',
       },
     },
+    catalogSync: null,
   };
+  config.catalogSync = readCatalogSync();
   assertSessionCookieSecret(config.account);
   return config;
 }

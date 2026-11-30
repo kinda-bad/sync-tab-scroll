@@ -54,6 +54,20 @@ describe('createCatalogRequestHandler', () => {
     expect(res.statusCode).toBeUndefined();
   });
 
+  it.each(['/catalog/.catalog-sync.json', '/catalog/.catalog-sync-backups/x/meta.json', '/catalog/band/.hidden', '/catalog/band/%2Esecret'])('refuses a dot path %s with 404 (sync manifest, staging, backups)', (url) => {
+    fs.writeFileSync(path.join(catalogRoot, '.catalog-sync.json'), '{}');
+    fs.mkdirSync(path.join(catalogRoot, '.catalog-sync-backups/x'), { recursive: true });
+    fs.writeFileSync(path.join(catalogRoot, '.catalog-sync-backups/x/meta.json'), '{}');
+    fs.mkdirSync(path.join(catalogRoot, 'band'));
+    fs.writeFileSync(path.join(catalogRoot, 'band/.hidden'), 'x');
+    fs.writeFileSync(path.join(catalogRoot, 'band/.secret'), 'x');
+    const handler = createCatalogRequestHandler(catalogRoot);
+    const res = fakeRes();
+
+    expect(handler(fakeReq(url), res)).toBe(true);
+    expect(res.statusCode).toBe(404);
+  });
+
   it('serves an existing file with the right content-type', async () => {
     fs.writeFileSync(path.join(catalogRoot, 'song.gp'), 'binary-content');
     const handler = createCatalogRequestHandler(catalogRoot);

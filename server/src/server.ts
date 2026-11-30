@@ -13,6 +13,8 @@ import { createSongUploadRequestHandler } from './routes/song-upload-route.js';
 import { createCatalogueAuthoringRequestHandler } from './routes/catalogue-authoring-routes.js';
 import { attachWsGateway } from './ws-gateway.js';
 import { startPlaybackTickLoop } from './playback-tick-loop.js';
+import { createCatalogSync } from './song-catalog/catalog-sync-service.js';
+import { createCatalogWebhookRequestHandler } from './routes/catalog-webhook-route.js';
 
 export async function createServer(config: ServerConfig): Promise<http.Server> {
   // Optional account store: null/absent when no DATABASE_URL is configured, so
@@ -59,17 +61,34 @@ export async function createServer(config: ServerConfig): Promise<http.Server> {
     catalogRoot: config.catalogRoot,
     sessionCookieSecret: config.account.sessionCookieSecret,
   });
+  // Catalog sync from GitHub (feature catalog-sync-from-github): off unless
+  // configured. The webhook only queues a sync; the startup sync runs after
+  // listen, in the background, so a slow GitHub never delays boot.
+  const catalogSync = config.catalogSync ? createCatalogSync(ctx, config.catalogRoot, config.catalogSync) : null;
+  const catalogWebhookHandler = config.catalogSync
+    ? createCatalogWebhookRequestHandler({
+        secret: config.catalogSync.webhookSecret,
+        repo: config.catalogSync.repo,
+        branch: config.catalogSync.branch,
+        onPush: () => catalogSync?.request(),
+      })
+    : () => false;
   const catalogHandler = createCatalogRequestHandler(config.catalogRoot);
   const clientStaticHandler = createClientStaticRequestHandler(config.clientRoot);
   const httpServer = http.createServer((req, res) => {
     if (authHandler(req, res)) return;
     if (songUploadHandler(req, res)) return;
     if (catalogueAuthoringHandler(req, res)) return;
+    if (catalogWebhookHandler(req, res)) return;
     if (catalogHandler(req, res)) return;
     if (clientStaticHandler(req, res)) return;
     res.writeHead(404).end();
   });
   httpServer.listen(config.port);
+  if (catalogSync) {
+    catalogSync.request();
+    httpServer.on('close', () => catalogSync.dispose());
+  }
 
   attachWsGateway(httpServer, ctx, config.account.publicBaseUrl);
 

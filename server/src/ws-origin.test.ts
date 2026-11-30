@@ -27,6 +27,7 @@ function testConfig(): ServerConfig {
       google: { clientId: '', clientSecret: '' },
       github: { clientId: '', clientSecret: '' },
     },
+    catalogSync: null,
   };
 }
 

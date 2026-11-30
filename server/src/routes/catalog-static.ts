@@ -24,6 +24,12 @@ export function createCatalogRequestHandler(catalogRoot: string) {
     if (!url.startsWith(URL_PREFIX)) return false;
 
     const relative = decodeURIComponent(url.slice(URL_PREFIX.length).split('?')[0]);
+    // Dot paths are never served: the catalog sync's manifest, staging and
+    // backups live there (catalog-sync.ts), and so would any stray dotfile.
+    if (relative.split(/[/\\]/).some((segment) => segment.startsWith('.'))) {
+      res.writeHead(404).end();
+      return true;
+    }
     const resolved = path.resolve(root, relative);
     // Reject any resolved path that escapes catalogRoot (traversal safety) —
     // must check after resolving, since `..` segments are only visible pre-normalization.

@@ -17,6 +17,10 @@ const ENV_KEYS = [
   'GOOGLE_OAUTH_CLIENT_SECRET',
   'GITHUB_OAUTH_CLIENT_ID',
   'GITHUB_OAUTH_CLIENT_SECRET',
+  'CATALOG_SYNC_REPO',
+  'CATALOG_SYNC_BRANCH',
+  'CATALOG_SYNC_GITHUB_TOKEN',
+  'CATALOG_SYNC_WEBHOOK_SECRET',
 ] as const;
 
 const DEFAULT_ACCOUNT = {
@@ -60,6 +64,7 @@ describe('loadConfig', () => {
       clientRoot: '/tmp/my-client-dist',
       devUnlockAllCatalogues: false,
       account: DEFAULT_ACCOUNT,
+      catalogSync: null,
     });
   });
 
@@ -74,7 +79,33 @@ describe('loadConfig', () => {
       clientRoot: '../client/dist',
       devUnlockAllCatalogues: false,
       account: DEFAULT_ACCOUNT,
+      catalogSync: null,
     });
+  });
+
+  it('reads the catalog sync config, defaulting the branch to main', () => {
+    process.env.CATALOG_SYNC_REPO = 'band/catalog';
+    process.env.CATALOG_SYNC_GITHUB_TOKEN = 'tok';
+    process.env.CATALOG_SYNC_WEBHOOK_SECRET = 'sec';
+    expect(loadConfig().catalogSync).toEqual({ repo: 'band/catalog', branch: 'main', githubToken: 'tok', webhookSecret: 'sec' });
+
+    process.env.CATALOG_SYNC_BRANCH = 'live';
+    expect(loadConfig().catalogSync?.branch).toBe('live');
+  });
+
+  it.each(['CATALOG_SYNC_REPO', 'CATALOG_SYNC_GITHUB_TOKEN', 'CATALOG_SYNC_WEBHOOK_SECRET'])('turns catalog sync off when %s is empty', (missing) => {
+    process.env.CATALOG_SYNC_REPO = 'band/catalog';
+    process.env.CATALOG_SYNC_GITHUB_TOKEN = 'tok';
+    process.env.CATALOG_SYNC_WEBHOOK_SECRET = 'sec';
+    process.env[missing] = '';
+    expect(loadConfig().catalogSync).toBeNull();
+  });
+
+  it('refuses a CATALOG_SYNC_REPO that is not owner/name', () => {
+    process.env.CATALOG_SYNC_REPO = 'https://github.com/band/catalog';
+    process.env.CATALOG_SYNC_GITHUB_TOKEN = 'tok';
+    process.env.CATALOG_SYNC_WEBHOOK_SECRET = 'sec';
+    expect(() => loadConfig()).toThrow(/CATALOG_SYNC_REPO/);
   });
 
   it('sets devUnlockAllCatalogues to true when DEV_UNLOCK_ALL_CATALOGUES=true', () => {
