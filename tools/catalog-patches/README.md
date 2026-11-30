@@ -6,6 +6,9 @@ pipeline or CI. `docs/catalog-patches.md` records every patch applied to the
 catalog and the exact commands that reapply it. Each script has a usage
 docstring or header comment at the top: read it before running.
 
+To add a band member's custom part to a song, follow `docs/custom-parts.md`;
+`gp-add-vocal-track.py` is a worked example of appending a track.
+
 ## Requirements
 
 - **Python scripts** (`*.py`) need Python 3.9 or later and use only the

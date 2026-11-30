@@ -1,11 +1,15 @@
 # Catalog source-file patches
 
-The `catalog/` tree is gitignored (real commercial `.gp` files), so any
-hand-correction made to a source `.gp` file is invisible to git history and
-**lost if the file is re-downloaded or restored from its original source**.
-This file is the committed record of every such patch, precise enough to
-reapply from scratch. If a listed file is ever regenerated/re-fetched,
-reapply its patches below before running the pipeline.
+The `catalog/` tree is gitignored here (real commercial `.gp` files). It is
+its own private repo, `kinda-bad/sts-catalog`, so patched files are in that
+repo's history, but a patch is still **lost if the file is re-downloaded or
+restored from its original source**. This file is the committed record of
+every such patch, precise enough to reapply from scratch. If a listed file
+is ever regenerated/re-fetched, reapply its patches below before running the
+pipeline.
+
+Custom parts (a band member's own version of a part, added as a new track)
+are not patches and aren't recorded here: see `docs/custom-parts.md`.
 
 Re-running `extract-lyrics` into a song's own folder keeps the hand-set
 `meta.json` fields: part names, `name`, `syncPoints`, `defaultStartBar`, and
