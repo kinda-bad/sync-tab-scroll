@@ -5,12 +5,14 @@ the way they actually play it, for example. It is added **next to** the
 song's original parts, never in place of them, and is marked as custom so the
 app can tell the two apart.
 
-This page is the procedure for adding one, written so a person or a coding
-agent can follow it. The app doesn't do anything special with custom parts
-yet: they show up in the Song & part picker as an ordinary part. Grouping
-them, the **Custom** badge and collapsing the original parts are planned in
-`.project/features/custom-parts-and-part-grouping.md`, which also lists what
-is still undecided.
+This page is the procedure for adding and editing one, written so a person
+or a coding agent can follow it. Agents are expected to do the editing,
+directly in the tab's XML, from the player's description of what they play.
+
+The app doesn't do anything special with custom parts yet: they show up in
+the Song & part picker as an ordinary part. Grouping them, the **Custom**
+badge, collapsing the original parts and muting them by default are planned
+in `.project/features/custom-parts-and-part-grouping.md`.
 
 ## The rules
 
@@ -19,16 +21,21 @@ is still undecided.
    by its track's position (`trackIndex`). Participants' selected parts,
    hand-set part names and personal mute settings all point at those
    positions, so moving a track breaks them.
-2. **One custom part per player**, named after them, such as
-   `Alex (Guitar)` or `Sam (Bass)`. Use the same "Name (Instrument)" shape as
-   the original parts.
-3. **Mark it in the song's `meta.json`** (below). Without the marker it
+2. **One custom part per player per song**, named `Name (Instrument)`, such
+   as `Alex (Guitar)` or `Sam (Bass)`. Use exactly that name in all three
+   places: the `.gp` track, `instrumentName` and `trackNames` in
+   `meta.json`. (Original tracks are named differently inside the `.gp`,
+   for example `Name | Gear | Role`. Don't copy that style.)
+3. **Mark it in the song's `meta.json`** (step 4). Without the marker it
    looks like an original part.
 4. **Keep the song's bars as they are.** Every track in a `.gp` shares the
-   same bars, so adding, removing or reordering bars would break the
-   original parts, the recording sync points, the start and early-stop
-   markers and the lyrics. Change only what's inside the new track's bars.
-5. **Record it** in the catalog repo's `CUSTOM-PARTS.md`.
+   same bars, so adding, removing or reordering bars, or changing a time
+   signature, repeat or tempo, would break the original parts, the
+   recording sync points, the start and early-stop markers and the lyrics.
+   Change only what's inside the custom track's own bars.
+5. **Don't mute tracks inside the `.gp`.** The app will handle which parts
+   play (planned).
+6. **Record it** in the catalog repo's `CUSTOM-PARTS.md`.
 
 ## Where the files are
 
@@ -42,58 +49,63 @@ holding:
   settings),
 - `lyrics.lrc`.
 
+Files ending in `.bak…` are local backups that git ignores; leave them.
+
 Parts appear in the app from `meta.json`'s `parts` list, not from the `.gp`
 directly. A track in the `.gp` with no entry in `parts` can't be picked.
 
-## Steps
+The tools below live in this repo. Run them from its root, after
+`pnpm install` and `pnpm build` (`README.md`, Getting Started). Python
+scripts need only Python 3.9 or later.
 
-### 1. Check the file format
+## Adding a custom part
 
-A `.gp` file (Guitar Pro 7 or later) is a zip archive with the score in
-`Content/score.gpif` (XML). Check with `file <song>.gp`: it should say "Zip
-archive data". A file that isn't a zip is an older Guitar Pro format and
-can't be edited this way: stop and ask the catalog's owner. Re-saving it in
-a newer format may renumber its tracks.
+### 1. Ask the player first
 
-### 2. Add the track
+- **Which original part theirs is based on.** A song often has several
+  parts for one instrument (Creep has a lead and two rhythm guitars). List
+  them with `jq -r '.parts[] | "\(.trackIndex)  \(.instrumentName)"'
+  <song>/meta.json`, and have the player pick one.
+- **The name to show**, and the instrument (`role`, step 4).
+- **What they play differently**, unless they'd rather describe it later.
 
-The simplest start is a copy of the original part you're adapting, appended
-as a new track, which you then edit. In `score.gpif`:
+### 2. Check the file format and start clean
 
-- Add a `<Track>` to `<Tracks>`, with the next free track id and the new
-  name. Copy the original track's instrument, sound, staff and tuning
-  settings.
-- Add its id to the end of `<MasterTrack><Tracks>`.
-- For **every** `<MasterBar>`, add one new `<Bar>` id to the end of its
-  `<Bars>` list, in the same order as the other tracks.
-- Give every new `<Bar>`, `<Voice>`, `<Beat>`, `<Note>` and `<Rhythm>` an
-  id above the current highest of its kind. Never reuse or change an
-  existing id.
-- Each voice's beats must add up to its bar's length.
+`file <song>.gp` should say "Zip archive data" (Guitar Pro 7 or later). A
+file that isn't a zip is an older Guitar Pro format that can't be edited
+this way: stop and ask the catalog's owner. Then `git status` in the
+catalog repo should show no changes to the song's files, so the checks
+below compare against what's committed.
 
-`tools/catalog-patches/gp-add-vocal-track.py` appends a track this way
-(it builds a vocal track from scratch rather than copying one). Read it as a
-worked example of the id handling and the zip rewrite.
-
-Write the zip back **entry by entry, in the same order and with the same
-compression**, changing nothing but `Content/score.gpif`. Don't re-zip the
-folder with a desktop tool: on a Mac that adds `._*` entries.
-
-Check that only additions were made. From `catalog/` (the catalog repo),
-with `f` set to the `.gp` file's path relative to it:
+### 3. Copy the original track
 
 ```sh
-diff <(git show HEAD:"$f" | bsdtar -xOf - Content/score.gpif) \
-     <(bsdtar -xOf "$f" Content/score.gpif)
+python3 -I tools/catalog-patches/gp-copy-track.py \
+  "<song>.gp" <source track index> "Alex (Guitar)" "<song>.gp"
 ```
 
-Every difference should be added lines (`>`), or a `<Tracks>`/`<Bars>`
-list that only grew at its end (shown as a `<` line and a `>` line).
+This appends a copy of the chosen track, with the new name, as the last
+track, and prints its track index and the `meta.json` entry to add. The copy
+has its own bars, beats and notes throughout. That matters: Guitar Pro
+stores identical bars once and reuses them, so in the original, one beat
+can appear in dozens of places. The copy never shares, so editing one bar
+of it changes only that bar.
 
-### 3. Add the part to `meta.json`
+Then check that the original tracks and the song's bars are untouched:
 
-Append an entry to `parts`. `trackIndex` is the new track's position,
-counting from 0, which is the number of tracks before it:
+```sh
+git -C catalog show "HEAD:<song path relative to catalog>/<song>.gp" > /tmp/before.gp
+packages/pipeline/node_modules/.bin/tsx tools/catalog-patches/gp-compare-tracks.ts \
+  /tmp/before.gp "<song>.gp"
+```
+
+Every original track should say `ok`, and the new one `added`. The script
+exits non-zero otherwise.
+
+### 4. Add the part to `meta.json`
+
+Append the printed entry to `parts`, with `custom.for` and `role` filled
+in:
 
 ```json
 {
@@ -107,28 +119,92 @@ counting from 0, which is the number of tracks before it:
 - `custom.for`: who the part is for.
 - `role`: `guitar`, `bass`, `vocals`, `drums` or `other`.
 
-If `meta.json` has a `trackNames` list, append the new track's name to it
-too. Leave every other field alone.
+If `meta.json` has a `trackNames` list, append the same name to it. Leave
+every other field alone. Don't add custom parts to this repo's
+`docs/catalog-part-names.json`: this repo is public, and that list is for
+original parts.
 
-### 4. Check it in the app
+### 5. Check it in the app
 
-Run the app locally (`README.md`), open the song, and pick the new part.
+Run the app locally (`README.md`, Getting Started: `pnpm install`,
+`pnpm build`, copy both `.env.example` files to `.env`, `pnpm dev`, then
+open http://localhost:6100). Songs in private catalogues need an activation
+key; locally, set `DEV_UNLOCK_ALL_CATALOGUES=true` in `server/.env` instead.
+
+Open the song and pick the new part. Its tab should show for the whole song.
 Until the Custom badge exists, the picker shows it like any other part: the
-instrument, numbered when the song has others of the same kind ("Guitar 3"),
-with the player's name beneath it.
-Its tab should show for the whole song, and every original part should look
-and sound exactly as before. Today the synth plays every track, so with the copy in
-place the adapted instrument plays twice: mute the original in Settings ›
-Audio while checking. Once the feature is built, a song's custom parts play
-and the original parts of the same instrument start muted, with every part
-still mutable on its own. Don't mute tracks inside the `.gp` to get this.
+instrument, numbered when the song has others of the same kind
+("Guitar 3"), with the player's name beneath it. Today the synth plays
+every track, so the copied part plays twice: mute the original in
+Settings › Audio while listening.
 
-### 5. Commit, and get it deployed
+### 6. Record, commit and push
 
-Commit the `.gp`, `meta.json` and `CUSTOM-PARTS.md` changes in the catalog
-repo and push. **Pushing doesn't update the live app**: the app's operator
+Add a row to the catalog repo's `CUSTOM-PARTS.md`. Commit the `.gp`,
+`meta.json` and `CUSTOM-PARTS.md` changes in the catalog repo and push.
+Pushing straight to `main` is fine; open a pull request instead when you
+want a review. **Pushing doesn't update the live app**: the app's operator
 uploads the changed files to the server and restarts it, because the server
-reads `meta.json` only at startup. Ask them when it's ready.
+reads `meta.json` only at startup. A heads-up that something was pushed
+helps, but isn't required.
+
+## Editing a custom part
+
+Edit only the custom track's own elements in `Content/score.gpif` inside
+the `.gp` zip. Write the zip back **entry by entry, in the same order and
+with the same compression**, changing nothing but `score.gpif`, as the
+scripts in `tools/catalog-patches/` do. Don't re-zip the folder with a
+desktop tool: on a Mac that adds `._*` entries.
+
+How the XML fits together:
+
+- `<MasterBars>` has one `<MasterBar>` per bar of the song. Its `<Bars>`
+  list holds one bar id per track, in track order, so the custom track's
+  bar in song bar *n* is the last id (the `trackIndex`-th) of the *n*-th
+  `<MasterBar>`.
+- A `<Bar>` lists its `<Voices>` (`-1` is an unused voice). A `<Voice>`
+  lists its `<Beats>` in order. A `<Beat>` has a `<Rhythm ref>` (its
+  length) and lists its `<Notes>`; a beat with no notes is a rest.
+- A `<Note>` has, among its properties, `String` (0 is the lowest string)
+  and `Fret`, plus `Midi`, `ConcertPitch` and `TransposedPitch`. **When you
+  change a string or fret, update all of them to match**: `Midi` is the
+  string's tuning pitch (the track's `Tuning` property, lowest string
+  first) plus the fret; `ConcertPitch` is that note's name, with `Step`
+  (C–B), `Accidental` (`#` or empty; sharps, not flats) and `Octave`
+  (`Midi` ÷ 12, rounded down); `TransposedPitch` keeps whatever difference
+  it had from `ConcertPitch` in the note you started from.
+- To add a note, beat or voice, give it a new id above the current highest
+  of its kind. To change a note's length, point its beat at a `<Rhythm>`
+  with the right `<NoteValue>` and dots (reuse one that exists, or add one). The
+  beats in each voice must still add up to the bar's time signature.
+
+After each round of edits, check the originals again, naming the custom
+track as allowed to change:
+
+```sh
+packages/pipeline/node_modules/.bin/tsx tools/catalog-patches/gp-compare-tracks.ts \
+  /tmp/before.gp "<song>.gp" <custom track index>
+```
+
+Then look at it in the app (step 5), update the part's row in
+`CUSTOM-PARTS.md`, and commit and push.
+
+### If someone edits in Guitar Pro instead
+
+Guitar Pro re-saves the whole file and renumbers its internal ids, so the
+XML will differ throughout. That's fine as long as nothing but the custom
+part changed:
+
+- Edit only the custom track. Don't add, delete, move or rename tracks,
+  and don't change bars, time signatures, repeats or tempo.
+- Save as a `.gp` file (Guitar Pro 7 or later format), with the same file
+  name.
+- Run `gp-compare-tracks.ts` against the committed file, with the custom
+  track's index, as above. It compares the score as the app reads it, so it
+  works on a Guitar Pro save, and it fails if any original track or the
+  song's bars changed.
+- Say in the commit message and the `CUSTOM-PARTS.md` row that Guitar Pro
+  saved the file.
 
 ## Things that undo a custom part
 
