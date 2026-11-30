@@ -1075,11 +1075,12 @@ identically regardless of which one they're on:
   syllable sequence at the correct tick-sorted point, not by computing an
   absolute coordinate — so a marker sits between whichever two syllables
   (or the placeholder) straddle that measure's start tick. A bar with no
-  syllable start would then have no width of its own, so its marker
-  keeps a minimum width (1.5em, room for a three-digit number): a run of
-  wordless bars shows its numbers side by side and its bar lines apart,
-  never one number on top of the next (owner report 2026-11-29, Cracker
-  "Low" bar 29). Purely a
+  syllable start would then have no width of its own, so while bar
+  numbers are shown its marker keeps a minimum width (1.5em, room for a
+  three-digit number): a run of wordless bars shows its numbers side by
+  side, never one number on top of the next (owner report 2026-11-29,
+  Cracker "Low" bar 29). With bar numbers off it takes only its line's
+  room (owner, same day). Purely a
   personal orientation aid — it does not affect syllable
   highlighting/centering, which continues to index only the real
   syllable stream.
@@ -1157,7 +1158,14 @@ identically regardless of which one they're on:
     needs, so the reserved space at either position is unchanged).
     Anchor doesn't apply: the playhead's quarter-way position leaves three
     quarters of the strip for what's coming. No pre-singing placeholder;
-    the first words simply approach the line. **Every syllable**
+    the first words simply approach the line. Unlike the horizontal
+    view's band, a bar with no syllable start is shortened to 2em of the
+    band (plus room for its number while bar numbers are shown), so the
+    band slows through a break and the words after it come into view: at
+    a large font a whole 4/4 bar is about a phone's width, and a long
+    intro otherwise showed nothing but the next bar's number (owner
+    report 2026-11-29, Cracker "Low"). Each syllable still reaches the
+    line as it is sung. **Every syllable**
     (`constant`): the strip moves to
     put each new syllable on the anchor, as above. **At the edges**
     (`edge`): the strip holds still while the highlight walks along it,

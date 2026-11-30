@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutBandItems, xAtPosition } from './horizontal-lyrics-layout';
+import { compressWordlessBars, layoutBandItems, xAtPosition } from './horizontal-lyrics-layout';
 
 describe('layoutBandItems (horizontal lyrics band)', () => {
   it('places each item at its position times the scale when nothing overlaps', () => {
@@ -40,6 +40,49 @@ describe('layoutBandItems (horizontal lyrics band)', () => {
       0,
     );
     expect(xs).toEqual([0, 40, 80]);
+  });
+
+  it('uses an item\'s own gap when it gives one, so a zero-width bar marker shares x with the word at its tick', () => {
+    const xs = layoutBandItems(
+      [
+        { at: 0, width: 80 },
+        { at: 100, width: 0, gap: 0 },
+        { at: 100, width: 30 },
+      ],
+      0.5,
+      4,
+    );
+    expect(xs).toEqual([0, 84, 84]);
+  });
+});
+
+// Owner report 2026-11-29 (Cracker "Low", Smooth ticker): at a large font a
+// 4/4 bar is about a phone's width, so through a long intro the strip shows
+// only the next bar's number. Wordless bars are shortened to a fixed length
+// in the layout, so the words after a break come into view.
+describe('compressWordlessBars (Smooth ticker)', () => {
+  const measures = [{ tick: 0 }, { tick: 1000 }, { tick: 2000 }, { tick: 3000 }];
+
+  it('shortens each wordless bar to the cap, and shifts everything after it back', () => {
+    const warp = compressWordlessBars(measures, [false, true, true, false], 100);
+    expect(warp(0)).toBe(0);
+    expect(warp(1000)).toBe(1000);
+    expect(warp(1500)).toBe(1050);
+    expect(warp(2000)).toBe(1100);
+    expect(warp(3000)).toBe(1200);
+    expect(warp(3500)).toBe(1700);
+  });
+
+  it('leaves bars with words, a bar already shorter than the cap, and the last bar alone', () => {
+    const warp = compressWordlessBars([{ tick: 0 }, { tick: 50 }, { tick: 1000 }], [true, false, true], 100);
+    expect(warp(50)).toBe(50);
+    expect(warp(1000)).toBe(1000);
+    const last = compressWordlessBars([{ tick: 0 }, { tick: 1000 }], [false, true], 100);
+    expect(last(5000)).toBe(5000);
+  });
+
+  it('is the identity with no measures', () => {
+    expect(compressWordlessBars([], [], 100)(1234)).toBe(1234);
   });
 });
 

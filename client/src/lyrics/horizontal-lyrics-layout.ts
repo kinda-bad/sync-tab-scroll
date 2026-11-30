@@ -16,16 +16,49 @@ export interface BandAnchor {
   x: number;
 }
 
-/** Left edge (band px) of each item, in order. `items` must be sorted by `at`. */
-export function layoutBandItems(items: { at: number; width: number }[], pxPerUnit: number, gapPx: number): number[] {
+/**
+ * Left edge (band px) of each item, in order. `items` must be sorted by `at`.
+ * An item's own `gap` (a bar marker's 0, so the word at its tick shares its
+ * x) replaces `gapPx` after it.
+ */
+export function layoutBandItems(items: { at: number; width: number; gap?: number }[], pxPerUnit: number, gapPx: number): number[] {
   const xs: number[] = [];
   let minX = -Infinity;
   for (const item of items) {
     const x = Math.max(item.at * pxPerUnit, minX);
     xs.push(x);
-    minX = x + item.width + gapPx;
+    minX = x + item.width + (item.gap ?? gapPx);
   }
   return xs;
+}
+
+/**
+ * A layout position for each playback position, in which every wordless bar
+ * longer than `capUnits` is shortened to it (the paged view's Smooth ticker:
+ * a break takes a short stretch of the band, so the words after it come into
+ * view). Within a shortened bar the position scales evenly; everything after
+ * it moves back by what the bar lost. The last bar has no end, so it is left
+ * alone. `measures` are in playback order; `wordless[i]` says measure i
+ * starts no item.
+ */
+export function compressWordlessBars(measures: { tick: number }[], wordless: boolean[], capUnits: number): (at: number) => number {
+  // Each shortened bar: its start, end, and what earlier bars had lost by its start.
+  const shortened: { start: number; end: number; lostBefore: number }[] = [];
+  let lost = 0;
+  for (let i = 0; i + 1 < measures.length; i++) {
+    const start = measures[i].tick;
+    const end = measures[i + 1].tick;
+    if (!wordless[i] || end - start <= capUnits) continue;
+    shortened.push({ start, end, lostBefore: lost });
+    lost += end - start - capUnits;
+  }
+  return (at) => {
+    const i = lastIndexAtOrBefore(shortened, (bar) => bar.start, at);
+    if (i < 0) return at;
+    const bar = shortened[i];
+    if (at >= bar.end) return at - bar.lostBefore - (bar.end - bar.start - capUnits);
+    return bar.start - bar.lostBefore + ((at - bar.start) * capUnits) / (bar.end - bar.start);
+  };
 }
 
 /** Band x for a playback position, through the anchors (sorted by `at`, x non-decreasing). */

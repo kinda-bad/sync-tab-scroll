@@ -159,9 +159,6 @@ export function createLyricsOverlay(
     const end = measures[i + 1]?.tick ?? Infinity;
     return flat.some((s) => s.tickPosition >= measure.tick && s.tickPosition < end);
   });
-  // An empty bar's marker keeps a minimum width (lyrics.css), so its number
-  // doesn't sit on the next bar's.
-  markerEls.forEach((el, i) => el.classList.toggle('lyrics-measure-marker--empty', !measureStartsSyllable[i]));
 
   let measureMarkers = get(measureMarkersPreference);
 
@@ -184,7 +181,7 @@ export function createLyricsOverlay(
         api,
         flat.map((syllable) => ({ text: syllable.text, at: syllable.tickPosition })),
         overlay,
-        { unit: 'tick', measures },
+        { unit: 'tick', measures, compressWordlessBars: true },
       );
       glidePlayhead = document.createElement('div');
       glidePlayhead.className = 'lyrics-glide-playhead';
@@ -214,6 +211,9 @@ export function createLyricsOverlay(
       el.style.display = anyMeasureMarker(measureMarkers) && (!lineMode || markerLine[i] === shownLine) ? '' : 'none';
       (el.querySelector('.lyrics-measure-marker-line') as HTMLElement).style.display = measureMarkers.barLine ? '' : 'none';
       (el.querySelector('.lyrics-measure-marker-number') as HTMLElement).style.display = measureMarkers.barNumber ? '' : 'none';
+      // An empty bar's marker keeps a minimum width (lyrics.css) while bar
+      // numbers are shown, so its number doesn't sit on the next bar's.
+      el.classList.toggle('lyrics-measure-marker--empty', !measureStartsSyllable[i] && measureMarkers.barNumber);
     });
     placeholder.style.display = sung ? 'none' : '';
     // Bar numbers sit in their own rail above the words (lyrics.css), which

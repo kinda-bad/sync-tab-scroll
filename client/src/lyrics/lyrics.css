@@ -155,10 +155,10 @@
   color: var(--ink-dim);
   opacity: 0.7;
 }
-/* A bar with no syllable start (lyrics-overlay.ts) keeps a minimum width,
-   room for a three-digit number in the rail (0.25em in, about 1em wide), so
-   consecutive wordless bars' numbers sit side by side instead of on top of
-   each other, and their bar lines stay apart (owner report 2026-11-29). */
+/* A bar with no syllable start keeps a minimum width while bar numbers are
+   shown (lyrics-overlay.ts), room for a three-digit number in the rail
+   (0.25em in, about 1em wide), so consecutive wordless bars' numbers sit
+   side by side instead of on top of each other (owner report 2026-11-29). */
 .lyrics-measure-marker--empty {
   min-width: 1.5em;
 }
