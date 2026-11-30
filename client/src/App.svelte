@@ -307,6 +307,7 @@
   ownedCatalogueIds={$accountStore.ownedCatalogueIds}
   onCatalogueCreated={() => void loadAccount()}
   songUploadEnabled={$accountStore.songUploadEnabled}
+  recordingUploadEnabled={$accountStore.recordingUploadEnabled}
 />
 
 <StartNegotiationModals
