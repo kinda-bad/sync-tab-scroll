@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 branch: feat/recording-uploads
 created: 2026-11-30
 features: [recording-uploads-for-members]
@@ -26,6 +26,10 @@ so adding a song (`docs/adding-songs.md`) no longer needs the operator's
 - A **Recordings** panel per catalogue in the "My catalogues" modal
   (`AuthoringModal.svelte`), next to Add song and Co-owners: the song list
   with each song's status and an upload button.
+- **Song upload staging fix** (user, 2026-11-30: fold it in). The song
+  upload route stages the pipeline's output in `os.tmpdir()` and renames it
+  into the catalog volume, which fails with EXDEV on Railway. It moves to a
+  staging directory inside the catalog root, like the recording upload.
 - Its own on/off switch, `RECORDING_UPLOAD_ENABLED` (default `true`),
   separate from `SONG_UPLOAD_ENABLED`, which stays off on the live site
   until real consent text exists. Recordings are added to songs that
@@ -40,7 +44,7 @@ so adding a song (`docs/adding-songs.md`) no longer needs the operator's
 - Re-encoding on the server (no ffmpeg in the image). A variable-bitrate
   file is refused with the command to fix it.
 - Deleting a recording from the app.
-- Uploads by members who aren't owners. Owners can make someone a co-owner
+- Uploads by members who aren't owners (user, 2026-11-30: owners only). Owners can make someone a co-owner
   with an owner invite.
 - Fitting sync points. The upload only places the file; sync points still
   come from `tools/timing` and a catalog push.
@@ -61,10 +65,7 @@ so adding a song (`docs/adding-songs.md`) no longer needs the operator's
    (`.recording-uploads/<random>`), counting bytes as it streams: over
    40 MiB (the largest current recording is 14 MB) is 413 and the partial
    file is deleted. Staging on the same volume lets the final step be an
-   atomic rename. The song upload route stages in `os.tmpdir()`, which on
-   Railway is a different filesystem from the `/data` volume, so its final
-   `rename` would fail with EXDEV; it's off on the live site, so this is
-   noted below, not fixed here. The loader and `/catalog/` already ignore
+   atomic rename. The loader and `/catalog/` already ignore
    dot directories (`catalog-sync-from-github`).
 5. Validate the staged file (`song-catalog/mp3-check.ts`, pure, tested on
    byte fixtures):
@@ -92,6 +93,15 @@ and the push can happen in either order.
 catalog store, which skips a song with a recording but no sync points as
 recording-less): `{ songs: [{ id, name, artist, hasRecording, hasSyncPoints }] }`.
 
+**Song upload staging** (`song-upload-route.ts`): `stagingCatalogRoot`, the
+directory the pipeline writes the song folder into and the source of the
+final `rename`, is created with `mkdtemp` under
+`<catalogRoot>/.song-uploads/` instead of `os.tmpdir()`, so the rename stays
+on one filesystem. The staged `.gp` (`stagingRoot`) is only read, never
+renamed, so it can stay in `os.tmpdir()`. Cleanup in `finally` is unchanged.
+A test asserts the staging directory sits under the catalog root and is
+gone afterwards; EXDEV itself can't be reproduced on one local disk.
+
 **Client**: `authoring-api.ts` gains `fetchRecordings` and
 `uploadRecording` (a `fetch` with `PUT` and the `File` as the body; upload
 progress like the song upload). The panel lists songs with "Recording" /
@@ -118,7 +128,8 @@ handled.
    `recordingUploadEnabled` beside `songUploadEnabled`, so the client can
    hide the panel.
 5. Client API and the Recordings panel, with a component test.
-6. Specs and `docs/adding-songs.md`; check on the live site with a real
+6. Song upload staging fix with its test (independent of 1–5).
+7. Specs and `docs/adding-songs.md`; check on the live site with a real
    recording.
 
 ## Complexity Tracking
@@ -130,14 +141,6 @@ it is heavier than the check).
 
 ## Open Questions
 
-- Owners only (the default above), or also members (`CatalogueMembership`)?
-  Members can't add songs today, so owners-only matches.
 - Whether to also check the recording's length against the tab's (a
   rough guard against uploading the wrong song). Left out: a live take or
   an intro can differ legitimately.
-
-## Noted, not in scope
-
-- The song upload route stages in `os.tmpdir()` and renames into the
-  volume, which fails across filesystems (EXDEV) on Railway. Harmless while
-  `SONG_UPLOAD_ENABLED=false`; fix before turning it on.

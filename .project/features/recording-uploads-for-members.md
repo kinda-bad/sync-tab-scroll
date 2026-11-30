@@ -1,8 +1,9 @@
 ---
 slug: recording-uploads-for-members
-status: planned
+status: tasked
 logged: 2026-11-30
 plan: plan-recording-uploads-2026-11-30-8122.md
+tasks: tasks-recording-uploads-6436.md
 ---
 
 Find a safe way for band members other than the operator to add a song's
