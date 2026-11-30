@@ -1,10 +1,10 @@
 ---
 name: ui
 status: stable
-last_updated: 2026-11-28
+last_updated: 2026-11-30
 diagram_type: graph TD
 render_section: UI
-diagram_status: current
+diagram_status: stale
 ---
 
 # UI
@@ -173,6 +173,16 @@ distinct activity from picking a song to play, not a mode of either.
   terse toast pattern used for session-level errors elsewhere (States,
   below) which have no comparable "try again with this specific input"
   context.
+- **Recordings (2026-11-30)** — per catalogue, next to "Add song" and
+  "Co-owners", a "Recordings" panel listing each song ("Artist – Name")
+  with "No recording", "Recording", or "Recording · Needs sync points", and
+  an Upload (or Replace) control taking an `.mp3`. The upload shows its
+  percentage, then "Uploaded." or, for a song without sync points,
+  "Uploaded. It plays once sync points are added.", and the list refreshes.
+  A refusal (not an MP3, variable bitrate with the command to fix it, too
+  large) shows under that song in the server's words, not as a toast. The
+  action is absent when the server has recording upload off
+  (`recordingUploadEnabled` on `/me`).
 - **Consent/ToS capture** — the in-app equivalent of the CLI's
   `record-consent`, writing the same Consent Record shape
   (infrastructure.md). On the public Railway deployment, if the runtime
