@@ -138,14 +138,15 @@ instrument, numbered when the song has others of the same kind
 every track, so the copied part plays twice: mute the original in
 Settings › Audio while listening.
 
-### 6. Record, commit, push, and ask for a deploy
+### 6. Record, commit and push
 
 Add a row to the catalog repo's `CUSTOM-PARTS.md`. Commit the `.gp`,
-`meta.json` and `CUSTOM-PARTS.md` changes in the catalog repo and push to
-`main` (no pull requests for now). **Pushing doesn't update the live app**:
-the app's operator uploads the changed files to the server and restarts
-it, because the server reads `meta.json` only at startup. Tell them it's
-ready.
+`meta.json` and `CUSTOM-PARTS.md` changes in the catalog repo and push.
+Pushing straight to `main` is fine; open a pull request instead when you
+want a review. **Pushing doesn't update the live app**: the app's operator
+uploads the changed files to the server and restarts it, because the server
+reads `meta.json` only at startup. A heads-up that something was pushed
+helps, but isn't required.
 
 ## Editing a custom part
 
