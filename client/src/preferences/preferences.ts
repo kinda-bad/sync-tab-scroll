@@ -25,14 +25,14 @@ export const LYRICS_TICKER_FONT_SIZES = ['small', 'medium', 'large', 'huge'] as 
 export type LyricsTickerFontSize = (typeof LYRICS_TICKER_FONT_SIZES)[number];
 /** The ticker's (and the in-tab band's) font step (lyrics.css and horizontal-view.css map it to rem). */
 export const lyricsTickerFontSize = persisted('sync-tab-scroll:lyrics-ticker-font-size', enumCodec(LYRICS_TICKER_FONT_SIZES), {
-  default: 'medium',
+  default: 'large',
 });
 
 export const LYRICS_TICKER_POSITIONS = ['top', 'bottom'] as const;
 export type LyricsTickerPosition = (typeof LYRICS_TICKER_POSITIONS)[number];
-/** Whether the ticker fixes to the top or the bottom of the viewport (feature lyrics-ticker-position-preference). Default bottom. */
+/** Whether the ticker fixes to the top or the bottom of the viewport (feature lyrics-ticker-position-preference). Default top since 2026-11-29. */
 export const lyricsTickerPosition = persisted('sync-tab-scroll:lyrics-ticker-position', enumCodec(LYRICS_TICKER_POSITIONS), {
-  default: 'bottom',
+  default: 'top',
 });
 
 export const LYRICS_TICKER_ANCHORS = ['center', 'left'] as const;
@@ -57,16 +57,17 @@ export const lyricsTickerScroll = persisted('sync-tab-scroll:lyrics-ticker-scrol
 /**
  * What the ticker and the horizontal band draw at each measure boundary
  * (ui.md "Measure markers"): the bar line and the bar number, two settings
- * (feedback-settings-playback-and-view-tabs-5d21 F005), both default off.
+ * (feedback-settings-playback-and-view-tabs-5d21 F005), both default on
+ * since 2026-11-29 (owner: defaults match the band's own setup).
  * Before the split one toggle drove both; each falls back to it.
  */
 const LEGACY_MEASURE_MARKERS_KEY = 'sync-tab-scroll:lyrics-measure-markers';
 export const measureBarLine = persisted('sync-tab-scroll:lyrics-measure-bar-line', onOffCodec, {
-  default: false,
+  default: true,
   legacyKey: LEGACY_MEASURE_MARKERS_KEY,
 });
 export const measureBarNumber = persisted('sync-tab-scroll:lyrics-measure-bar-number', onOffCodec, {
-  default: false,
+  default: true,
   legacyKey: LEGACY_MEASURE_MARKERS_KEY,
 });
 
