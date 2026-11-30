@@ -1,14 +1,14 @@
 ---
 plan: plan-recording-uploads-2026-11-30-8122.md
 generated: 2026-11-30
-status: ready
+status: in-progress
 ---
 
 # Tasks
 
 ## Phase 1: MP3 check
 
-- [ ] T001 [artifacts: constitution] Write `server/src/song-catalog/mp3-check.test.ts` first, then create `server/src/song-catalog/mp3-check.ts` exporting a pure `checkMp3(bytes: Uint8Array): { ok: true } | { ok: false; reason: 'not-mp3' | 'vbr' }`. It skips a leading ID3v2 tag (10-byte header, synchsafe size, plus a 10-byte footer when flag bit 4 is set), then requires an MPEG audio frame header (11-bit sync `0xFFE`, version not reserved, layer not reserved, bitrate index not 0 or 15, sample-rate index not 3). Constant bitrate: refuse a `Xing` tag inside the first frame (an `Info` tag is CBR and fine) or a `VBRI` tag (at offset 36 from the first frame's start), and walk up to the first 50 frame headers (frame length from bitrate, sample rate, padding, layer and version), refusing if any bitrate differs. Fewer than 50 frames in the input is fine if all those present agree. Build fixtures in the test from bytes (helper that writes N frame headers with zeroed payloads): plain CBR passes; CBR with ID3v2 passes; `Info` tag passes; `Xing` tag fails `vbr`; `VBRI` fails `vbr`; mixed bitrates fail `vbr`; random bytes, empty input, a truncated header and an ID3 tag with nothing after it fail `not-mp3`. No new dependency (plan, Complexity Tracking). Run `pnpm --filter server test` and confirm it passes.
+- [x] T001 [artifacts: constitution] Write `server/src/song-catalog/mp3-check.test.ts` first, then create `server/src/song-catalog/mp3-check.ts` exporting a pure `checkMp3(bytes: Uint8Array): { ok: true } | { ok: false; reason: 'not-mp3' | 'vbr' }`. It skips a leading ID3v2 tag (10-byte header, synchsafe size, plus a 10-byte footer when flag bit 4 is set), then requires an MPEG audio frame header (11-bit sync `0xFFE`, version not reserved, layer not reserved, bitrate index not 0 or 15, sample-rate index not 3). Constant bitrate: refuse a `Xing` tag inside the first frame (an `Info` tag is CBR and fine) or a `VBRI` tag (at offset 36 from the first frame's start), and walk up to the first 50 frame headers (frame length from bitrate, sample rate, padding, layer and version), refusing if any bitrate differs. Fewer than 50 frames in the input is fine if all those present agree. Build fixtures in the test from bytes (helper that writes N frame headers with zeroed payloads): plain CBR passes; CBR with ID3v2 passes; `Info` tag passes; `Xing` tag fails `vbr`; `VBRI` fails `vbr`; mixed bitrates fail `vbr`; random bytes, empty input, a truncated header and an ID3 tag with nothing after it fail `not-mp3`. No new dependency (plan, Complexity Tracking). Run `pnpm --filter server test` and confirm it passes.
 
 ## Phase 2: Upload route
 
