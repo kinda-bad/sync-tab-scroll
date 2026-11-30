@@ -109,6 +109,10 @@ test('edge scrolling still moves to an empty bar on entry, so the next words sho
     { tick: 300, number: 2 },
     { tick: 600, number: 3 },
   ];
+  await page.evaluate(() => {
+    localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-line', 'off');
+    localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-number', 'off');
+  });
   await mount(LyricsOverlayHarness, { props: { lines, measures, anchor: 'left', scroll: 'edge' } });
   await noTransitions(page);
   await drive(page, 100);

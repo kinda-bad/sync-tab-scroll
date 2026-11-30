@@ -49,12 +49,12 @@ beforeEach(() => {
  */
 const CASES: { name: string; store: Writable<unknown>; key: string; fallback: unknown; value: unknown; raw: string; invalid: string }[] = [
   { name: 'lyrics visible', store: lyricsVisible, key: 'sync-tab-scroll:lyrics-visible', fallback: true, value: false, raw: 'off', invalid: 'banana' },
-  { name: 'ticker font size', store: lyricsTickerFontSize, key: 'sync-tab-scroll:lyrics-ticker-font-size', fallback: 'medium', value: 'huge', raw: 'huge', invalid: 'gigantic' },
-  { name: 'ticker position', store: lyricsTickerPosition, key: 'sync-tab-scroll:lyrics-ticker-position', fallback: 'bottom', value: 'top', raw: 'top', invalid: 'middle' },
+  { name: 'ticker font size', store: lyricsTickerFontSize, key: 'sync-tab-scroll:lyrics-ticker-font-size', fallback: 'large', value: 'huge', raw: 'huge', invalid: 'gigantic' },
+  { name: 'ticker position', store: lyricsTickerPosition, key: 'sync-tab-scroll:lyrics-ticker-position', fallback: 'top', value: 'bottom', raw: 'bottom', invalid: 'middle' },
   { name: 'ticker anchor', store: lyricsTickerAnchor, key: 'sync-tab-scroll:lyrics-ticker-anchor', fallback: 'center', value: 'left', raw: 'left', invalid: 'right' },
   { name: 'ticker scroll', store: lyricsTickerScroll, key: 'sync-tab-scroll:lyrics-ticker-scroll', fallback: 'glide', value: 'line', raw: 'line', invalid: 'jump' },
-  { name: 'measure bar line', store: measureBarLine, key: 'sync-tab-scroll:lyrics-measure-bar-line', fallback: false, value: true, raw: 'on', invalid: 'banana' },
-  { name: 'measure bar number', store: measureBarNumber, key: 'sync-tab-scroll:lyrics-measure-bar-number', fallback: false, value: true, raw: 'on', invalid: 'banana' },
+  { name: 'measure bar line', store: measureBarLine, key: 'sync-tab-scroll:lyrics-measure-bar-line', fallback: true, value: false, raw: 'off', invalid: 'banana' },
+  { name: 'measure bar number', store: measureBarNumber, key: 'sync-tab-scroll:lyrics-measure-bar-number', fallback: true, value: false, raw: 'off', invalid: 'banana' },
   { name: 'visual metronome', store: visualMetronome, key: 'sync-tab-scroll:metronome-visual', fallback: false, value: true, raw: 'on', invalid: 'banana' },
   { name: 'audible metronome', store: audibleMetronome, key: 'sync-tab-scroll:metronome-audible', fallback: false, value: true, raw: 'on', invalid: 'banana' },
   { name: 'track mute', store: trackMute('song-1', 2), key: 'sync-tab-scroll:mute:song-1:2', fallback: false, value: true, raw: 'on', invalid: 'banana' },
@@ -188,7 +188,7 @@ describe.each([
 
 describe('measureMarkers', () => {
   it('combines the two settings', () => {
-    measureBarNumber.set(true);
+    measureBarLine.set(false);
     expect(get(measureMarkers)).toEqual({ barLine: false, barNumber: true });
   });
 });

@@ -3,7 +3,7 @@ import * as atLib from '@coderline/alphatab';
 import { get } from 'svelte/store';
 import type { LyricsOverlay } from './lyrics-overlay';
 import type { MeasureBoundary } from './lyrics-gap-timing';
-import { layoutBandItems, xAtPosition, type BandAnchor } from './horizontal-lyrics-layout';
+import { compressWordlessBars, layoutBandItems, xAtPosition, type BandAnchor } from './horizontal-lyrics-layout';
 import { lastIndexAtOrBefore } from './last-index-at-or-before';
 import { onChange } from '../preferences/persisted';
 import { anyMeasureMarker, lyricsTickerFontSize, lyricsVisible, measureMarkers as measureMarkersPreference } from '../preferences/preferences';
@@ -27,6 +27,14 @@ export interface HorizontalLyricsBandOptions {
    * ticker, which follows them itself) don't.
    */
   followTickerPreferences?: boolean;
+  /**
+   * The paged view's Smooth ticker (lyrics-overlay.ts): each bar with no
+   * item is shortened to a fixed stretch of the band, so a long break (an
+   * intro) no longer fills the strip with nothing but the next bar's number,
+   * and the words after it come into view. Tick unit only. The horizontal
+   * view's bands keep time evenly.
+   */
+  compressWordlessBars?: boolean;
 }
 
 /** Base spacing: about four characters of text per quarter note (or per half second of an `.lrc`). */
@@ -34,6 +42,10 @@ const EMS_PER_QUARTER = 4;
 const MS_PER_QUARTER_EQUIVALENT = 500;
 /** How far past the last position report the band keeps moving on its own (ms) before it holds. */
 const MAX_EXTRAPOLATION_MS = 400;
+/** How long a shortened wordless bar is on the band (`compressWordlessBars`), in ems. */
+const WORDLESS_BAR_EMS = 1;
+/** Space after a wordless bar's number, in ems, so it never touches the next bar's line. */
+const WORDLESS_BAR_NUMBER_GAP_EMS = 0.25;
 
 /**
  * The horizontal view's lyrics band (ui.md Playback View, "Horizontal
@@ -101,12 +113,22 @@ export function createHorizontalLyricsBand(
 
   let pxPerUnit = 0;
   let anchors: BandAnchor[] = [];
+  // Which measures start no item: measure i spans [its tick, the next one's).
+  const wordless = measures.map((measure, i) => {
+    const end = measures[i + 1]?.tick ?? Infinity;
+    return !items.some((item) => item.at >= measure.tick && item.at < end);
+  });
+  const compress = options.compressWordlessBars === true && measures.length > 0;
 
   function layout(): void {
     const fontPx = parseFloat(getComputedStyle(band).fontSize) || 16;
     const unitsPerQuarter = options.unit === 'tick' ? TICKS_PER_QUARTER_NOTE : MS_PER_QUARTER_EQUIVALENT;
     pxPerUnit = (fontPx * EMS_PER_QUARTER) / unitsPerQuarter;
     const widths = spans.map((span) => span.getBoundingClientRect().width);
+    if (compress) {
+      layoutCompressed(fontPx, unitsPerQuarter, widths);
+      return;
+    }
     const xs = layoutBandItems(
       items.map((item, i) => ({ at: item.at, width: widths[i] })),
       pxPerUnit,
@@ -115,6 +137,43 @@ export function createHorizontalLyricsBand(
     anchors = items.map((item, i) => ({ at: item.at, x: xs[i] }));
     spans.forEach((span, i) => (span.style.left = `${xs[i]}px`));
     markerEls.forEach((el, i) => (el.style.left = `${xAtPosition(anchors, measures[i].tick, pxPerUnit)}px`));
+  }
+
+  // Bar markers join the words as anchors, so each wordless bar's shortened
+  // stretch is exact. A marker sorts before a word at its own tick and takes
+  // no room, so the two share an x and the band doesn't jump at that bar
+  // line. A wordless bar's marker keeps room for its number while numbers
+  // are shown, so a run of them never stacks.
+  // A marker's number sits a little right of its line (horizontal-view.css):
+  // the room it takes is from the line to the number's right edge.
+  function numberRoom(marker: HTMLElement, fontPx: number): number {
+    const number = (marker.firstElementChild as HTMLElement).getBoundingClientRect();
+    return number.right - marker.getBoundingClientRect().left + fontPx * WORDLESS_BAR_NUMBER_GAP_EMS;
+  }
+  function layoutCompressed(fontPx: number, unitsPerQuarter: number, widths: number[]): void {
+    const warp = compressWordlessBars(measures, wordless, (WORDLESS_BAR_EMS / EMS_PER_QUARTER) * unitsPerQuarter);
+    type Entry = { at: number; width: number; gap?: number; marker?: number; item?: number };
+    const entries: Entry[] = [
+      ...measures.map((measure, i) => ({
+        at: measure.tick,
+        width: wordless[i] && measureMarkers.barNumber ? numberRoom(markerEls[i], fontPx) : 0,
+        gap: 0,
+        marker: i,
+      })),
+      ...items.map((item, i) => ({ at: item.at, width: widths[i], item: i })),
+    ];
+    // Stable: markers (listed first) stay ahead of a word at the same tick.
+    entries.sort((a, b) => a.at - b.at);
+    const xs = layoutBandItems(
+      entries.map((entry) => ({ at: warp(entry.at), width: entry.width, gap: entry.gap })),
+      pxPerUnit,
+      fontPx * 0.5,
+    );
+    anchors = entries.map((entry, i) => ({ at: entry.at, x: xs[i] }));
+    entries.forEach((entry, i) => {
+      if (entry.item !== undefined) spans[entry.item].style.left = `${xs[i]}px`;
+      else if (entry.marker !== undefined) markerEls[entry.marker].style.left = `${xs[i]}px`;
+    });
   }
 
   // Highlight: the last item at or before the position, cleared at each bar
@@ -220,6 +279,8 @@ export function createHorizontalLyricsBand(
     onChange(measureMarkersPreference, (markers) => {
       measureMarkers = markers;
       applyMarkerVisibility();
+      // A wordless bar's room for its number follows the bar-number setting.
+      if (compress) onResize();
     }),
   ];
   if (options.followTickerPreferences) {

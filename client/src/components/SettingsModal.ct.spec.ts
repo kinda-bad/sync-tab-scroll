@@ -375,27 +375,27 @@ test('Lyrics tab: the lyrics ticker position control renders Top/Bottom and sele
 
 // feedback-settings-playback-and-view-tabs-5d21 F005: Measure markers is two
 // settings, the bar line and the bar number.
-test('Lyrics tab: Measure markers has separate bar line and bar number toggles, both off by default, persisted, sending nothing', async ({ mount, page }) => {
+test('Lyrics tab: Measure markers has separate bar line and bar number toggles, both on by default, persisted, sending nothing', async ({ mount, page }) => {
   const component = await mount(SettingsModalHarness, { props: { session: baseSession(), selfParticipantId: 'member-1' } });
 
   await component.getByRole('button', { name: 'Lyrics' }).click();
-  await expect(component.getByRole('button', { name: 'Bar lines: Off' })).toBeVisible();
-  await expect(component.getByRole('button', { name: 'Bar numbers: Off' })).toBeVisible();
-
-  await component.getByRole('button', { name: 'Bar lines: Off' }).click();
   await expect(component.getByRole('button', { name: 'Bar lines: On' })).toBeVisible();
-  await expect(component.getByRole('button', { name: 'Bar numbers: Off' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Bar numbers: On' })).toBeVisible();
+
+  await component.getByRole('button', { name: 'Bar lines: On' }).click();
+  await expect(component.getByRole('button', { name: 'Bar lines: Off' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Bar numbers: On' })).toBeVisible();
 
   const stored = await page.evaluate(() => [
     localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-line'),
     localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-number'),
   ]);
   // Only the changed setting is written; the other keeps reading its default.
-  expect(stored).toEqual(['on', null]);
+  expect(stored).toEqual(['off', null]);
 
-  await component.getByRole('button', { name: 'Bar numbers: Off' }).click();
-  await expect(component.getByRole('button', { name: 'Bar numbers: On' })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-number'))).toBe('on');
+  await component.getByRole('button', { name: 'Bar numbers: On' }).click();
+  await expect(component.getByRole('button', { name: 'Bar numbers: Off' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('sync-tab-scroll:lyrics-measure-bar-number'))).toBe('off');
 
   const sent = await page.evaluate(() => (window as unknown as { __sentMessages: unknown[] }).__sentMessages);
   expect(sent).toEqual([]);

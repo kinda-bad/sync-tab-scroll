@@ -104,6 +104,10 @@ test('centers an empty bar on entry, with markers shown', async ({ mount, page }
 });
 
 test('centers the boundary before the next word in an empty bar, with markers hidden', async ({ mount, page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-line', 'off');
+    localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-number', 'off');
+  });
   await mount(LyricsOverlayHarness, { props: { lines: LINES, measures: MEASURES } });
   await drive(page, 1200);
   await drive(page, 2100);
@@ -151,22 +155,30 @@ test('a wordless bar keeps a minimum width: its number never overlaps the next b
   // Bars 2 and 3 have no words: 2's number ends before 3's, 3's before 4's.
   expect(numbers[1].right).toBeLessThanOrEqual(numbers[2].left);
   expect(numbers[2].right).toBeLessThanOrEqual(numbers[3].left);
-  // The bar lines of the empty bars are spread apart, not drawn as one.
-  const lines = await rectsOf(page, '.lyrics-measure-marker-line');
+  // Owner 2026-11-29: no wider than needed. Each empty bar ends within a
+  // quarter em plus the track's gap of its own number.
   const fontPx = await page.locator('.lyrics-overlay').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  expect(lines[2].left - lines[1].left).toBeGreaterThanOrEqual(fontPx);
-  expect(lines[3].left - lines[2].left).toBeGreaterThanOrEqual(fontPx);
+  expect(numbers[2].left - numbers[1].right).toBeLessThanOrEqual(fontPx * 0.5);
+  expect(numbers[3].left - numbers[2].right).toBeLessThanOrEqual(fontPx * 0.5);
 });
 
-test('a wordless bar keeps its minimum width with only the bar line shown', async ({ mount, page }) => {
+// Owner 2026-11-29: "the min width should only apply when bar numbers are
+// on". With only bar lines, an empty bar takes just its line's room.
+test('a wordless bar takes no minimum width with only the bar line shown', async ({ mount, page }) => {
   await page.evaluate(() => {
     localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-line', 'on');
     localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-number', 'off');
   });
   await mount(LyricsOverlayHarness, { props: { lines: WORDLESS_RUN_LINES, measures: WORDLESS_RUN_MEASURES } });
+  await expect(page.locator('.lyrics-measure-marker--empty')).toHaveCount(0);
   const lines = await rectsOf(page, '.lyrics-measure-marker-line');
   const fontPx = await page.locator('.lyrics-overlay').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  expect(lines[2].left - lines[1].left).toBeGreaterThanOrEqual(fontPx);
+  expect(lines[2].left - lines[1].left).toBeLessThan(fontPx / 2);
+  // Turning bar numbers on gives the empty bars their room again.
+  await page.evaluate(() =>
+    (window as unknown as { __setMeasureMarkersVisible: (visible: boolean) => void }).__setMeasureMarkersVisible(true),
+  );
+  await expect(page.locator('.lyrics-measure-marker--empty')).toHaveCount(2);
 });
 
 // Owner report 2026-11-29: Stop didn't move the ticker back, nor did a
@@ -227,6 +239,10 @@ for (const scroll of ['constant', 'edge'] as const) {
   });
 
   test(`(${scroll}) a Stop before the first syllable, after singing, with markers hidden, brings the first word to the center`, async ({ mount, page }) => {
+    await page.evaluate(() => {
+      localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-line', 'off');
+      localStorage.setItem('sync-tab-scroll:lyrics-measure-bar-number', 'off');
+    });
     await mount(LyricsOverlayHarness, { props: { lines: INTRO_LINES, measures: INTRO_MEASURES, scroll } });
     await drive(page, 3100);
     await page.waitForTimeout(400);
