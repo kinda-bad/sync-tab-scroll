@@ -143,10 +143,11 @@ Settings › Audio while listening.
 Add a row to the catalog repo's `CUSTOM-PARTS.md`. Commit the `.gp`,
 `meta.json` and `CUSTOM-PARTS.md` changes in the catalog repo and push.
 Pushing straight to `main` is fine; open a pull request instead when you
-want a review. **Pushing doesn't update the live app**: the app's operator
-uploads the changed files to the server and restarts it, because the server
-reads `meta.json` only at startup. A heads-up that something was pushed
-helps, but isn't required.
+want a review. **A push to `main` updates the live app by itself** within a
+minute or so, with no restart (`infrastructure.md`, "Catalog Sync"). A
+session that already has the song selected keeps the old part list until
+the host switches to another song and back (or a new session starts). A heads-up that something was pushed helps, but
+isn't required.
 
 ## Editing a custom part
 
