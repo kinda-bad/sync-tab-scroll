@@ -21,7 +21,14 @@ function startServer(overrides: Partial<Omit<RecordingUploadRouteOptions, 'ctx'>
   });
   server.listen(0);
   const { port } = server.address() as AddressInfo;
-  return { base: `http://127.0.0.1:${port}`, rescan, close: () => new Promise<void>((r) => server.close(() => r())) };
+  return { base: `http://127.0.0.1:${port}`, rescan, close: () =>
+      new Promise<void>((r) => {
+        // Drop kept-alive sockets too, or a later test whose server lands on
+        // the same port can reach this one through fetch's connection pool.
+        server.close(() => r());
+        server.closeAllConnections();
+      }),
+  };
 }
 
 function signedInStore(isOwner: boolean): AccountStore {
@@ -167,5 +174,74 @@ describe('recording upload route', () => {
     const res = await put('a-song', mp3);
     expect(await res.json()).toEqual({ ok: true, hasSyncPoints: true });
     expect(fs.readFileSync(path.join(songDir, 'recording.mp3')).equals(mp3)).toBe(true);
+  });
+});
+
+describe('recordings list route', () => {
+  let catalogRoot: string;
+  let srv: ReturnType<typeof startServer>;
+
+  function song(id: string, meta: object, recording = false) {
+    const dir = path.join(catalogRoot, 'kinda-bad', id);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify(meta));
+    if (recording) fs.writeFileSync(path.join(dir, 'recording.mp3'), 'x');
+  }
+
+  function list(catalogueId = 'kinda-bad', headers: Record<string, string> = SESSION) {
+    return fetch(`${srv.base}/catalogues/${catalogueId}/recordings`, { headers });
+  }
+
+  beforeEach(() => {
+    catalogRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'recording-list-catalog-'));
+    fs.mkdirSync(path.join(catalogRoot, 'kinda-bad'));
+  });
+
+  afterEach(async () => {
+    await srv?.close();
+    fs.rmSync(catalogRoot, { recursive: true, force: true });
+  });
+
+  it('lists each song with its recording and sync point status, sorted by artist then name', async () => {
+    const syncPoints = [{ barIndex: 0, barOccurence: 0, barPosition: 0, millisecondOffset: 0 }];
+    song('b-both', { name: 'Both', artist: 'B' }, true);
+    fs.writeFileSync(path.join(catalogRoot, 'kinda-bad', 'b-both', 'meta.json'), JSON.stringify({ name: 'Both', artist: 'B', syncPoints }));
+    song('b-alone', { name: 'Alone', artist: 'B' }, true);
+    song('a-none', { name: 'None', artist: 'A' });
+    fs.mkdirSync(path.join(catalogRoot, 'kinda-bad', '.hidden'));
+    fs.writeFileSync(path.join(catalogRoot, 'kinda-bad', '.hidden', 'meta.json'), '{}');
+    fs.mkdirSync(path.join(catalogRoot, 'kinda-bad', 'not-a-song'));
+    fs.writeFileSync(path.join(catalogRoot, 'kinda-bad', 'catalogue.json'), '{}');
+    srv = startServer({ store: signedInStore(true), catalogRoot });
+
+    const res = await list();
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      songs: [
+        { id: 'a-none', name: 'None', artist: 'A', hasRecording: false, hasSyncPoints: false },
+        { id: 'b-alone', name: 'Alone', artist: 'B', hasRecording: true, hasSyncPoints: false },
+        { id: 'b-both', name: 'Both', artist: 'B', hasRecording: true, hasSyncPoints: true },
+      ],
+    });
+  });
+
+  it('answers 503 when switched off', async () => {
+    srv = startServer({ store: signedInStore(true), catalogRoot, recordingUploadEnabled: false });
+    expect((await list()).status).toBe(503);
+  });
+
+  it('answers 401 when not signed in and 403 to a non-owner', async () => {
+    srv = startServer({ store: new NullAccountStore(), catalogRoot });
+    expect((await list('kinda-bad', {})).status).toBe(401);
+    await srv.close();
+    srv = startServer({ store: signedInStore(false), catalogRoot });
+    expect((await list()).status).toBe(403);
+  });
+
+  it('answers 404 for a missing or invalid catalogue', async () => {
+    srv = startServer({ store: signedInStore(true), catalogRoot });
+    expect((await list('no-such-catalogue')).status).toBe(404);
+    expect((await list('..')).status).toBe(404);
   });
 });

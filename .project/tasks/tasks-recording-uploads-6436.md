@@ -16,7 +16,7 @@ status: in-progress
 
 ## Phase 3: List route
 
-- [ ] T003 [artifacts: infrastructure] Add `GET /catalogues/:catalogueId/recordings` to `recording-upload-route.ts`, test first in the same test file. Owner only (401/403 as above; off switch → 503; invalid or missing catalogue → 404). Read the catalogue's song folders straight from disk (directories not starting with `.` that hold `meta.json`), not the catalog store, which drops a song with a recording but no sync points. Answer `{ songs: [{ id, name, artist, hasRecording, hasSyncPoints }] }` sorted by artist then name, with `name` and `artist` from `meta.json`. Tests: mixed songs (no recording, recording without sync points, both) report correctly; dot directories and non-song directories are skipped. Run `pnpm --filter server test` and confirm it passes.
+- [x] T003 [artifacts: infrastructure] Add `GET /catalogues/:catalogueId/recordings` to `recording-upload-route.ts`, test first in the same test file. Owner only (401/403 as above; off switch → 503; invalid or missing catalogue → 404). Read the catalogue's song folders straight from disk (directories not starting with `.` that hold `meta.json`), not the catalog store, which drops a song with a recording but no sync points. Answer `{ songs: [{ id, name, artist, hasRecording, hasSyncPoints }] }` sorted by artist then name, with `name` and `artist` from `meta.json`. Tests: mixed songs (no recording, recording without sync points, both) report correctly; dot directories and non-song directories are skipped. Run `pnpm --filter server test` and confirm it passes.
 
 ## Phase 4: Config and wiring
 

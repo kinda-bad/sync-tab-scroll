@@ -12,6 +12,7 @@ import { fail, json, requireOwner } from './http-util.js';
 import { stageUpload } from './stage-upload.js';
 
 const UPLOAD_ROUTE = /^\/catalogues\/([^/]+)\/songs\/([^/]+)\/recording$/;
+const LIST_ROUTE = /^\/catalogues\/([^/]+)\/recordings$/;
 
 /** The largest current recording is about 14 MB; this leaves room without inviting abuse. */
 const DEFAULT_MAX_RECORDING_BYTES = 40 * 1024 * 1024; // 40 MiB
@@ -51,6 +52,46 @@ async function readMeta(songDir: string): Promise<{ name?: unknown; artist?: unk
   }
 }
 
+export interface RecordingStatus {
+  id: string;
+  name: string;
+  artist: string;
+  hasRecording: boolean;
+  hasSyncPoints: boolean;
+}
+
+/** Every song folder in the catalogue, read from disk rather than the catalog store, which treats a recording without sync points as no recording. Null when the catalogue doesn't exist. */
+async function listRecordings(catalogRoot: string, catalogueId: string): Promise<RecordingStatus[] | null> {
+  if (!isValidSlug(catalogueId)) return null;
+  let catalogueDir: string;
+  let entries: fs.Dirent[];
+  try {
+    catalogueDir = resolveUnder(catalogRoot, catalogueId);
+    entries = await fs.promises.readdir(catalogueDir, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  const songs: RecordingStatus[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+    const songDir = path.join(catalogueDir, entry.name);
+    if (!(await isSongDir(songDir))) continue;
+    const meta = await readMeta(songDir);
+    const hasRecording = await fs.promises.stat(path.join(songDir, 'recording.mp3')).then(
+      (s) => s.isFile(),
+      () => false,
+    );
+    songs.push({
+      id: entry.name,
+      name: typeof meta.name === 'string' ? meta.name : entry.name,
+      artist: typeof meta.artist === 'string' ? meta.artist : '',
+      hasRecording,
+      hasSyncPoints: hasSyncPoints(meta),
+    });
+  }
+  return songs.sort((a, b) => a.artist.localeCompare(b.artist) || a.name.localeCompare(b.name));
+}
+
 function hasSyncPoints(meta: { syncPoints?: unknown }): boolean {
   return Array.isArray(meta.syncPoints) && meta.syncPoints.length > 0;
 }
@@ -71,7 +112,8 @@ async function readHead(file: string): Promise<Uint8Array> {
 }
 
 /**
- * Mounts `PUT /catalogues/:catalogueId/songs/:songId/recording`
+ * Mounts `GET /catalogues/:catalogueId/recordings` (each song's recording
+ * status, for the "My catalogues" Recordings panel) and `PUT /catalogues/:catalogueId/songs/:songId/recording`
  * (plan-recording-uploads; infrastructure.md In-App Authoring). Owner only.
  * The body is the raw MP3. It is staged inside the catalog root, checked to be
  * a constant-bitrate MP3, then renamed over the song's `recording.mp3` and the
@@ -110,6 +152,20 @@ export function createRecordingUploadRequestHandler(opts: RecordingUploadRouteOp
     json(res, reply.status, reply.body);
   }
 
+  async function handleList(catalogueId: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!recordingUploadEnabled) {
+      json(res, 503, { error: 'recording upload is not available' });
+      return;
+    }
+    if (!(await requireOwner(ctx.accountStore, req, res, catalogueId))) return;
+    const songs = await listRecordings(catalogRoot, catalogueId);
+    if (!songs) {
+      json(res, 404, { error: 'catalogue not found' });
+      return;
+    }
+    json(res, 200, { songs });
+  }
+
   async function placeRecording(req: IncomingMessage, staged: string, songDir: string): Promise<{ status: number; body: unknown }> {
     const result = await stageUpload(req, staged, maxRecordingBytes);
     if (!result.ok) {
@@ -132,6 +188,18 @@ export function createRecordingUploadRequestHandler(opts: RecordingUploadRouteOp
 
   return (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
+    const listing = req.method === 'GET' && url.pathname.match(LIST_ROUTE);
+    if (listing) {
+      let catalogueId: string;
+      try {
+        catalogueId = decodeURIComponent(listing[1]!);
+      } catch {
+        json(res, 404, { error: 'catalogue not found' });
+        return true;
+      }
+      handleList(catalogueId, req, res).catch((err) => fail(res, err, 'recording-list'));
+      return true;
+    }
     const upload = req.method === 'PUT' && url.pathname.match(UPLOAD_ROUTE);
     if (!upload) return false;
     let catalogueId: string;
