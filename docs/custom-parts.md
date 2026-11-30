@@ -117,10 +117,11 @@ Until the Custom badge exists, the picker shows it like any other part: the
 instrument, numbered when the song has others of the same kind ("Guitar 3"),
 with the player's name beneath it.
 Its tab should show for the whole song, and every original part should look
-and sound exactly as before. The synth plays every track, so with the copy
-in place the adapted instrument plays twice; mute one of the two in
-Settings › Audio while checking. How the app should handle this is still
-open (see the feature entry).
+and sound exactly as before. Today the synth plays every track, so with the copy in
+place the adapted instrument plays twice: mute the original in Settings ›
+Audio while checking. Once the feature is built, a song's custom parts play
+and the original parts of the same instrument start muted, with every part
+still mutable on its own. Don't mute tracks inside the `.gp` to get this.
 
 ### 5. Commit, and get it deployed
 

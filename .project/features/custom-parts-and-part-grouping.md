@@ -29,6 +29,13 @@ How to add a custom part today, before any of this is built, is in
 - **Parts that aren't guitar, bass, vocals or drums** (keys, piano,
   tambourine, synth and so on) go into the collapsed section, **in every
   song**, whether or not it has custom parts.
+- **Synth audio: custom parts play, and the originals they replace are
+  muted by default.** In a song with custom parts for an instrument, the
+  custom parts play and that instrument's original parts start muted ("by
+  default, a track with custom parts for an instrument should play those and
+  mute the originals"). Every part can still be muted or unmuted on its own
+  ("each track should still be indivudally controllable"), as in Settings ›
+  Audio today.
 - Scope: this entry and the docs first; build later.
 
 ## Settled while writing this up (guesses, each with its alternative)
@@ -55,6 +62,14 @@ How to add a custom part today, before any of this is built, is in
   collapsed, and is expanded when the participant's current part is in it.
   Alternative: always "Original parts".
 - **Lyrics stays where it is**, at the end of the open list.
+- **A participant's own mute setting wins over the default**: once someone
+  has muted or unmuted a part themselves (the stored `trackMute`
+  preference), that choice is kept, and the default applies only to parts
+  they haven't set. Alternative: reapply the default every time the song
+  loads.
+- **The default is applied in the app, not written into the `.gp`**, so the
+  original tracks stay exactly as they were. Alternative: set the original
+  tracks' mute flag in the file, which would change original tracks.
 
 ## What changes when this is built
 
@@ -78,11 +93,6 @@ How to add a custom part today, before any of this is built, is in
 
 ## To decide
 
-- **Synth audio.** The synth plays every track that isn't muted, so a
-  custom copy of a guitar part doubles the guitar. Options: mute custom
-  parts by default, mute the originals a custom part replaces, or leave it
-  to each participant's mute settings. A recording as the audio source
-  isn't affected.
 - Whether the participant list and Settings › Audio group parts the same
   way as the picker.
 - How the host's view of other people's parts shows a custom part (the
