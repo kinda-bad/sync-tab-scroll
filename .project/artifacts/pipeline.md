@@ -1,7 +1,7 @@
 ---
 name: pipeline
 status: stable
-last_updated: 2026-11-27
+last_updated: 2026-11-30
 ---
 
 # Lyrics Extraction Pipeline
@@ -293,8 +293,9 @@ directory, `catalog/<catalogue-slug>/<song-slug>/`, never the flat top level
 `extract-lyrics` at `catalog/<catalogue-slug>`.
 
 **Optional recording assets** (`sync-tabs-to-real-audio`). A song
-directory may additionally hold a `recording.mp3` — an operator-supplied
-real recording of the song — alongside a `syncPoints` array in the same
+directory may additionally hold a `recording.mp3` — a real recording of
+the song, supplied by the operator or uploaded in the app by a catalogue
+owner (infrastructure.md) — alongside a `syncPoints` array in the same
 `meta.json`, holding alphaTab's own `FlatSyncPoint` shape verbatim
 (datamodel.md). Both are optional and independent of every existing
 pipeline stage: the pipeline neither generates nor validates them, and a

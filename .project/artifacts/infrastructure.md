@@ -661,8 +661,9 @@ change. Off unless `CATALOG_SYNC_REPO`, `CATALOG_SYNC_GITHUB_TOKEN` and
   the host picks a song and clients have already loaded its `.gp`, so a
   change to a selected song shows once the host switches to another song
   and back (re-picking the same song is a no-op), or in a new session.
-- **Not synced:** `recording.mp3` files, which git doesn't track; they're
-  still uploaded to the volume by hand.
+- **Not synced:** `recording.mp3` files, which git doesn't track; a catalogue owner
+  uploads one in the app (Recording upload, In-App Authoring), or the
+  operator copies it to the volume by hand.
 
 ## Catalogue Activation Key Unlock
 

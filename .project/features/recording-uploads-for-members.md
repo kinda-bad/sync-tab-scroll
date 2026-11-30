@@ -65,7 +65,7 @@ the current 12 songs.
 ## To decide
 
 Settled in the plan: refuse a variable-bitrate file with the command to fix
-it (no ffmpeg in the image). Still open there: owners only, or members too.
+it (no ffmpeg in the image), and owners only (user, 2026-11-30).
 
 Related: `catalog-sync-from-github`, `docs/adding-songs.md` (steps 7 and
 10), `sync-tabs-to-real-audio`.
