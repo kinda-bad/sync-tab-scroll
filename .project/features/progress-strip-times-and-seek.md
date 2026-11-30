@@ -43,10 +43,20 @@ in a playback-only variant rather than in `HazardBar` itself.
   click snaps to a beat but an arrow press moves to a bar start:
   - **Left**, mid-bar: to the start of the current bar. Already at a bar's
     start: to the start of the previous bar. Already at the start: wraps
-    around to the end, the start of the last bar.
-  - **Right**: to the start of the next bar. At the last bar: back to the
-    start, which is the custom start marker when one is set, otherwise
-    bar 1.
+    around to the start of the last bar.
+  - **Right**: to the start of the next bar. At the last bar: wraps back
+    to the start.
+  - **The markers are the ends.** "The start" is the custom start marker
+    when one is set, otherwise bar 1; "the last bar" is the early-stop
+    point's bar when one is set, otherwise the song's last bar. The arrows
+    never leave the marked region.
+  - **Shift+Left and Shift+Right** do the same but ignore the markers,
+    stepping and wrapping across the whole song. Clicking the strip, or
+    clearing the markers, also gets outside the marked region.
+  - Checked 2026-11-30: no app code handles Shift+Left or Shift+Right (the
+    only keyboard handlers are Tab, Shift+Tab and Esc in the Menu and
+    modals). In text fields the browser uses them to extend the selection,
+    and those fields keep their own behavior, as above.
 - **No seeking from the arrows while a modal or the phone Menu page is
   open.**
 - **The arrows work anywhere on the page**, not only when the strip has
@@ -58,9 +68,6 @@ in a playback-only variant rather than in `HazardBar` itself.
 - **The right edge shows the whole song's length.**
 
 To decide:
-- Whether the wrap mirrors the markers at the other end too: Left wraps
-  from the custom start marker (not only from bar 1), and "the end" is the
-  early-stop point's bar when one is set, Right wrapping from there.
 - How thick, and how the labels stay readable on each theme's fill (riot
   stripes, cyberpunk marquee, mono) and at phone width: the current-time
   label must not collide with the duration or marker labels near the ends.
