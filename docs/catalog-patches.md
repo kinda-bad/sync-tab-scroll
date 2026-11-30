@@ -278,11 +278,13 @@ for a track whose GP name changed, from the repo root:
 k=kinda-bad/radiohead-creep   # the song's key in the map
 f=catalog/$k/meta.json
 jq --slurpfile map docs/catalog-part-names.json --arg k "$k" \
-  '.parts |= [.[] | .instrumentName = $map[0][$k][.trackIndex]]' "$f" > "$f.tmp" \
+  '.parts |= [.[] | .instrumentName = ($map[0][$k][.trackIndex] // .instrumentName)]' "$f" > "$f.tmp" \
   && mv "$f.tmp" "$f"
 ```
 
-When adding a new song, add its entry to the map in the same form.
+When adding a new song, add its entry to the map in the same form. Custom
+parts (`docs/custom-parts.md`) aren't in the map; the recipe leaves their
+names as they are.
 
 ## Default start bar — `defaultStartBar` in `meta.json` (applied 2026-11-26)
 
