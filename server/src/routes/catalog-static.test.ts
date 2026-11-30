@@ -68,6 +68,20 @@ describe('createCatalogRequestHandler', () => {
     expect(res.statusCode).toBe(404);
   });
 
+  it.each(['/catalog/band/catalogue.json', '/catalog/band/song/meta.json', '/catalog/band/song/consent.json', '/catalog/README.md', '/catalog/band/song/song.gp.bak-prepatch'])(
+    'serves only tab, lyrics and audio files: %s is 404',
+    (url) => {
+      const file = path.join(catalogRoot, decodeURIComponent(url.slice('/catalog/'.length)));
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '{}');
+      const handler = createCatalogRequestHandler(catalogRoot);
+      const res = fakeRes();
+
+      expect(handler(fakeReq(url), res)).toBe(true);
+      expect(res.statusCode).toBe(404);
+    },
+  );
+
   it('serves an existing file with the right content-type', async () => {
     fs.writeFileSync(path.join(catalogRoot, 'song.gp'), 'binary-content');
     const handler = createCatalogRequestHandler(catalogRoot);

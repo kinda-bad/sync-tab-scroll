@@ -4,6 +4,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const URL_PREFIX = '/catalog/';
 
+/**
+ * The only file types served, and their content types: the client fetches
+ * nothing else (tab-renderer, engine-lyrics). Every other file under the
+ * catalog root stays private, including `catalogue.json` (a private
+ * catalogue's key record), `meta.json`, `consent.json` and backups.
+ */
 const CONTENT_TYPES: Record<string, string> = {
   '.gp': 'application/octet-stream',
   '.lrc': 'text/plain; charset=utf-8',
@@ -38,12 +44,12 @@ export function createCatalogRequestHandler(catalogRoot: string) {
       return true;
     }
 
-    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+    if (!Object.hasOwn(CONTENT_TYPES, path.extname(resolved)) || !fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
       res.writeHead(404).end();
       return true;
     }
 
-    const contentType = CONTENT_TYPES[path.extname(resolved)] ?? 'application/octet-stream';
+    const contentType = CONTENT_TYPES[path.extname(resolved)];
     const size = fs.statSync(resolved).size;
 
     // HTTP Range support (infrastructure.md). An <audio> element seeks by

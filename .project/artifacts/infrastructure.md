@@ -558,7 +558,17 @@ the deployment volume with a `tar` that preserves xattrs) are ignored, never
 picked as the tab source, since a `._Foo.gp` both ends in `.gp` and sorts
 ahead of the real `Foo.gp`. This is the same skip-not-fatal posture the
 loader already applies to a malformed song or catalogue entry — an
-unrecognized `.`-prefixed file is noise, not a song asset. `catalog-static.ts`'s existing
+unrecognized `.`-prefixed file is noise, not a song asset.
+
+**What `/catalog/` serves (2026-11-30).** Only `.gp`, `.lrc` and `.mp3`
+files, the only kinds the client fetches, and never a path with a `.`
+segment; anything else is 404. So `catalogue.json` (a private catalogue's
+key record), `meta.json`, `consent.json` and backups are never public. It
+does not check whether the session has unlocked a private catalogue: a
+private song's tab, lyrics and recording download for anyone who knows the
+path (backlog: `private-catalogue-file-access`).
+
+`catalog-static.ts`'s existing
 handler needs no change for the nested layout — it already serves
 whatever's under `CATALOG_ROOT` by relative path, catalogue subdirectory
 or not. It does, however, need two changes for recordings: an
