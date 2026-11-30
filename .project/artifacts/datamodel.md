@@ -337,7 +337,7 @@ host-only membership-derived slice of `Session.unlockedCatalogueIds` (above).
 | id | string (uuid) | |
 | userId | string | References `User.id` (same store — a real FK here) |
 | catalogueId | string | The catalogue's **stable id** as a plain string — **no cross-store FK** (see above). Uses the stable id, not a display slug, so a future user-created catalogue reusing a slug can't collide into an existing grant (§13 S8) |
-| grantedVia | 'owner' \| 'key' \| 'invite' | How access was granted. `'key'` = redeemed the activation key; `'owner'` = created/owns the catalogue; `'invite'` = directly invited by an owner. `'owner'`/`'invite'` are live as of Phase 2 (in-app authoring) — a `CatalogueOwnership` row (below) is what actually grants `'owner'`, and an invite flow writes `'invite'` |
+| grantedVia | 'owner' \| 'key' \| 'invite' | How access was granted. `'key'` = redeemed the activation key; `'owner'` = created/owns the catalogue; `'invite'` = directly invited by an owner. `'owner'`/`'invite'` are live as of Phase 2 (in-app authoring) — a `CatalogueOwnership` row (below) is what actually grants `'owner'`, and an invite flow writes `'invite'`: the owner invite (with a co-ownership row) or, since 2026-11-30, a member invite (access only, no ownership; infrastructure.md) |
 | keyEpoch | number \| null | For `grantedVia:'key'` only: the Activation Key `epoch` this grant redeemed. Access requires `keyEpoch` to equal the catalogue's current `epoch`; a key rotation bumps the epoch and strands old key-grants (§13 S5). Null for `'owner'`/`'invite'` (not key-derived) |
 | grantedAt | number | Wall-clock time access was granted |
 
