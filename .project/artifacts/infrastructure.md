@@ -527,7 +527,8 @@ The catalog (`CatalogSong[]` grouped by `Catalogue`, scanned by
 `catalog-loader.ts`'s `loadCatalog` and held by the server's one
 `CatalogStore`, datamodel.md) is server-global — it isn't part of any one
 `Session` and isn't re-scanned per request; only an authoring write
-re-scans it (In-App Authoring, "Mutation model"). A client
+(In-App Authoring, "Mutation model") or a catalog sync (Catalog Sync,
+below) re-scans it. A client
 receives the catalog once, right after its `session-create`/`session-join`
 succeeds, as its own message distinct from `session-state` (which only
 ever carries one session's state, not the server-wide catalog). A **public** `Catalogue`'s metadata (`id`, `name`, `public`) and its
@@ -557,7 +558,17 @@ the deployment volume with a `tar` that preserves xattrs) are ignored, never
 picked as the tab source, since a `._Foo.gp` both ends in `.gp` and sorts
 ahead of the real `Foo.gp`. This is the same skip-not-fatal posture the
 loader already applies to a malformed song or catalogue entry — an
-unrecognized `.`-prefixed file is noise, not a song asset. `catalog-static.ts`'s existing
+unrecognized `.`-prefixed file is noise, not a song asset.
+
+**What `/catalog/` serves (2026-11-30).** Only `.gp`, `.lrc` and `.mp3`
+files, the only kinds the client fetches, and never a path with a `.`
+segment; anything else is 404. So `catalogue.json` (a private catalogue's
+key record), `meta.json`, `consent.json` and backups are never public. It
+does not check whether the session has unlocked a private catalogue: a
+private song's tab, lyrics and recording download for anyone who knows the
+path (backlog: `private-catalogue-file-access`).
+
+`catalog-static.ts`'s existing
 handler needs no change for the nested layout — it already serves
 whatever's under `CATALOG_ROOT` by relative path, catalogue subdirectory
 or not. It does, however, need two changes for recordings: an
@@ -582,6 +593,58 @@ catalogue the session hasn't unlocked is rejected as an error (mirroring
 an invalid `CatalogSong.id`) — this can only happen from a stale/tampered
 client, since an unlocked-catalogue's songs are the only ones a normal
 client ever has to pick from.
+
+## Catalog Sync (from GitHub)
+
+Feature `catalog-sync-from-github` (built 2026-11-30). The deployed catalog
+root (`CATALOG_ROOT`, the Railway volume) follows the private catalog
+repo's branch without a restart, so live sessions survive a catalog
+change. Off unless `CATALOG_SYNC_REPO`, `CATALOG_SYNC_GITHUB_TOKEN` and
+`CATALOG_SYNC_WEBHOOK_SECRET` are all set (`config.ts` `catalogSync`;
+`CATALOG_SYNC_BRANCH` defaults to `main`).
+
+- **Trigger.** `POST /webhooks/catalog` (`routes/catalog-webhook-route.ts`)
+  checks GitHub's `X-Hub-Signature-256` over the raw body (constant-time,
+  1 MiB cap) before parsing anything: bad or missing signature 401, body
+  too large 413, `ping` and other events 204, a push to another branch or
+  repo 204, an accepted push 202 with a sync queued. The server also syncs
+  once at startup, after `listen`, in the background.
+- **What a sync does** (`song-catalog/catalog-sync.ts`). It reads the
+  branch head at the time it runs (never the commit named in a webhook, so
+  late deliveries can't roll back), lists the commit's regular files
+  through GitHub's git data API (`github-catalog-source.ts`; a truncated
+  tree fails the sync), and downloads only files whose git blob hash
+  differs from what's on disk. Paths with a `.` segment, and files at the
+  repo's top level (its own docs, some private, which `/catalog/` would
+  otherwise serve), are skipped; any
+  absolute, `..`, empty-segment or backslash path refuses the whole sync.
+  Downloads are hash-checked and staged in `.catalog-sync-staging/` inside
+  the catalog root (same filesystem, so they rename into place); a failed
+  download changes nothing. Then: backups, renames, deletions, manifest,
+  and, if anything changed, `rescanAndBroadcastCatalog` (as after an
+  upload).
+- **Manifest and deletions.** `.catalog-sync.json` records the commit and
+  each synced path's blob hash. A file is deleted only if the previous
+  sync wrote it and the new commit lacks it, so files git doesn't track
+  (recordings, songs uploaded in the app, `.bak` backups) are never
+  touched and the first sync deletes nothing. Git wins where both write
+  the same path: an uploaded song at a tracked path reverts at the next
+  sync, after being backed up.
+- **Backups.** Before overwriting or deleting a file that isn't exactly
+  what the previous sync wrote, the sync copies it to
+  `.catalog-sync-backups/<time>-<commit>/<path>`; the newest 20 such
+  directories are kept.
+- **Guards.** A catalog root containing `.git` (a local checkout) is never
+  synced. Syncs never overlap; requests during a sync queue at most one
+  more. `/catalog/` serves no path with a `.` segment, so the manifest,
+  staging and backups are never public (`catalog-static.ts`), and the
+  loader never treats a dot directory as a catalogue or song
+  (`catalog-loader.ts`).
+- **Live sessions** keep the song as loaded: `availableParts` is set when
+  the host picks a song and clients have already loaded its `.gp`, so a
+  change to a selected song shows the next time it's picked.
+- **Not synced:** `recording.mp3` files, which git doesn't track; they're
+  still uploaded to the volume by hand.
 
 ## Catalogue Activation Key Unlock
 

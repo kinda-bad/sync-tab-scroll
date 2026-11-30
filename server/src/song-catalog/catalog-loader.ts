@@ -198,7 +198,9 @@ async function tryLoadSong(catalogRoot: string, relPath: string, catalogueId: st
 export async function loadCatalog(catalogRoot: string, requireSongConsent = false): Promise<LoadedCatalog> {
   if (!(await exists(catalogRoot))) return { catalogues: [], songs: [] };
 
-  const entries = (await fs.promises.readdir(catalogRoot, { withFileTypes: true })).filter((e) => e.isDirectory());
+  // Dot directories are never catalogues or songs: the catalog sync keeps its
+  // staging and backups in them (catalog-sync.ts).
+  const entries = (await fs.promises.readdir(catalogRoot, { withFileTypes: true })).filter((e) => e.isDirectory() && !e.name.startsWith('.'));
 
   const catalogues: LoadedCatalogue[] = [];
   const songs: CatalogSong[] = [];
@@ -225,7 +227,7 @@ export async function loadCatalog(catalogRoot: string, requireSongConsent = fals
     // catalogue.json, public if it merely holds song subdirectories.
     const songSubdirs = [];
     for (const e of await fs.promises.readdir(entryDir, { withFileTypes: true })) {
-      if (e.isDirectory() && (await isSongDir(path.join(entryDir, e.name)))) songSubdirs.push(e);
+      if (e.isDirectory() && !e.name.startsWith('.') && (await isSongDir(path.join(entryDir, e.name)))) songSubdirs.push(e);
     }
 
     if (!isPrivate && songSubdirs.length === 0) {
