@@ -80,6 +80,10 @@ first.
 
 ## Adding a song
 
+The full walkthrough for the catalog, from buying the tab on Songsterr to
+the lyrics, sync points and recording, is `docs/adding-songs.md`. This
+section covers the two tools it uses.
+
 There are two ways in. A signed-in catalogue owner can add songs from the
 web app ("In-app authoring," below). An operator can also run the pipeline
 CLI directly, which is how a fresh or self-hosted deployment seeds its
