@@ -295,6 +295,52 @@ describe('song upload route — pipeline execution + timeout (T010)', () => {
     expect(recordConsentMock).toHaveBeenCalledWith(path.join(catalogRoot, 'kinda-bad'), 'a-b', 'S');
   });
 
+  // The final rename from staging into the catalogue must stay on one
+  // filesystem: on Railway the catalog is its own volume, and a rename from
+  // os.tmpdir() fails with EXDEV. So the pipeline's output is staged inside the
+  // catalog root, in a dot directory the loader and /catalog/ skip.
+  it('stages the pipeline output inside the catalog root and cleans it up after a success', async () => {
+    let stagedAt = '';
+    extractLyricsMock.mockImplementation(async (_gpPath: string, stagingCatalogRoot: string) => {
+      stagedAt = stagingCatalogRoot;
+      const songDir = path.join(stagingCatalogRoot, 'a-b');
+      fs.mkdirSync(songDir, { recursive: true });
+      fs.writeFileSync(path.join(songDir, 'meta.json'), JSON.stringify({ name: 'B', artist: 'A', parts: [], lyricsTrackIndex: null, lyricsLineIndex: null, lyricLineBreaks: null }));
+    });
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    const res = await fetch(`${srv.base}/catalogues/kinda-bad/songs?artist=A&title=B&submitterName=S`, {
+      method: 'POST',
+      headers: { Cookie: 'sts_session=s' },
+      body: Buffer.from('fake-gp-bytes'),
+    });
+
+    expect(res.status).toBe(200);
+    expect(path.dirname(stagedAt)).toBe(path.join(catalogRoot, '.song-uploads'));
+    expect(fs.existsSync(path.join(catalogRoot, 'kinda-bad', 'a-b', 'meta.json'))).toBe(true);
+    await expect.poll(() => fs.readdirSync(path.join(catalogRoot, '.song-uploads'))).toEqual([]);
+  });
+
+  it('cleans up the staging inside the catalog root after a failed parse', async () => {
+    let stagedAt = '';
+    extractLyricsMock.mockImplementation(async (_gpPath: string, stagingCatalogRoot: string) => {
+      stagedAt = stagingCatalogRoot;
+      fs.mkdirSync(path.join(stagingCatalogRoot, 'half-written'));
+      throw new Error('not a valid Guitar Pro file');
+    });
+    srv = startServer({ store: ownerStore(), catalogRoot });
+
+    const res = await fetch(`${srv.base}/catalogues/kinda-bad/songs?artist=A&title=B&submitterName=S`, {
+      method: 'POST',
+      headers: { Cookie: 'sts_session=s' },
+      body: Buffer.from('fake-gp-bytes'),
+    });
+
+    expect(res.status).toBe(400);
+    expect(path.dirname(stagedAt)).toBe(path.join(catalogRoot, '.song-uploads'));
+    await expect.poll(() => fs.readdirSync(path.join(catalogRoot, '.song-uploads'))).toEqual([]);
+  });
+
   it('hands the submitted artist and title to the pipeline, so a hyphenated artist is not split by the staged filename (F038)', async () => {
     extractLyricsMock.mockImplementation(async () => {
       throw new Error('stop after the call');

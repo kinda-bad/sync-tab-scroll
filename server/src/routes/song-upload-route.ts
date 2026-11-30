@@ -19,6 +19,9 @@ const FIELD_MAX_LENGTH = 128;
 
 const ROUTE = /^\/catalogues\/([^/]+)\/songs$/;
 
+/** Staging for the pipeline's output, inside the catalog root so the final rename stays on one filesystem. */
+const SONG_STAGING_DIR = '.song-uploads';
+
 /** Hard ceiling on the raw upload body (infrastructure.md Upload trust surface, "a request body size limit") — a `.gp` file is a small zip; nothing legitimate needs to be this large. */
 const DEFAULT_MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MiB
 
@@ -206,7 +209,14 @@ export function createSongUploadRequestHandler(opts: SongUploadRouteOptions): (r
     // Async fs throughout the request path, so one upload never blocks the
     // event loop for every other client.
     const stagingRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sts-upload-'));
-    const stagingCatalogRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sts-upload-catalog-'));
+    // The pipeline's output is renamed into the catalogue at the end, so it is
+    // staged inside the catalog root: on Railway the catalog is its own volume,
+    // and a rename from os.tmpdir() would fail with EXDEV. The loader and
+    // /catalog/ skip dot directories. The staged .gp above is only read, so it
+    // can stay in os.tmpdir().
+    const stagingParent = path.join(catalogRoot, SONG_STAGING_DIR);
+    await fs.promises.mkdir(stagingParent, { recursive: true });
+    const stagingCatalogRoot = await fs.promises.mkdtemp(path.join(stagingParent, 'upload-'));
     try {
       // The allow-list above already keeps artist/title to one path segment;
       // resolveUnder confirms it (constitution IX).
