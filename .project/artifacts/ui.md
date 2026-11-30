@@ -812,8 +812,8 @@ The tabs in detail:
     scale. The steps run in even ratios (about 1.68× each) from small to
     huge: 0.85 / 1.425 / 2.385 / 4rem on small screens and 1.5 / 2.505 /
     4.19 / 7rem at ≥1024px. Huge was doubled and the middle steps
-    re-spaced on user feedback (2026-11-27), so medium, the default, is
-    larger than before. Applies to the in-tab lyrics overlay's syllable text (Playback
+    re-spaced on user feedback (2026-11-27). Large is the default
+    (owner, 2026-11-29: defaults match the band's own setup). Applies to the in-tab lyrics overlay's syllable text (Playback
     View, below) — has no effect on the tab-less Lyrics part's full lyric
     sheet, which uses its own fixed reading size.
   - **Position**: a personal lyrics ticker position toggle
@@ -1027,7 +1027,7 @@ identically regardless of which one they're on:
   `scrollToCursor()`, which also clears that memo. An optional
   lyrics overlay shows as a single-line horizontal ticker
   fixed to the top or bottom of the viewport (per the personal "Lyrics
-  ticker position" preference; default bottom), switched on or off by the
+  ticker position" preference; default top since 2026-11-29), switched on or off by the
   personal **Show lyrics** setting in Settings › Lyrics (above;
   menu-consolidation moved it off the Bar). The setting is **always
   visible, never absent**: when no ticker is available it renders
@@ -1065,7 +1065,7 @@ identically regardless of which one they're on:
   participant is viewing.
 
   **Measure markers (two personal preferences, bar lines and bar numbers,
-  both default off — Settings › Lyrics, above)**: when enabled, a vertical
+  both default on since 2026-11-29 — Settings › Lyrics, above)**: when enabled, a vertical
   line, the measure number, or both are interleaved into the syllable strip at each measure
   boundary, reusing the local-tempo/time-signature measure-duration math
   the Gap timing indicator (below) already computes from the headless/
@@ -1076,8 +1076,8 @@ identically regardless of which one they're on:
   absolute coordinate — so a marker sits between whichever two syllables
   (or the placeholder) straddle that measure's start tick. A bar with no
   syllable start would then have no width of its own, so while bar
-  numbers are shown its marker keeps a minimum width (1.5em, room for a
-  three-digit number): a run of wordless bars shows its numbers side by
+  numbers are shown its marker keeps a minimum width, just room for its
+  own number: a run of wordless bars shows its numbers side by
   side, never one number on top of the next (owner report 2026-11-29,
   Cracker "Low" bar 29). With bar numbers off it takes only its line's
   room (owner, same day). Purely a
@@ -1159,8 +1159,8 @@ identically regardless of which one they're on:
     Anchor doesn't apply: the playhead's quarter-way position leaves three
     quarters of the strip for what's coming. No pre-singing placeholder;
     the first words simply approach the line. Unlike the horizontal
-    view's band, a bar with no syllable start is shortened to 2em of the
-    band (plus room for its number while bar numbers are shown), so the
+    view's band, a bar with no syllable start is shortened to 1em of the
+    band (or just room for its number while bar numbers are shown), so the
     band slows through a break and the words after it come into view: at
     a large font a whole 4/4 bar is about a phone's width, and a long
     intro otherwise showed nothing but the next bar's number (owner

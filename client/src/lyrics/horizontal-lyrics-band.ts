@@ -43,9 +43,9 @@ const MS_PER_QUARTER_EQUIVALENT = 500;
 /** How far past the last position report the band keeps moving on its own (ms) before it holds. */
 const MAX_EXTRAPOLATION_MS = 400;
 /** How long a shortened wordless bar is on the band (`compressWordlessBars`), in ems. */
-const WORDLESS_BAR_EMS = 2;
-/** Room a wordless bar's number takes while bar numbers are shown, in ems: three digits at the rail's size. */
-const WORDLESS_BAR_NUMBER_EMS = 1.5;
+const WORDLESS_BAR_EMS = 1;
+/** Space after a wordless bar's number, in ems, so it never touches the next bar's line. */
+const WORDLESS_BAR_NUMBER_GAP_EMS = 0.25;
 
 /**
  * The horizontal view's lyrics band (ui.md Playback View, "Horizontal
@@ -144,13 +144,19 @@ export function createHorizontalLyricsBand(
   // no room, so the two share an x and the band doesn't jump at that bar
   // line. A wordless bar's marker keeps room for its number while numbers
   // are shown, so a run of them never stacks.
+  // A marker's number sits a little right of its line (horizontal-view.css):
+  // the room it takes is from the line to the number's right edge.
+  function numberRoom(marker: HTMLElement, fontPx: number): number {
+    const number = (marker.firstElementChild as HTMLElement).getBoundingClientRect();
+    return number.right - marker.getBoundingClientRect().left + fontPx * WORDLESS_BAR_NUMBER_GAP_EMS;
+  }
   function layoutCompressed(fontPx: number, unitsPerQuarter: number, widths: number[]): void {
     const warp = compressWordlessBars(measures, wordless, (WORDLESS_BAR_EMS / EMS_PER_QUARTER) * unitsPerQuarter);
     type Entry = { at: number; width: number; gap?: number; marker?: number; item?: number };
     const entries: Entry[] = [
       ...measures.map((measure, i) => ({
         at: measure.tick,
-        width: wordless[i] && measureMarkers.barNumber ? fontPx * WORDLESS_BAR_NUMBER_EMS : 0,
+        width: wordless[i] && measureMarkers.barNumber ? numberRoom(markerEls[i], fontPx) : 0,
         gap: 0,
         marker: i,
       })),

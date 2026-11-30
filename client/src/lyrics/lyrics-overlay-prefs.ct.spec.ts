@@ -38,9 +38,11 @@ test('font size preference updates the overlay live via a CSS custom property', 
   expect(parseFloat(smallSize)).toBeLessThan(parseFloat(mediumSize));
 });
 
-test('measure markers are hidden by default and appear at the correct tick-sorted DOM position when enabled', async ({ mount, page }) => {
+test('measure markers are shown by default, hide when turned off, and sit at the correct tick-sorted DOM position', async ({ mount, page }) => {
   await mount(LyricsOverlayHarness);
 
+  await expect(page.locator('.lyrics-measure-marker:visible')).toHaveCount(2);
+  await setMeasureMarkersVisible(page, false);
   await expect(page.locator('.lyrics-measure-marker:visible')).toHaveCount(0);
 
   await setMeasureMarkersVisible(page, true);
@@ -90,19 +92,19 @@ test('measure markers do not affect syllable highlighting/centering', async ({ m
 });
 
 // T005 (feature lyrics-ticker-position-preference): the overlay carries the
-// `.lyrics-overlay--top` class for the top position and drops it for
-// bottom (the class-less default) — the fixed-position CSS keys off it.
+// `.lyrics-overlay--top` class for the top position (the default since
+// 2026-11-29) and drops it for bottom — the fixed-position CSS keys off it.
 test('position preference toggles the overlay top class for both values', async ({ mount, page }) => {
   await mount(LyricsOverlayHarness);
 
   const overlay = page.locator('.lyrics-overlay');
-  await expect(overlay).not.toHaveClass(/lyrics-overlay--top/);
-
-  await setPosition(page, 'top');
   await expect(overlay).toHaveClass(/lyrics-overlay--top/);
 
   await setPosition(page, 'bottom');
   await expect(overlay).not.toHaveClass(/lyrics-overlay--top/);
+
+  await setPosition(page, 'top');
+  await expect(overlay).toHaveClass(/lyrics-overlay--top/);
 });
 
 // T006 (tasks-icons-a11y-ticker-a10d.md, feedback F007): the four ticker
@@ -112,6 +114,7 @@ test('ticker font size scales up at the desktop breakpoint and steps stay distin
   await mount(LyricsOverlayHarness);
   const overlay = page.locator('.lyrics-overlay');
   const fontSizeOf = () => overlay.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  await setFontSize(page, 'medium');
 
   await page.setViewportSize({ width: 800, height: 600 });
   const phoneMedium = await fontSizeOf();

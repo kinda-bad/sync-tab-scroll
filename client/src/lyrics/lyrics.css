@@ -156,11 +156,12 @@
   opacity: 0.7;
 }
 /* A bar with no syllable start keeps a minimum width while bar numbers are
-   shown (lyrics-overlay.ts), room for a three-digit number in the rail
-   (0.25em in, about 1em wide), so consecutive wordless bars' numbers sit
-   side by side instead of on top of each other (owner report 2026-11-29). */
+   shown (lyrics-overlay.ts): just room for its own number in the rail
+   (0.25em in, then one 0.55-size digit per --digits), so consecutive
+   wordless bars' numbers sit side by side instead of on top of each other
+   (owner report 2026-11-29). The track's gap spaces them. */
 .lyrics-measure-marker--empty {
-  min-width: 1.5em;
+  min-width: calc(0.25em + var(--digits, 3) * 0.55ch);
 }
 .lyrics-measure-marker-line {
   display: inline-block;

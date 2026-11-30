@@ -134,6 +134,8 @@ export function createLyricsOverlay(
     number.className = 'lyrics-measure-marker-number';
     number.textContent = String(measure.number);
     marker.appendChild(number);
+    // An empty bar's minimum width fits its own number (lyrics.css).
+    marker.style.setProperty('--digits', String(String(measure.number).length));
 
     // First syllable at or after this measure's start tick — insert the
     // marker directly before it, so a measure starting exactly on a
