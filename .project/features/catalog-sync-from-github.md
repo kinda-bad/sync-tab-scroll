@@ -104,7 +104,8 @@ sessions live only in the server's memory.
 - **Live sessions keep the song as they loaded it.** A session's part list
   (`availableParts`) is set when the host picks the song, and each client
   has already loaded the `.gp`, so a new part (a custom part, say) appears
-  the next time the song is picked, in that session or a new one. The
+  once the host switches to another song and back (re-picking the same
+  song is a no-op), or in a new session. The
   rescan re-broadcasts the catalog only to sessions whose visible song list
   changed (`rescanAndBroadcastCatalog`, unchanged). Alternative: refresh
   live sessions' part lists and have clients reload the score, which is

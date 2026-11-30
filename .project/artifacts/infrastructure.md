@@ -642,7 +642,8 @@ change. Off unless `CATALOG_SYNC_REPO`, `CATALOG_SYNC_GITHUB_TOKEN` and
   (`catalog-loader.ts`).
 - **Live sessions** keep the song as loaded: `availableParts` is set when
   the host picks a song and clients have already loaded its `.gp`, so a
-  change to a selected song shows the next time it's picked.
+  change to a selected song shows once the host switches to another song
+  and back (re-picking the same song is a no-op), or in a new session.
 - **Not synced:** `recording.mp3` files, which git doesn't track; they're
   still uploaded to the volume by hand.
 
