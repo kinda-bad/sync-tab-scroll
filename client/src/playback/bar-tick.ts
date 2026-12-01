@@ -27,6 +27,21 @@ export interface BarPlay {
   beatCount?: number;
   /** Ticks in one beat (a whole note divided by the time signature's denominator). Optional like `beats`. */
   beatTicks?: number;
+  /**
+   * The tempo (bpm) through this pass, as it is played: the first entry is
+   * the tempo at the pass's start and each later one a change inside it, at
+   * absolute ticks. Only on a map read from alphaTab's tick cache, whose
+   * tempos follow repeats; a map of the written bars has none, and a
+   * consumer walks the score instead (`tempo-lookup.ts`).
+   */
+  tempoChanges?: readonly TempoChange[];
+}
+
+/** A tempo taking effect at a tick of the playback timeline. */
+export interface TempoChange {
+  tick: number;
+  /** Beats (quarter notes) per minute. */
+  tempo: number;
 }
 
 /** The loaded song's bars in playback order — what the Settings modal needs to show and take bars instead of raw ticks. */
@@ -49,9 +64,12 @@ export interface BarTickMap {
  */
 export const barTickMap = writable<BarTickMap | null>(null);
 
-/** Reads alphaTab's own playback-order lookup (`api.tickCache.masterBars`, repeats already expanded — Principle V). */
+/** Reads alphaTab's own playback-order lookup (`api.tickCache.masterBars`, repeats already expanded, each pass with the tempo it is played at — Principle V). */
 export function barTickMapFromLookup(lookup: at.midi.MidiTickLookup): BarTickMap {
-  return { plays: lookup.masterBars.map((m) => barPlay(m.masterBar, m.start, m.end)), clock: synthClock(lookup) };
+  return {
+    plays: lookup.masterBars.map((m) => ({ ...barPlay(m.masterBar, m.start, m.end), tempoChanges: m.tempoChanges.map(({ tick, tempo }) => ({ tick, tempo })) })),
+    clock: synthClock(lookup),
+  };
 }
 
 /** Fallback before the MIDI (and so the tick lookup) exists: written bar starts, no repeats expanded. */

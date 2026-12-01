@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type * as at from '@coderline/alphatab';
-import { TICKS_PER_QUARTER_NOTE } from './tempo-lookup';
+import { TICKS_PER_QUARTER_NOTE, localTempoAtTick } from './tempo-lookup';
 import { barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
 import { beatAtTick, beatDurationMs, countInAt } from './beat-clock';
 import { positionLabel } from './strip-position';
@@ -147,6 +147,65 @@ describe('a real score with a pickup and a repeat', () => {
       const widget = beatAtTick(played, tick);
       expect({ tick, bar: widget.barNumber, beat: widget.beatInBar }).toEqual({ tick, bar: strip.bar, beat: strip.beat });
     }
+  });
+});
+
+describe('beat duration after a repeat', () => {
+  const BAR = '0.4.4 2.4.4 3.4.4 5.4.4';
+  const CARRIED_TEMPO_TEX = `\\tempo 120 . ${BAR} | \\ro ${BAR} | \\rc 2 \\tempo 60 ${BAR} | \\tempo 90 ${BAR}`;
+
+  it('keeps the repeat’s tempo on its second pass when the tempo changes after the repeat', () => {
+    // Bars 1–2 at 120 bpm played twice, then bars 3–4 at 60 bpm.
+    // Playback: 1 @0, 2 @3840, 1 @7680, 2 @11520, 3 @15360, 4 @19200.
+    const { score, lookup } = scoreFromTex(`\\tempo 120 . \\ro ${BAR} | \\rc 2 ${BAR} | \\tempo 60 ${BAR} | ${BAR}`);
+    const map = barTickMapFromLookup(lookup);
+    expect(lookup.masterBars.map((m) => [m.masterBar.index + 1, m.start])).toEqual([[1, 0], [2, 3840], [1, 7680], [2, 11520], [3, 15360], [4, 19200]]);
+    // The second pass is still at 120 bpm; in written order tick 7680 is bar 3, at 60.
+    expect(beatDurationMs(map, score, 7680)).toBeCloseTo(500, 5);
+    expect(beatDurationMs(map, score, 11520 + Q)).toBeCloseTo(500, 5);
+    expect(beatDurationMs(map, score, 15360)).toBeCloseTo(1000, 5);
+    expect(beatDurationMs(map, score, 19200 + Q)).toBeCloseTo(1000, 5);
+  });
+
+  it('follows a tempo change inside a repeat on both passes, and keeps it afterwards', () => {
+    // Bar 1 at 120 bpm and bar 2 at 60, played twice, then bar 3 with no tempo of its own.
+    const { score, lookup } = scoreFromTex(`\\tempo 120 . \\ro \\tempo 120 ${BAR} | \\rc 2 \\tempo 60 ${BAR} | ${BAR}`);
+    const map = barTickMapFromLookup(lookup);
+    expect(lookup.masterBars.map((m) => [m.masterBar.index + 1, m.start])).toEqual([[1, 0], [2, 3840], [1, 7680], [2, 11520], [3, 15360]]);
+    expect([0, 3840, 7680, 11520, 15360].map((tick) => Math.round(beatDurationMs(map, score, tick)))).toEqual([500, 1000, 500, 1000, 1000]);
+  });
+
+  it('carries a tempo set late in a repeat back to the repeat’s start, as playback does', () => {
+    // Bar 1 at 120, then bars 2–3 played twice with bar 3 setting 60, then bar 4 at 90. The second
+    // pass of bar 2 plays at 60: not its first pass's 120, and not the 90 of written tick 11520.
+    const { score, lookup } = scoreFromTex(CARRIED_TEMPO_TEX);
+    const map = barTickMapFromLookup(lookup);
+    expect(lookup.masterBars.map((m) => [m.masterBar.index + 1, m.start])).toEqual([[1, 0], [2, 3840], [3, 7680], [2, 11520], [3, 15360], [4, 19200]]);
+    expect([0, 3840, 7680, 11520, 15360, 19200].map((tick) => Math.round(beatDurationMs(map, score, tick)))).toEqual([500, 500, 1000, 1000, 1000, 667]);
+  });
+
+  it('times a count-in on a repeat’s second pass at the tempo playing there', () => {
+    // alphaTab's own player is the reference for the tempo playing at a tick.
+    const after = `\\tempo 120 . \\ro ${BAR} | \\rc 2 ${BAR} | \\tempo 60 ${BAR} | ${BAR}`;
+    expect(engineCountIn(after, 7680 + Q).stepMs).toBeCloseTo(500, 5);
+    const afterScore = scoreFromTex(after);
+    expect(countInAt(barTickMapFromLookup(afterScore.lookup), afterScore.score, 7680 + Q)).toEqual({ steps: 5, stepMs: 500 });
+    const carried = scoreFromTex(CARRIED_TEMPO_TEX);
+    expect(engineCountIn(CARRIED_TEMPO_TEX, 11520 + Q).stepMs).toBeCloseTo(1000, 5);
+    expect(countInAt(barTickMapFromLookup(carried.lookup), carried.score, 11520 + Q)).toEqual({ steps: 5, stepMs: 1000 });
+  });
+
+  it('still reads the written bars’ tempo before the MIDI has loaded', () => {
+    const { score } = scoreFromTex(`\\tempo 120 . ${BAR} | \\tempo 60 ${BAR}`);
+    const map = barTickMapFromScore(score);
+    expect(beatDurationMs(map, score, 0)).toBeCloseTo(500, 5);
+    expect(beatDurationMs(map, score, 3840)).toBeCloseTo(1000, 5);
+  });
+
+  it('shows why: the written-order tempo walk reads a later bar at a second-pass tick', () => {
+    // playback-sync.ts still converts with localTempoAtTick; this pins what it returns there.
+    const { score } = scoreFromTex(`\\tempo 120 . \\ro ${BAR} | \\rc 2 ${BAR} | \\tempo 60 ${BAR} | ${BAR}`);
+    expect(localTempoAtTick(score, 7680)).toBe(60);
   });
 });
 

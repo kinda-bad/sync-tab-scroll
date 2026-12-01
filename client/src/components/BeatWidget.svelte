@@ -87,7 +87,7 @@
 
   /* Re-created per beat via {#key beatInBar} so the sweep restarts exactly
      on each real beat boundary — duration comes from --beat-ms
-     (beatDurationMs, tempo-accurate via localTempoAtTick), never a fixed
+     (beatDurationMs, at the tempo playing there), never a fixed
      interval. Odd beats sweep primary in from the left over the secondary
      base; even beats sweep from the right with the colors swapped —
      the alternating-direction fill (ui.md). */

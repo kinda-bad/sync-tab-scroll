@@ -1621,11 +1621,14 @@ just before the start, which at the first beat of a bar that changes tempo
 is still the old tempo (alphaTab hasn't reached the change yet).
 
 Timing is driven by real beat boundaries — derived from
-`api.tickPosition` plus `tempo-lookup.ts`'s `localTempoAtTick`, the same
-tempo-lookup infrastructure `correctDrift` and lyrics-gap-timing already
-use — never a naive fixed-interval timer, so the animation stays
-sample-accurate with the actual audio click and doesn't drift across
-tempo changes. Colors are a theme-appropriate primary/secondary token
+`api.tickPosition` and the tempo playing at that point — never a naive
+fixed-interval timer, so the animation stays sample-accurate with the
+actual audio click and doesn't drift across tempo changes. The tempo is
+the one alphaTab plays that pass of the bar at (the tick cache's tempo
+changes, carried on the bar map), so it is right on the second pass of a
+repeat and in the bars after one, and a change inside a bar takes effect
+where it is written; before the MIDI has loaded it is `tempo-lookup.ts`'s
+`localTempoAtTick` over the written bars. Colors are a theme-appropriate primary/secondary token
 pair from brand.md; the exact shape and the beat-count/measure-number
 layout are left to implementation-time visual judgment.
 

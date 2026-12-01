@@ -64,7 +64,7 @@ describe('barAtTick', () => {
 describe('building the map', () => {
   const ts = (num: number, den: number, isAnacrusis = false) => ({ timeSignatureNumerator: num, timeSignatureDenominator: den, isAnacrusis });
 
-  it('reads alphaTab’s playback-order lookup, with each pass’s beats and the synth clock', () => {
+  it('reads alphaTab’s playback-order lookup, with each pass’s beats and tempo and the synth clock', () => {
     const lookup = {
       masterBars: [
         { masterBar: { index: 0, ...ts(4, 4) }, start: 0, end: BAR, tempoChanges: [{ tick: 0, tempo: 120 }] },
@@ -73,8 +73,8 @@ describe('building the map', () => {
     } as unknown as at.midi.MidiTickLookup;
     const map = barTickMapFromLookup(lookup);
     expect(map.plays).toEqual([
-      { bar: 1, start: 0, end: BAR, beats: [0, 960, 1920, 2880], firstBeat: 1, beatCount: 4, beatTicks: 960 },
-      { bar: 1, start: BAR, end: 2 * BAR, beats: [BAR, BAR + 960, BAR + 1920, BAR + 2880], firstBeat: 1, beatCount: 4, beatTicks: 960 },
+      { bar: 1, start: 0, end: BAR, beats: [0, 960, 1920, 2880], firstBeat: 1, beatCount: 4, beatTicks: 960, tempoChanges: [{ tick: 0, tempo: 120 }] },
+      { bar: 1, start: BAR, end: 2 * BAR, beats: [BAR, BAR + 960, BAR + 1920, BAR + 2880], firstBeat: 1, beatCount: 4, beatTicks: 960, tempoChanges: [{ tick: BAR, tempo: 120 }] },
     ]);
     expect(map.clock?.lengthMs).toBe(4000);
   });
@@ -97,7 +97,7 @@ describe('building the map', () => {
       ],
     } as unknown as at.midi.MidiTickLookup;
     const [pickup, bar2] = barTickMapFromLookup(lookup).plays;
-    expect(pickup).toEqual({ bar: 1, start: 0, end: 960, beats: [0], firstBeat: 4, beatCount: 4, beatTicks: 960 });
+    expect(pickup).toEqual({ bar: 1, start: 0, end: 960, beats: [0], firstBeat: 4, beatCount: 4, beatTicks: 960, tempoChanges: [] });
     expect(bar2.beats?.[0]).toBe(960);
   });
 

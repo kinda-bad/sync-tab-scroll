@@ -36,15 +36,32 @@ export function beatAtTick(map: BarTickMap, tick: number): BeatClockPosition {
 }
 
 /**
+ * The tempo (bpm) in force at a tick of playback. On a map from the tick
+ * cache it is the tempo alphaTab plays that pass at (`BarPlay.tempoChanges`),
+ * so the second pass of a repeat and the bars after it read their own
+ * tempo, and a change inside a bar takes effect where it is written. On a
+ * map of the written bars (before the MIDI has loaded) it is
+ * `localTempoAtTick`'s written-order walk, which is right there because
+ * that map's ticks are in written order too.
+ */
+function tempoAtTick(map: BarTickMap, score: at.model.Score, tick: number): number {
+  const changes = map.plays[passIndexAt(map, tick)]?.tempoChanges;
+  if (!changes || changes.length === 0) return localTempoAtTick(score, tick);
+  let tempo = changes[0].tempo;
+  for (const change of changes) if (change.tick <= tick) tempo = change.tempo;
+  return tempo;
+}
+
+/**
  * Real duration of one beat at `tick`, in ms — the beat's tick length in
  * the bar playing there (a whole note divided by the time signature's
- * denominator, also in a pickup), timed at `localTempoAtTick`'s bpm (the
- * widget schedules its fill animation off this, never a fixed-interval
- * timer; ui.md). A quarter note where the map doesn't say.
+ * denominator, also in a pickup), timed at the tempo playing there
+ * (`tempoAtTick`; the widget schedules its fill animation off this, never a
+ * fixed-interval timer; ui.md). A quarter note where the map doesn't say.
  */
 export function beatDurationMs(map: BarTickMap, score: at.model.Score, tick: number): number {
   const beatTicks = playedBeatAt(map, tick)?.play.beatTicks ?? TICKS_PER_QUARTER_NOTE;
-  return ticksToMs(beatTicks, localTempoAtTick(score, tick));
+  return ticksToMs(beatTicks, tempoAtTick(map, score, tick));
 }
 
 /** The count-in the engine plays before a start: how many clicks, and how far apart. */
@@ -95,5 +112,5 @@ export function countInAt(map: BarTickMap, score: at.model.Score, tick: number):
   const click = nextClickAt(map, from);
   const play = click?.play ?? map.plays[passIndexAt(map, tick)];
   const steps = play ? beatCountOf(play) + (click?.beatIndex ?? 0) : 4;
-  return { steps, stepMs: ticksToMs(play?.beatTicks ?? TICKS_PER_QUARTER_NOTE, localTempoAtTick(score, from)) };
+  return { steps, stepMs: ticksToMs(play?.beatTicks ?? TICKS_PER_QUARTER_NOTE, tempoAtTick(map, score, from)) };
 }
