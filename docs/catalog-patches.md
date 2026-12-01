@@ -2188,13 +2188,14 @@ change. **The `.gp` is untouched.**
   `lyricLineBreaks` becomes
   `[7,7,9,5,7,9,12,12,10,15,9,9,10,12,12,4,7,7,6,5,6,7,7,9,11,12,10,15,9,8]`
   (was `[8,7,10,4,7,9,12,12,9,15,…]`, the rest unchanged; sum 268). Lines
-  1–9 each started one word late.
+  2–9 each started one word late (line 4 two words).
 - `kinda-bad/muse-time-is-running-out`: `lyricLineBreaks` becomes
   `[10,11,11,11,7,8,3,7,7,7,7,7,7,7,10,11,11,11,8,3,7,7,7,6,7,7,7,6,8,8,9,9,3,7,7,7,6,7,7,7,6,8,8,8]`
   (was `[11,10,11,11,7,8,3,7,8,6,7,7,7,8,9,11,11,11,8,4,7,6,7,6,7,7,7,6,8,9,8,9,3,7,7,7,6,7,7,7,6,8,7,9]`;
   sum 333). Lines 2, 10, 15, 21, 22 and 31 each started one word late, and line 44 one word early.
 
-*Reapplying*, from the repo root, for each song `d` and its breaks `B`:
+*Reapplying*, from the repo root, for each song with `d=catalog/<its path above>`
+(e.g. `d=catalog/kinda-bad-ii/smashing-pumpkins-1979`) and `B` set to its breaks:
 
 ```sh
 jq --argjson b "$B" '.lyricLineBreaks = $b' "$d/meta.json" > "$d/meta.json.tmp" && mv "$d/meta.json.tmp" "$d/meta.json"
