@@ -178,6 +178,8 @@ test.describe('phone', () => {
     await expect(menu(page)).toBeVisible();
     await expect(sections(page)).toBeVisible();
     await expect(menu(page).getByRole('heading', { name: 'Playback' })).toHaveCount(0);
+    // Focus lands on the section's button in the list (the pick button is gone with its page).
+    await expect(menu(page).getByRole('button', { name: 'Playback' })).toBeFocused();
   });
 });
 
