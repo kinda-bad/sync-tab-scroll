@@ -101,6 +101,7 @@ test.describe('desktop', () => {
   test('a press outside the tab (on the Bar) cancels the pick; once over, a press there does nothing more', async ({ mount, page }) => {
     await openPlayback(page, mount);
     await pickEarlyStop(page).click();
+    await expect(banner(page)).toBeVisible();
     const status = page.locator('.bar-status-line');
     await status.click();
     await expect(banner(page)).toHaveCount(0);
