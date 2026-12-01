@@ -147,3 +147,62 @@ test('authoring fields have labels, and the catalogue list stays valid list mark
   const nonItems = await modal.locator('.catalogue-list').evaluate((ul) => [...ul.children].filter((c) => c.tagName !== 'LI').length);
   expect(nonItems).toBe(0);
 });
+
+// plan-recording-uploads: per-catalogue Recordings panel.
+const RECORDINGS = {
+  songs: [
+    { id: 'song-none', name: 'First Song', artist: 'Artist', hasRecording: false, hasSyncPoints: false },
+    { id: 'song-unsynced', name: 'Second Song', artist: 'Artist', hasRecording: true, hasSyncPoints: false },
+    { id: 'song-ready', name: 'Third Song', artist: 'Artist', hasRecording: true, hasSyncPoints: true },
+  ],
+};
+const MP3 = { name: 'recording.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from([0xff, 0xfb, 0x90, 0x00]) };
+
+test('"Recordings" is absent when recordingUploadEnabled is false', async ({ mount }) => {
+  const modal = await mount(AuthoringModal, { props: { open: true, ownedCatalogueIds: ['my-band'], recordingUploadEnabled: false } });
+  await expect(modal.getByRole('button', { name: 'Recordings' })).toHaveCount(0);
+});
+
+test('"Recordings" lists each song with its recording status', async ({ mount, page }) => {
+  await page.route('**/catalogues/my-band/recordings', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(RECORDINGS) }));
+  const modal = await mount(AuthoringModal, { props: { open: true, ownedCatalogueIds: ['my-band'] } });
+  await modal.getByRole('button', { name: 'Recordings' }).click();
+
+  const rows = modal.locator('.recordings-list > li');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('First Song');
+  await expect(rows.nth(0)).toContainText('No recording');
+  await expect(rows.nth(1)).toContainText('Needs sync points');
+  await expect(rows.nth(2)).toContainText('Recording');
+  await expect(rows.nth(2)).not.toContainText('Needs sync points');
+});
+
+test('a recording upload error is shown as the server wrote it', async ({ mount, page }) => {
+  await page.route('**/catalogues/my-band/recordings', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(RECORDINGS) }));
+  await page.route('**/catalogues/my-band/songs/song-none/recording', (route) =>
+    route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'not an MP3 file' }) }),
+  );
+  const modal = await mount(AuthoringModal, { props: { open: true, ownedCatalogueIds: ['my-band'] } });
+  await modal.getByRole('button', { name: 'Recordings' }).click();
+  await modal.getByLabel('Upload a recording for First Song').setInputFiles(MP3);
+  await expect(modal.getByText('not an MP3 file')).toBeVisible();
+});
+
+test('a recording without sync points says it plays once they are added, and the list refreshes', async ({ mount, page }) => {
+  let listCalls = 0;
+  let seenMethod: string | undefined;
+  await page.route('**/catalogues/my-band/recordings', (route) => {
+    listCalls++;
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(RECORDINGS) });
+  });
+  await page.route('**/catalogues/my-band/songs/song-none/recording', (route) => {
+    seenMethod = route.request().method();
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, hasSyncPoints: false }) });
+  });
+  const modal = await mount(AuthoringModal, { props: { open: true, ownedCatalogueIds: ['my-band'] } });
+  await modal.getByRole('button', { name: 'Recordings' }).click();
+  await modal.getByLabel('Upload a recording for First Song').setInputFiles(MP3);
+  await expect(modal.getByText('Uploaded. It plays once sync points are added.')).toBeVisible();
+  expect(seenMethod).toBe('PUT');
+  await expect.poll(() => listCalls).toBe(2);
+});

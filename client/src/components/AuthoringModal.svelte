@@ -4,7 +4,16 @@
   import ListRow from './ListRow.svelte';
   import TextInput from './TextInput.svelte';
   import { catalogueSlugError, fieldValidationError } from '../ui/input-validation';
-  import { createCatalogue, createInvite, fetchOwners, uploadSong, type CatalogueOwner } from '../catalog/authoring-api';
+  import {
+    createCatalogue,
+    createInvite,
+    fetchOwners,
+    fetchRecordings,
+    uploadRecording,
+    uploadSong,
+    type CatalogueOwner,
+    type RecordingStatus,
+  } from '../catalog/authoring-api';
 
   // In-app authoring surface (ui.md In-App Authoring, Phase 2) — a standalone
   // modal opened from AccountMenu's "My catalogues" entry (T011), never a tab
@@ -16,6 +25,7 @@
     ownedCatalogueIds = [],
     onCatalogueCreated = () => {},
     songUploadEnabled = true,
+    recordingUploadEnabled = true,
   }: {
     open: boolean;
     onClose?: () => void;
@@ -23,6 +33,8 @@
     onCatalogueCreated?: (catalogueId: string) => void;
     /** T014: absent (not disabled) "Add song" per-row when the server has upload gated off. */
     songUploadEnabled?: boolean;
+    /** Absent (not disabled) "Recordings" per row when the server has recording upload off. */
+    recordingUploadEnabled?: boolean;
   } = $props();
 
   let showCreateForm = $state(false);
@@ -148,6 +160,64 @@
     else ownersError = result.error;
   }
 
+  // plan-recording-uploads: per-catalogue "Recordings" panel.
+  let openRecordingsPanelFor = $state<string | null>(null);
+  let recordings = $state<RecordingStatus[]>([]);
+  let recordingsError = $state<string | null>(null);
+  let uploadingSongId = $state<string | null>(null);
+  let uploadProgress = $state(0);
+  /** The last upload's outcome, shown under its song. */
+  let recordingNotice = $state<{ songId: string; text: string; isError: boolean } | null>(null);
+
+  async function loadRecordings(catalogueId: string): Promise<void> {
+    const result = await fetchRecordings(catalogueId);
+    if (result.ok) {
+      recordings = result.songs;
+      recordingsError = null;
+    } else {
+      recordingsError = result.error;
+    }
+  }
+
+  async function toggleRecordingsPanel(catalogueId: string): Promise<void> {
+    if (openRecordingsPanelFor === catalogueId) {
+      openRecordingsPanelFor = null;
+      return;
+    }
+    openRecordingsPanelFor = catalogueId;
+    recordings = [];
+    recordingsError = null;
+    recordingNotice = null;
+    await loadRecordings(catalogueId);
+  }
+
+  async function submitRecording(event: Event, catalogueId: string, songId: string): Promise<void> {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    uploadingSongId = songId;
+    uploadProgress = 0;
+    recordingNotice = null;
+    const result = await uploadRecording(catalogueId, songId, file, { onProgress: (f) => (uploadProgress = f) });
+    uploadingSongId = null;
+    input.value = '';
+    if (!result.ok) {
+      recordingNotice = { songId, text: result.error, isError: true };
+      return;
+    }
+    recordingNotice = {
+      songId,
+      text: result.hasSyncPoints ? 'Uploaded.' : 'Uploaded. It plays once sync points are added.',
+      isError: false,
+    };
+    await loadRecordings(catalogueId);
+  }
+
+  function recordingStatusText(song: RecordingStatus): string {
+    if (!song.hasRecording) return 'No recording';
+    return song.hasSyncPoints ? 'Recording' : 'Recording · Needs sync points';
+  }
+
   async function generateInvite(catalogueId: string): Promise<void> {
     generatingInvite = true;
     const result = await createInvite(catalogueId, window.location.origin);
@@ -168,6 +238,9 @@
         <ListRow label={catalogueId}>
           {#if songUploadEnabled}
             <Button variant="ghost" label="Add song" onclick={() => toggleSongPanel(catalogueId)} />
+          {/if}
+          {#if recordingUploadEnabled}
+            <Button variant="ghost" label="Recordings" onclick={() => void toggleRecordingsPanel(catalogueId)} />
           {/if}
           <Button variant="ghost" label="Co-owners" onclick={() => void toggleOwnersPanel(catalogueId)} />
         </ListRow>
@@ -207,6 +280,40 @@
                 <Button variant="ghost" label="Cancel" onclick={() => toggleSongPanel(catalogueId)} />
               </div>
             </form>
+          </li>
+        {/if}
+
+        {#if openRecordingsPanelFor === catalogueId}
+          <li class="catalogue-panel recordings-panel">
+            {#if recordingsError}
+              <p class="form-error">{recordingsError}</p>
+            {:else}
+              <ul class="recordings-list">
+                {#each recordings as song (song.id)}
+                  <li>
+                    <div class="recording-row">
+                      <span class="recording-song">{song.artist} – {song.name}</span>
+                      <span class="recording-status">{recordingStatusText(song)}</span>
+                      <label class="recording-pick">
+                        <span>{song.hasRecording ? 'Replace' : 'Upload'}</span>
+                        <input
+                          type="file"
+                          accept=".mp3,audio/mpeg"
+                          aria-label={`Upload a recording for ${song.name}`}
+                          disabled={uploadingSongId !== null}
+                          onchange={(e) => void submitRecording(e, catalogueId, song.id)}
+                        />
+                      </label>
+                    </div>
+                    {#if uploadingSongId === song.id}
+                      <p class="song-status">Uploading… {Math.round(uploadProgress * 100)}%</p>
+                    {:else if recordingNotice?.songId === song.id}
+                      <p class={recordingNotice.isError ? 'form-error' : 'song-status'}>{recordingNotice.text}</p>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
           </li>
         {/if}
 
@@ -340,6 +447,60 @@
   .song-status {
     color: var(--ink-dim);
     font-size: var(--text-md);
+  }
+
+  .recordings-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .recording-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .recording-song {
+    font-size: var(--text-base);
+    color: var(--ink);
+    flex: 1 1 12rem;
+  }
+
+  .recording-status {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--ink-dim);
+  }
+
+  /* The file input stays focusable and labeled but hidden behind a text button. */
+  .recording-pick {
+    position: relative;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink);
+    border: 1px solid var(--border);
+    padding: var(--space-1) var(--space-2);
+    cursor: pointer;
+  }
+
+  .recording-pick input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .recording-pick:focus-within {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
 
   .owners-list {

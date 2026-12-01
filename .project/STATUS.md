@@ -1,5 +1,138 @@
 # sync-tab-scroll — Project Status
 
+_Updated: 2026-11-30 (**Ran `/ardd-status` on branch `feat/recording-uploads`
+after `/ardd-plan` approved `plan-recording-uploads-2026-11-30-8122.md` and
+`/ardd-implement` worked `tasks-recording-uploads-6436.md` (T001–T008 done,
+T009 open: the live-site check after merge).** This pass checked
+frontmatter, `[OPEN]` markers, the ArDD scripts, the register, and the
+feedback and tasks directories, and read this branch's artifact, plan,
+tasks and feature changes against the rest of the artifacts. The six
+artifacts were not re-read in full for unrelated conflicts. This block is
+written on the feature branch and reaches `main` with its PR.
+
+## Artifacts Found
+- brand.md — stable ✅ (`last_updated: 2026-11-28`)
+- constitution.md — stable ✅ (v1.8.0, `next_step_prompt: auto`)
+- datamodel.md — stable ✅ (`last_updated: 2026-11-28`)
+- infrastructure.md — stable ✅ (`last_updated: 2026-11-30`: recording
+  upload routes, `RECORDING_UPLOAD_ENABLED`, upload staging on the catalog
+  volume)
+- pipeline.md — stable ✅ (`last_updated: 2026-11-27`)
+- ui.md — stable ✅ (`last_updated: 2026-11-30`: Recordings panel)
+
+| Artifact | Status | Open questions |
+|---|---|---|
+| brand.md | stable ✅ | — |
+| constitution.md | stable ✅ | — |
+| datamodel.md | stable ✅ | — |
+| infrastructure.md | stable ✅ | — |
+| pipeline.md | stable ✅ | — |
+| ui.md | stable ✅ | — |
+
+## Cross-Artifact Issues
+- [CONFLICT] infrastructure.md's catalog sync section ("Not synced") still
+  says `recording.mp3` files are "still uploaded to the volume by hand";
+  the new **Recording upload** section in the same artifact (In-App
+  Authoring) says a catalogue owner uploads them in the app. The "Not
+  synced" line should point at the upload, with `railway ssh` as the
+  operator's fallback.
+- [GAP] datamodel.md (`CatalogSong.recordingPath`) and pipeline.md
+  (Optional recording assets) both call `recording.mp3`
+  "operator-supplied". Since this branch, a catalogue owner can supply it
+  too.
+- [GAP] The feature entry `recording-uploads-for-members` requires
+  recordings to be **private** ("must never be publicly downloadable from
+  wherever they're stored on the way"). Upload staging is in a dot
+  directory and is never served, but the uploaded file lands at
+  `<catalogue>/<song>/recording.mp3`, which `/catalog/` serves to anyone
+  with the path, as for operator-added recordings. That is the backlogged
+  `private-catalogue-file-access`; the recording-uploads plan doesn't
+  mention it. Not a regression, but the feature's "Private" requirement is
+  only met once that entry is done.
+
+## Within-Artifact Issues
+No `[OPEN: ...]` placeholders in any artifact (grep). No draft-status
+artifacts.
+
+Register and plan (not artifacts, reported for the same branch):
+- [STALE] `.project/features/recording-uploads-for-members.md` "To decide"
+  still lists "owners only, or members too" as open; the approved plan
+  settled it (Scope, Out: "Uploads by members who aren't owners (user,
+  2026-11-30: owners only)"), and `infrastructure.md` documents owner-only
+  routes. The slug and the "Options" text ("back up the old file") predate
+  those decisions; the entry's Decisions section already records the
+  no-backup change.
+- The plan's one Open Question (checking the recording's length against
+  the tab) is answered in place ("Left out"), so it doesn't block.
+
+## Constitution Compliance
+Not re-checked in full. The recording routes follow IX (validate at the
+trust boundary) as documented: slug-validated ids resolved under the catalog
+root, 404 after the owner gate, size cap, MP3/CBR check before the rename.
+No new dependency (V; plan Complexity Tracking).
+
+## Diagrams
+- datamodel.md — stale ⚠️ (run /ardd-diagram datamodel)
+- infrastructure.md — stale ⚠️ (run /ardd-diagram infrastructure)
+- ui.md — stale ⚠️ (run /ardd-diagram ui)
+
+## Code-vs-Artifact Defects
+52 known defects — see `DEFECTS.md`, last checked 2026-11-29 (against
+`main` at `6c930ac`; datamodel 7, infrastructure 18, ui 14, pipeline 3,
+brand 5, constitution 5). Run `/ardd-defects` to refresh. This branch's
+code isn't on `main` yet, so it isn't covered.
+
+## Feedback
+2 open feedback files — see `.project/feedback/`, will be picked up by the
+next `/ardd-plan`:
+- `feedback-prod-walkthrough-2026-11-28-4c03.md` (8 items)
+- `feedback-code-audit-2026-11-28-0502.md` (43 items, many already done in
+  PRs #72–#82; the file is still `status: open`)
+
+## Feature Backlog
+8 backlogged · 0 planned · 1 tasked · 44 implemented — see
+`.project/features/`. Target a backlogged slug with `/ardd-plan <slug>`.
+The tasked entry is `recording-uploads-for-members`
+(`tasks-recording-uploads-6436.md`, 8/9, `in-progress`). No feature
+carries an `epic`.
+
+## Orphaned Completion Flips
+None — `completion-flip-check.sh` ran clean over all completed tasks files.
+
+## Work Queue
+None — no `ready` tasks file (`tasks-recording-uploads-6436.md` is
+`in-progress` on this branch).
+
+## In Flight
+- This checkout, branch `feat/recording-uploads`:
+  `tasks-recording-uploads-6436.md` in-progress, 8/9 (T009, the live-site
+  check, waits for merge and deploy).
+- Worktree `.claude/worktrees/listen` (detached) —
+  `tasks-per-song-default-start-point-5e1d.md` completed, 9/9.
+- Worktree `.claude/worktrees/integration` (branch
+  `integ/afk-2026-11-27`) — no tasks file.
+- Worktree `.claude/worktrees/all-open` (branch `local/all-open-2`) — no
+  tasks file.
+- 28 worktrees merged, reapable (`worktree-reap.sh --dry-run`): afk-base,
+  afk-docs, afk-horizontal, afk-pipeline, afk-playback-ui, afk-settings,
+  afk-vocals, alphatab-lyrics, backlog, bar-inputs, bar-rail,
+  default-name, default-start-point, drop-drift-spec, feedback-walk,
+  glide-ticker, lyrics-timing, menu-rework, name-chars, parts-and-modal,
+  per-pass-lyrics, row-top-scroll, settings-tidy, song-picker, theme-mono,
+  ts7-node, unique-names, walk-ux (all under `.claude/worktrees/`).
+
+ArDD update available: installed `9bc9b38fa85`, source at `v1.2.1-beta.6`
+(beta channel) — run `/ardd-update`.
+
+## Summary
+4 issues found (1 conflict, 2 gaps, 1 stale register entry), plus 3 stale
+diagrams. None blocks planning. Safe to /plan: yes. Recommended next step:
+merge the `feat/recording-uploads` PR and run T009 on the live site; fix
+the infrastructure.md "Not synced" line and the "operator-supplied"
+wording in datamodel.md and pipeline.md, and update the feature entry's
+"To decide", before or with that merge. Then `/ardd-diagram` for the three
+stale diagrams.**)_
+
 _Updated: 2026-11-26 (**Ran `/ardd-status` after `/ardd-feedback` filed
 `feedback-song-part-control-during-playb-dba8.md` (4 items).** This is a
 light pass: frontmatter, `[OPEN]` markers, the ArDD scripts, the register

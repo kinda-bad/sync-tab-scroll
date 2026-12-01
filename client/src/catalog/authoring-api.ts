@@ -82,20 +82,23 @@ export interface UploadSongOptions {
   xhrFactory?: () => XMLHttpRequest;
 }
 
+interface SendFileOptions {
+  contentType?: string;
+  onSent?: () => void;
+  /** Fraction of the file sent so far, 0 to 1. */
+  onProgress?: (fraction: number) => void;
+  xhrFactory: () => XMLHttpRequest;
+}
+
 /**
- * Uploads a Guitar Pro file to a catalogue. XHR, not fetch, because only XHR
- * reports upload progress, which is how the modal tells "uploading" from
- * "processing".
+ * Sends a file and resolves to the parsed JSON reply, or the server's error.
+ * XHR, not fetch, because only XHR reports upload progress.
  */
-export function uploadSong(
-  catalogueId: string,
-  { artist, title, submitterName, file }: NewSong,
-  { onSent, xhrFactory = () => new XMLHttpRequest() }: UploadSongOptions = {},
-): Promise<ApiResult> {
+function sendFile<T>(method: string, url: string, file: File, { contentType, onSent, onProgress, xhrFactory }: SendFileOptions): Promise<ApiResult<{ body: T }>> {
   return new Promise((resolve) => {
     const xhr = xhrFactory();
-    const qs = new URLSearchParams({ artist, title, submitterName }).toString();
-    xhr.open('POST', `${cataloguePath(catalogueId, 'songs')}?${qs}`);
+    xhr.open(method, url);
+    if (contentType) xhr.setRequestHeader('content-type', contentType);
     // A tiny body can finish before any 'progress' tick fires at all (real
     // browser behavior, not just a test artifact), so the upload's own
     // 'load' event is the reliable fallback signal for "fully sent".
@@ -106,23 +109,78 @@ export function uploadSong(
       onSent?.();
     };
     xhr.upload.addEventListener('progress', (e) => {
-      if (e.lengthComputable && e.loaded >= e.total) markSent();
+      if (!e.lengthComputable) return;
+      onProgress?.(e.total > 0 ? e.loaded / e.total : 1);
+      if (e.loaded >= e.total) markSent();
     });
     xhr.upload.addEventListener('load', markSent);
     xhr.addEventListener('load', () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve({ ok: true });
-        return;
-      }
-      let error = `Failed (${xhr.status})`;
+      let body: (T & { error?: string }) | undefined;
       try {
-        error = (JSON.parse(xhr.responseText) as { error?: string }).error ?? error;
+        body = JSON.parse(xhr.responseText) as T & { error?: string };
       } catch {
         // Not JSON: keep the status.
       }
-      resolve({ ok: false, error });
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve({ ok: true, body: (body ?? {}) as T });
+        return;
+      }
+      resolve({ ok: false, error: body?.error ?? `Failed (${xhr.status})` });
     });
     xhr.addEventListener('error', () => resolve({ ok: false, error: NETWORK_ERROR }));
     xhr.send(file);
   });
+}
+
+/**
+ * Uploads a Guitar Pro file to a catalogue. Progress is how the modal tells
+ * "uploading" from "processing".
+ */
+export async function uploadSong(
+  catalogueId: string,
+  { artist, title, submitterName, file }: NewSong,
+  { onSent, xhrFactory = () => new XMLHttpRequest() }: UploadSongOptions = {},
+): Promise<ApiResult> {
+  const qs = new URLSearchParams({ artist, title, submitterName }).toString();
+  const result = await sendFile('POST', `${cataloguePath(catalogueId, 'songs')}?${qs}`, file, { onSent, xhrFactory });
+  return result.ok ? { ok: true } : result;
+}
+
+export interface RecordingStatus {
+  id: string;
+  name: string;
+  artist: string;
+  hasRecording: boolean;
+  hasSyncPoints: boolean;
+}
+
+/** The catalogue's songs with whether each has a recording and sync points (owner only). */
+export async function fetchRecordings(catalogueId: string): Promise<ApiResult<{ songs: RecordingStatus[] }>> {
+  const reply = await requestJson<{ songs?: RecordingStatus[]; error?: string }>(cataloguePath(catalogueId, 'recordings'));
+  if ('error' in reply) return { ok: false, error: reply.error };
+  const { res, body } = reply;
+  if (!res.ok) return { ok: false, error: body.error ?? `Failed (${res.status})` };
+  return { ok: true, songs: body.songs ?? [] };
+}
+
+export interface UploadRecordingOptions {
+  /** Fraction of the file sent so far, 0 to 1. */
+  onProgress?: (fraction: number) => void;
+  /** Tests only; real code uses the global `XMLHttpRequest`. */
+  xhrFactory?: () => XMLHttpRequest;
+}
+
+/**
+ * Adds or replaces a song's `recording.mp3`. Resolves with whether the song
+ * has sync points: without them the recording is stored but doesn't play yet.
+ */
+export async function uploadRecording(
+  catalogueId: string,
+  songId: string,
+  file: File,
+  { onProgress, xhrFactory = () => new XMLHttpRequest() }: UploadRecordingOptions = {},
+): Promise<ApiResult<{ hasSyncPoints: boolean }>> {
+  const url = cataloguePath(catalogueId, `songs/${encodeURIComponent(songId)}/recording`);
+  const result = await sendFile<{ hasSyncPoints?: boolean }>('PUT', url, file, { contentType: 'audio/mpeg', onProgress, xhrFactory });
+  return result.ok ? { ok: true, hasSyncPoints: result.body.hasSyncPoints === true } : result;
 }

@@ -11,6 +11,7 @@ import { createAccountStore } from './accounts/factory.js';
 import { createProviderRegistry } from './auth/providers.js';
 import { createAuthRequestHandler } from './auth/auth-routes.js';
 import { createSongUploadRequestHandler } from './routes/song-upload-route.js';
+import { createRecordingUploadRequestHandler } from './routes/recording-upload-route.js';
 import { createCatalogueAuthoringRequestHandler } from './routes/catalogue-authoring-routes.js';
 import { attachWsGateway } from './ws-gateway.js';
 import { startPlaybackTickLoop } from './playback-tick-loop.js';
@@ -46,6 +47,7 @@ export async function createServer(config: ServerConfig): Promise<http.Server> {
     config: config.account,
     providers: createProviderRegistry(config.account),
     songUploadEnabled: config.songUploadEnabled,
+    recordingUploadEnabled: config.recordingUploadEnabled,
   });
   // In-app authoring's upload trust surface (T008/T009/T010; infrastructure.md
   // "Upload trust surface") — mounted after auth (it resolves the session
@@ -54,6 +56,13 @@ export async function createServer(config: ServerConfig): Promise<http.Server> {
     ctx,
     catalogRoot: config.catalogRoot,
     songUploadEnabled: config.songUploadEnabled,
+  });
+  // Recording upload and the recordings list (plan-recording-uploads), same
+  // auth seam and position as the song upload.
+  const recordingUploadHandler = createRecordingUploadRequestHandler({
+    ctx,
+    catalogRoot: config.catalogRoot,
+    recordingUploadEnabled: config.recordingUploadEnabled,
   });
   // T012/T016/T017 — create-catalogue + invite generate/redeem. Mounted
   // alongside the upload trust surface, same auth seam and position in the chain.
@@ -84,6 +93,7 @@ export async function createServer(config: ServerConfig): Promise<http.Server> {
   const httpServer = http.createServer((req, res) => {
     if (authHandler(req, res)) return;
     if (songUploadHandler(req, res)) return;
+    if (recordingUploadHandler(req, res)) return;
     if (catalogueAuthoringHandler(req, res)) return;
     if (catalogWebhookHandler(req, res)) return;
     if (catalogHandler(req, res)) return;

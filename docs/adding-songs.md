@@ -24,7 +24,7 @@ the operator.
 
 Pushing the folder to the catalog repo's `main` adds the song to the live app
 within a minute or so (`infrastructure.md`, "Catalog Sync"). The recording
-isn't in git, so the operator uploads it.
+isn't in git, so a catalog owner uploads it in the app.
 
 ## Who can do what today
 
@@ -33,7 +33,7 @@ isn't in git, so the operator uploads it.
 | 1–6: tab, pipeline, consent, part names, check locally | yes | |
 | 7: buy the recording | yes (or ask the operator) | |
 | 8–9: sync points, lyric timing | yes, with the recording and the timing tools' Python setup | |
-| 10: upload the recording to the server | | yes |
+| 10: upload the recording to the server | catalog owners, in the app | or the operator, over `railway ssh` |
 | 11: push the song | yes | |
 
 ## Steps
@@ -135,7 +135,8 @@ ffmpeg -i original.mp3 -map 0:a -c:a libmp3lame -b:a 320k -write_xing 1 recordin
 ```
 
 Keep the original in `catalog-originals/`. Re-encode **before** fitting
-sync points.
+sync points. The app's upload (step 10) refuses a variable-bitrate file and
+shows this same command.
 
 ### 8. Fit the sync points
 
@@ -178,12 +179,19 @@ position only (no lyric text: this repo is public), precise enough to
 redo. Notes from listening go, word for word, in the catalog repo's
 `LISTENING-NOTES.md` (private, so lyrics are fine there).
 
-### 10. Upload the recording (operator)
+### 10. Upload the recording
 
-`recording.mp3` isn't in git, so the operator copies it to the server's
-catalog volume over `railway ssh`. Upload it **before** pushing the
-`syncPoints` (step 11): the app notices a new recording when it rescans the
-catalog, and the push is what triggers that rescan.
+`recording.mp3` isn't in git. In the app, open "My catalogues" from the
+account menu, choose **Recordings** on the song's catalogue, and use
+**Upload** (or **Replace**) on the song. You need to be an owner of that
+catalogue. Until the song's `syncPoints` are pushed (step 11), it's listed
+as "Needs sync points" and doesn't play the recording yet; the upload and
+the push can happen in either order.
+
+The operator can still copy it to the server's catalog volume over
+`railway ssh` instead. Done that way, upload it **before** pushing the
+`syncPoints`: the app notices a new recording when it rescans the catalog,
+and the push is what triggers that rescan.
 
 ### 11. Push
 

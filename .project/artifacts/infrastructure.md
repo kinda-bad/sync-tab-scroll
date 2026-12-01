@@ -4,7 +4,7 @@ status: stable
 last_updated: 2026-11-30
 diagram_type: graph TD
 render_section: Infrastructure
-diagram_status: current
+diagram_status: stale
 ---
 
 # Infrastructure
@@ -661,8 +661,9 @@ change. Off unless `CATALOG_SYNC_REPO`, `CATALOG_SYNC_GITHUB_TOKEN` and
   the host picks a song and clients have already loaded its `.gp`, so a
   change to a selected song shows once the host switches to another song
   and back (re-picking the same song is a no-op), or in a new session.
-- **Not synced:** `recording.mp3` files, which git doesn't track; they're
-  still uploaded to the volume by hand.
+- **Not synced:** `recording.mp3` files, which git doesn't track; a catalogue owner
+  uploads one in the app (Recording upload, In-App Authoring), or the
+  operator copies it to the volume by hand.
 
 ## Catalogue Activation Key Unlock
 
@@ -1355,6 +1356,40 @@ locked-looks-nonexistent posture of `catalogue-unlock` and `song-select`;
 that is the cost of global ids (catalogue-scoped ids would avoid it). If the pipeline's
 slugified `artist-title` isn't a valid slug (e.g. a title with no ASCII
 letters or digits), the upload is refused with 400.
+
+**Upload staging stays on the catalog volume** (2026-11-30). Both upload
+routes stage inside the catalog root, in dot directories (`.song-uploads/`,
+`.recording-uploads/`) that the loader, `/catalog/` and the catalog sync all
+skip. The final step is a `rename` into the catalogue, and on Railway the
+catalog is its own volume: a rename from `os.tmpdir()` would fail with
+EXDEV. The song upload's staged `.gp` is only read, so it stays in
+`os.tmpdir()`. Staging is removed on every path.
+
+**Recording upload** (plan-recording-uploads, 2026-11-30). A catalogue
+owner adds or replaces a song's `recording.mp3` in the app, instead of the
+operator copying it over `railway ssh`. Two owner-only routes, both off
+when `RECORDING_UPLOAD_ENABLED=false` (`ServerConfig.recordingUploadEnabled`,
+default on, reported on `/me` as `recordingUploadEnabled`). It is separate
+from `SONG_UPLOAD_ENABLED`: a recording is added to a song that already
+passed the consent gate.
+
+- `GET /catalogues/:catalogueId/recordings` lists the catalogue's song
+  folders, read from disk rather than the `CatalogStore` (which treats a
+  recording without `syncPoints` as no recording):
+  `{ songs: [{ id, name, artist, hasRecording, hasSyncPoints }] }`.
+- `PUT /catalogues/:catalogueId/songs/:songId/recording` takes the raw MP3
+  as the body. In order: the switch (503), the owner gate (401/403), both
+  ids valid slugs naming a song folder (a `meta.json`) under the catalog
+  root (404, after the owner gate so a non-owner can't probe), then the body
+  streams to staging with a 40 MiB cap (413). The staged file must be an
+  MPEG audio stream after any ID3v2 tag (400 "not an MP3 file") and constant
+  bitrate: no `Xing` or `VBRI` tag in the first frame (`Info` is fine) and
+  the first 50 frames share one bitrate (400, with the `ffmpeg` command that
+  re-encodes it; `song-catalog/mp3-check.ts`). It is then renamed over
+  `recording.mp3` (a replaced recording is not kept), the catalog is
+  rescanned, and the reply says whether the song has `syncPoints`.
+  `recording.mp3` isn't in git, so the catalog sync never touches it, and
+  the upload and the `syncPoints` push can happen in either order.
 
 **Consent gating (build vs. ship).** The authoring mechanism itself is not
 gated on real consent/ToS text existing (owner decision) — self-hosted/
