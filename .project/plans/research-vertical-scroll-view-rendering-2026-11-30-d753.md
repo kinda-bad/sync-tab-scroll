@@ -74,7 +74,7 @@ scale 1.3 (the app's phone scale), a 700 px scroll box, `scrollOffsetY
 | Render, desktop CPU | ~0.38 s for 120 bars |
 | Render, CPU throttled 4× (CDP `Emulation.setCPUThrottlingRate`) | ~0.9 s |
 | Scroll while playing | Never moved backward, at most 2 px per frame, about 50–80 px/s at 120 bpm. The speed changes from row to row because each row scrolls its own height in one bar's time and rows differ in height. That's the same kind of varying speed the user accepted in the horizontal view |
-| Frame gaps while playing, throttled 4× | p50 8.3 ms (the desktop's 120 Hz frame), p95 9.9 ms, max 17 ms (one skipped frame). No longer stalls |
+| Frame gaps while playing, throttled 4× | p50 8.3 ms (the desktop's 120 Hz frame), p95 9.9 ms, max 17 ms (one skipped frame). No stalls beyond that |
 | Start of the song | `scrollTop` sat at 0 for the first ~600 ms. A negative offset clamps at 0, so **bar 1 can't reach the line** without top padding |
 | End of the song | The handler pads the canvas bottom by `scrollContainer.width + scrollOffsetX` (`padding-bottom: 390px`). That's the wrong axis, the same mix-up as the `forceScrollTo` bug we already work around. It sufficed in the spike only by coincidence. On a taller screen, or with the line lower down, **the last rows can't reach the line** |
 
