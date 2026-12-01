@@ -1,7 +1,7 @@
 ---
 plan: plan-private-catalogue-file-access-2026-11-30-1e43.md
 generated: 2026-11-30
-status: in-progress
+status: completed
 ---
 
 # Tasks
@@ -18,4 +18,4 @@ status: in-progress
 ## Phase 3: Docs and live check
 
 - [x] T004 [artifacts: infrastructure, datamodel] Replace infrastructure.md's note that private files are public with the signed-link design; note the signed query on `gpFilePath` in datamodel.md; record the decisions in the feature entry; stamp both artifacts.
-- [ ] T005 After the PR is merged and deployed, on the live site: a private song's tab, lyrics and recording load in a session that unlocked its catalogue, and `curl -sI https://sts.ty-pe.com/catalog/<private catalogue>/<song>/recording.mp3` (no signature) answers 404. Then flip the feature to implemented.
+- [x] T005 After the PR is merged and deployed, on the live site: a private song's tab, lyrics and recording load in a session that unlocked its catalogue, and `curl -sI https://sts.ty-pe.com/catalog/<private catalogue>/<song>/recording.mp3` (no signature) answers 404. Then flip the feature to implemented.
