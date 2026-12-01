@@ -1,7 +1,15 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import type { Page } from '@playwright/test';
 import AppHarness from '../test-harness/AppHarness.svelte';
-import { routeFixtures, session, setStore } from '../test-harness/app-fixtures';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { routeFixtures, session, setStore, song } from '../test-harness/app-fixtures';
+
+// A 16-bar song, for walking several bars in a row.
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const longGp = fs.readFileSync(path.resolve(__dirname, '../../test-fixtures/fixture-catalog/recording-skewed/recording-skewed.gp'));
+const longSong = { ...song, gpFilePath: '/long.gp', lyricsLrc: null };
 
 /**
  * progress-strip-times-and-seek (ui.md Arrow keys): the App's window keydown
@@ -41,14 +49,14 @@ test('held Right steps several bars and sends one seek', async ({ mount, page })
   await pausedHost(page);
   const passes = await page.evaluate(() => (window as unknown as Win).__getApi()!.tickCache.masterBars.length);
   expect(passes).toBeGreaterThan(1);
-  // Three presses within the debounce: one seek, three passes on (wrapping on a short song).
-  const third = await passStart(page, 3 % passes);
-  await page.keyboard.down('ArrowRight');
-  await page.keyboard.down('ArrowRight');
-  await page.keyboard.down('ArrowRight');
+  // Repeats within the debounce: one seek, one pass on per repeat (wrapping
+  // on a short song), however late alphaTab reports each step's position.
+  const steps = passes + 1;
+  const expected = await passStart(page, steps % passes);
+  for (let i = 0; i < steps; i++) await page.keyboard.down('ArrowRight');
   await page.keyboard.up('ArrowRight');
   await page.waitForTimeout(500);
-  expect(await seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: third }]);
+  expect(await seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: expected }]);
 });
 
 test('an arrow in a Settings measure field stays in the field and doesn’t seek; with the desktop Menu open elsewhere it seeks', async ({ mount, page }) => {
@@ -76,4 +84,17 @@ test('a member’s arrows do nothing', async ({ mount, page }) => {
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(400);
   expect(await seeks(page)).toEqual([]);
+});
+
+test('quick presses each step one bar, however late alphaTab reports the position', async ({ mount, page }) => {
+  await page.route('**/long.gp', (route) => route.fulfill({ body: longGp, contentType: 'application/octet-stream' }));
+  await mount(AppHarness);
+  await setStore(page, 'playback', session('playback', { playbackState: { status: 'paused', tickPosition: 0, bpm: 120, serverTimestamp: 0 } }), 'p1', [longSong]);
+  const strip = page.getByRole('slider', { name: 'Song position' });
+  await expect(strip).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__getApi()?.isReadyForPlayback ?? false), { timeout: 15_000 }).toBe(true);
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+  // Bar 7, 12 s in at 120 bpm.
+  await expect(strip).toHaveAttribute('aria-valuetext', '0:12 of 0:32, bar 7 beat 1');
+  await expect.poll(() => seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: 6 * 3840 }]);
 });
