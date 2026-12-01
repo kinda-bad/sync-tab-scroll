@@ -1,6 +1,6 @@
 ---
 slug: pick-measure-from-tab
-status: tasked
+status: implemented
 logged: 2026-11-28
 plan: plan-pick-measure-from-tab-2026-11-30-12fa.md
 tasks: tasks-pick-measure-from-tab-1a34.md
