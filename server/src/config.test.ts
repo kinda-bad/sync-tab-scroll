@@ -8,6 +8,7 @@ const ENV_KEYS = [
   'SESSION_EMPTY_TTL_MS',
   'REQUIRE_SONG_CONSENT',
   'SONG_UPLOAD_ENABLED',
+  'RECORDING_UPLOAD_ENABLED',
   'CLIENT_ROOT',
   'DEV_UNLOCK_ALL_CATALOGUES',
   'DATABASE_URL',
@@ -61,6 +62,7 @@ describe('loadConfig', () => {
       sessionEmptyTtlMs: 43_200_000,
       requireSongConsent: false,
       songUploadEnabled: true,
+      recordingUploadEnabled: true,
       clientRoot: '/tmp/my-client-dist',
       devUnlockAllCatalogues: false,
       account: DEFAULT_ACCOUNT,
@@ -76,6 +78,7 @@ describe('loadConfig', () => {
       sessionEmptyTtlMs: 43_200_000,
       requireSongConsent: false,
       songUploadEnabled: true,
+      recordingUploadEnabled: true,
       clientRoot: '../client/dist',
       devUnlockAllCatalogues: false,
       account: DEFAULT_ACCOUNT,
@@ -206,5 +209,15 @@ describe('loadCliDatabaseUrl', () => {
     expect(loadCliDatabaseUrl()).toBeUndefined();
     process.env.DATABASE_URL = '';
     expect(loadCliDatabaseUrl()).toBeUndefined();
+  });
+
+  it('defaults recordingUploadEnabled to true when RECORDING_UPLOAD_ENABLED is unset', () => {
+    expect(loadConfig().recordingUploadEnabled).toBe(true);
+  });
+
+  it('sets recordingUploadEnabled to false when RECORDING_UPLOAD_ENABLED=false', () => {
+    process.env.RECORDING_UPLOAD_ENABLED = 'false';
+
+    expect(loadConfig().recordingUploadEnabled).toBe(false);
   });
 });

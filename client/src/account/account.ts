@@ -19,6 +19,8 @@ export interface AccountState {
   ownedCatalogueIds: string[];
   /** T014: whether the server currently accepts in-app song uploads (gates "Add song" — absent, not disabled, when false). Defaults true so an older/mocked `/me` body doesn't wrongly hide the action. */
   songUploadEnabled: boolean;
+  /** Whether the server accepts recording uploads (gates the Recordings panel). Defaults true, like `songUploadEnabled`. */
+  recordingUploadEnabled: boolean;
 }
 
 /** Shape of the `/me` response (server auth-routes.ts). */
@@ -27,19 +29,21 @@ export interface MeResponse {
   user: { displayName: string } | null;
   ownedCatalogueIds?: string[];
   songUploadEnabled?: boolean;
+  recordingUploadEnabled?: boolean;
 }
 
 /** Pure mapping from a `/me` body to client account state. */
 export function accountStateFromMe(body: MeResponse): AccountState {
   const ownedCatalogueIds = body.ownedCatalogueIds ?? [];
   const songUploadEnabled = body.songUploadEnabled ?? true;
-  if (!body.accountsEnabled) return { status: 'unavailable', displayName: null, ownedCatalogueIds: [], songUploadEnabled };
-  if (!body.user) return { status: 'signed-out', displayName: null, ownedCatalogueIds: [], songUploadEnabled };
-  return { status: 'signed-in', displayName: body.user.displayName, ownedCatalogueIds, songUploadEnabled };
+  const recordingUploadEnabled = body.recordingUploadEnabled ?? true;
+  if (!body.accountsEnabled) return { status: 'unavailable', displayName: null, ownedCatalogueIds: [], songUploadEnabled, recordingUploadEnabled };
+  if (!body.user) return { status: 'signed-out', displayName: null, ownedCatalogueIds: [], songUploadEnabled, recordingUploadEnabled };
+  return { status: 'signed-in', displayName: body.user.displayName, ownedCatalogueIds, songUploadEnabled, recordingUploadEnabled };
 }
 
 function createAccountStore() {
-  const { subscribe, set } = writable<AccountState>({ status: 'unknown', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true });
+  const { subscribe, set } = writable<AccountState>({ status: 'unknown', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
   return { subscribe, set };
 }
 
@@ -82,7 +86,7 @@ export async function loadAccount(fetchFn: typeof fetch = fetch): Promise<Accoun
   try {
     state = await fetchMe(fetchFn);
   } catch {
-    state = { status: 'unavailable', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true };
+    state = { status: 'unavailable', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true };
   }
   accountStore.set(state);
   return state;

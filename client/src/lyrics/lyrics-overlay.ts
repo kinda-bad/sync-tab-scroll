@@ -327,7 +327,9 @@ export function createLyricsOverlay(
     track.style.minHeight = '';
     if (scroll !== 'line' || songLines.length === 0 || overlay.style.display === 'none') return;
     if (overlay.getBoundingClientRect().width === 0) return;
-    const cap = document.documentElement.clientHeight * MAX_STRIP_FRACTION;
+    // The cap is on the whole strip: the track plus the strip's own padding.
+    const chrome = overlay.getBoundingClientRect().height - track.getBoundingClientRect().height;
+    const cap = document.documentElement.clientHeight * MAX_STRIP_FRACTION - chrome;
     overlay.classList.add('lyrics-overlay--measuring');
     // The track's height with `line` current (and the placeholder before it,
     // before singing).
@@ -362,15 +364,9 @@ export function createLyricsOverlay(
   }
   sizeLineStrip();
   // Re-sized when the strip's width changes (a rotation, the desktop
-  // breakpoint) and once the web font has loaded, since either rewraps.
+  // breakpoint; stripObserver, below) and once the web font has loaded,
+  // since either rewraps.
   let sizedWidth = overlay.getBoundingClientRect().width;
-  const widthObserver = new ResizeObserver(() => {
-    const width = overlay.getBoundingClientRect().width;
-    if (width === sizedWidth) return;
-    sizedWidth = width;
-    sizeLineStrip();
-  });
-  widthObserver.observe(overlay);
   let destroyed = false;
   void document.fonts?.ready.then(() => {
     if (!destroyed) sizeLineStrip();
@@ -602,8 +598,17 @@ export function createLyricsOverlay(
       reserveHost?.style.removeProperty('--lyrics-strip-bottom-reserve');
     }
   }
-  const reserveObserver = new ResizeObserver(() => applyReserve());
-  reserveObserver.observe(overlay);
+  // One observer for both, so the order is explicit: a width change first
+  // re-sizes line mode's strip, then the reserve follows the strip's height.
+  const stripObserver = new ResizeObserver(() => {
+    const width = overlay.getBoundingClientRect().width;
+    if (width !== sizedWidth) {
+      sizedWidth = width;
+      sizeLineStrip();
+    }
+    applyReserve();
+  });
+  stripObserver.observe(overlay);
   applyReserve();
 
   // Each preference this strip follows (Settings › Lyrics), applied live.
@@ -650,13 +655,12 @@ export function createLyricsOverlay(
   return {
     destroy() {
       destroyed = true;
-      widthObserver.disconnect();
       for (const unsubscribe of unsubscribers) unsubscribe();
       glideBand?.destroy();
       api.playerPositionChanged.off(handler);
       window.removeEventListener('resize', resizeHandler);
       cancelAnimationFrame(resizeFrame);
-      reserveObserver.disconnect();
+      stripObserver.disconnect();
       container.style.height = '';
       container.parentElement?.style.removeProperty('--lyrics-strip-bottom-reserve');
       if (api.settings) api.settings.player.scrollOffsetY = 0;

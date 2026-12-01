@@ -45,7 +45,7 @@ export function handleSessionCreate(ctx: HandlerContext, socket: WebSocket, mess
 
   ctx.connections.attach(socket, { sessionCode: session.code, participantId: hostId });
   ctx.connections.send(socket, { type: 'session-state', session, selfParticipantId: hostId });
-  ctx.connections.send(socket, { type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) });
+  ctx.connections.send(socket, { type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session, [], ctx.catalogStore.fileLinks) });
 
   // Host-only membership auto-unlock (T014): if the creator is a logged-in user,
   // seed their epoch-current catalogue memberships and re-broadcast the pair.

@@ -62,7 +62,8 @@
 
     if (anchor) lyricsTickerAnchor.set(anchor);
     lyricsTickerScroll.set(scroll);
-    createLyricsOverlay(fakeApi, lines, container, { measures });
+    const overlay = createLyricsOverlay(fakeApi, lines, container, { measures });
+    (window as unknown as { __destroy: () => void }).__destroy = () => overlay.destroy();
 
     // Each hook sets the preference itself, which the overlay follows.
     (window as unknown as { __drive: (tick: number) => void }).__drive = (tick: number) => handler?.({ currentTick: tick });

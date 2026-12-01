@@ -5,26 +5,26 @@ import { toastStore } from '../ui/toast-store.js';
 
 describe('accountStateFromMe (T016)', () => {
   it('maps accountsEnabled=false to unavailable (affordances absent)', () => {
-    expect(accountStateFromMe({ accountsEnabled: false, user: null, ownedCatalogueIds: [], songUploadEnabled: true })).toEqual({
+    expect(accountStateFromMe({ accountsEnabled: false, user: null, ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true })).toEqual({
       status: 'unavailable',
       displayName: null,
-      ownedCatalogueIds: [], songUploadEnabled: true,
+      ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true,
     });
   });
 
   it('maps enabled + no user to signed-out', () => {
-    expect(accountStateFromMe({ accountsEnabled: true, user: null, ownedCatalogueIds: [], songUploadEnabled: true })).toEqual({
+    expect(accountStateFromMe({ accountsEnabled: true, user: null, ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true })).toEqual({
       status: 'signed-out',
       displayName: null,
-      ownedCatalogueIds: [], songUploadEnabled: true,
+      ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true,
     });
   });
 
   it('maps enabled + user to signed-in with the display name', () => {
-    expect(accountStateFromMe({ accountsEnabled: true, user: { displayName: 'Ada' }, ownedCatalogueIds: [], songUploadEnabled: true })).toEqual({
+    expect(accountStateFromMe({ accountsEnabled: true, user: { displayName: 'Ada' }, ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true })).toEqual({
       status: 'signed-in',
       displayName: 'Ada',
-      ownedCatalogueIds: [], songUploadEnabled: true,
+      ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true,
     });
   });
 
@@ -32,8 +32,18 @@ describe('accountStateFromMe (T016)', () => {
   // into AccountState for a signed-in owner.
   it('maps a signed-in owner\'s ownedCatalogueIds through unchanged', () => {
     expect(
-      accountStateFromMe({ accountsEnabled: true, user: { displayName: 'Ada' }, ownedCatalogueIds: ['my-band', 'other-band'], songUploadEnabled: true }),
-    ).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: ['my-band', 'other-band'], songUploadEnabled: true });
+      accountStateFromMe({ accountsEnabled: true, user: { displayName: 'Ada' }, ownedCatalogueIds: ['my-band', 'other-band'], songUploadEnabled: true, recordingUploadEnabled: true }),
+    ).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: ['my-band', 'other-band'], songUploadEnabled: true, recordingUploadEnabled: true });
+  });
+});
+
+describe('accountStateFromMe — recordingUploadEnabled', () => {
+  it('passes recordingUploadEnabled: false through', () => {
+    expect(accountStateFromMe({ accountsEnabled: true, user: { displayName: 'Ada' }, recordingUploadEnabled: false }).recordingUploadEnabled).toBe(false);
+  });
+
+  it('defaults recordingUploadEnabled to true when /me leaves it out', () => {
+    expect(accountStateFromMe({ accountsEnabled: true, user: null }).recordingUploadEnabled).toBe(true);
   });
 });
 
@@ -43,7 +53,7 @@ describe('loadAccount (T016)', () => {
 
   it('updates the store from a successful /me', async () => {
     await loadAccount(okFetch({ accountsEnabled: true, user: { displayName: 'Bo' } }));
-    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Bo', ownedCatalogueIds: [], songUploadEnabled: true });
+    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Bo', ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
   });
 
   it('resolves to unavailable on a network error (affordances stay absent)', async () => {
@@ -91,7 +101,7 @@ describe('signOut (T001) — verify via /me', () => {
     originalWindow = (globalThis as unknown as { window?: unknown }).window;
     (globalThis as unknown as { window: unknown }).window = { location: { reload } };
     // Seed a signed-in state before each case.
-    accountStore.set({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true });
+    accountStore.set({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
   });
 
   afterEach(() => {
@@ -103,7 +113,7 @@ describe('signOut (T001) — verify via /me', () => {
 
     await signOut(routedFetch({ logout: 'throw', me: { accountsEnabled: true, user: null } }));
 
-    expect(get(accountStore)).toEqual({ status: 'signed-out', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true });
+    expect(get(accountStore)).toEqual({ status: 'signed-out', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
     expect(get(toastStore).length).toBe(before);
     expect(reload).not.toHaveBeenCalled();
   });
@@ -113,7 +123,7 @@ describe('signOut (T001) — verify via /me', () => {
 
     await signOut(routedFetch({ logout: 'ok', me: { accountsEnabled: true, user: null } }));
 
-    expect(get(accountStore)).toEqual({ status: 'signed-out', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true });
+    expect(get(accountStore)).toEqual({ status: 'signed-out', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
     expect(get(toastStore).length).toBe(before);
     expect(reload).not.toHaveBeenCalled();
   });
@@ -123,7 +133,7 @@ describe('signOut (T001) — verify via /me', () => {
 
     await signOut(routedFetch({ logout: 'ok', me: { accountsEnabled: true, user: { displayName: 'Ada' } } }));
 
-    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true });
+    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
     expect(get(toastStore).length).toBe(before + 1);
     expect(reload).not.toHaveBeenCalled();
   });
@@ -133,7 +143,7 @@ describe('signOut (T001) — verify via /me', () => {
 
     await signOut(routedFetch({ logout: 'throw', me: { accountsEnabled: true, user: { displayName: 'Ada' } } }));
 
-    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true });
+    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
     expect(get(toastStore).length).toBe(before + 1);
     expect(reload).not.toHaveBeenCalled();
   });
@@ -146,7 +156,7 @@ describe('signOut (T001) — verify via /me', () => {
 
     await signOut(routedFetch({ logout: 'throw', me: 'throw' }));
 
-    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true });
+    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
     expect(get(toastStore).length).toBe(before + 1);
     expect(reload).not.toHaveBeenCalled();
   });
@@ -168,7 +178,7 @@ describe('signOut (T004) — an unreachable /me keeps the menu signed-in (F003)'
     }) as unknown as typeof fetch;
 
   beforeEach(() => {
-    accountStore.set({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true });
+    accountStore.set({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
   });
 
   it('(a-throw) logout ok but /me throws → store stays signed-in, retryable toast', async () => {
@@ -176,7 +186,7 @@ describe('signOut (T004) — an unreachable /me keeps the menu signed-in (F003)'
 
     await signOut(routedFetch({ logout: 'ok', me: 'throw' }));
 
-    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true });
+    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
     expect(get(toastStore).length).toBe(before + 1);
   });
 
@@ -185,7 +195,7 @@ describe('signOut (T004) — an unreachable /me keeps the menu signed-in (F003)'
 
     await signOut(routedFetch({ logout: 'ok', me: 'notok' }));
 
-    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true });
+    expect(get(accountStore)).toEqual({ status: 'signed-in', displayName: 'Ada', ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
     expect(get(toastStore).length).toBe(before + 1);
   });
 });
@@ -196,14 +206,14 @@ describe('loadAccount (T004) — boot behavior unchanged on a failed /me', () =>
       throw new Error('offline');
     }) as unknown as typeof fetch;
     const state = await loadAccount(throwing);
-    expect(state).toEqual({ status: 'unavailable', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true });
+    expect(state).toEqual({ status: 'unavailable', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
     expect(get(accountStore).status).toBe('unavailable');
   });
 
   it('(b-notok) a non-ok /me still resolves the store to unavailable', async () => {
     const notOk = (async () => ({ ok: false, json: async () => ({}) })) as unknown as typeof fetch;
     const state = await loadAccount(notOk);
-    expect(state).toEqual({ status: 'unavailable', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true });
+    expect(state).toEqual({ status: 'unavailable', displayName: null, ownedCatalogueIds: [], songUploadEnabled: true, recordingUploadEnabled: true });
     expect(get(accountStore).status).toBe('unavailable');
   });
 });

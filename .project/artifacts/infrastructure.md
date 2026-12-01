@@ -1,10 +1,10 @@
 ---
 name: infrastructure
 status: stable
-last_updated: 2026-11-28
+last_updated: 2026-11-30
 diagram_type: graph TD
 render_section: Infrastructure
-diagram_status: current
+diagram_status: stale
 ---
 
 # Infrastructure
@@ -563,10 +563,27 @@ unrecognized `.`-prefixed file is noise, not a song asset.
 **What `/catalog/` serves (2026-11-30).** Only `.gp`, `.lrc` and `.mp3`
 files, the only kinds the client fetches, and never a path with a `.`
 segment; anything else is 404. So `catalogue.json` (a private catalogue's
-key record), `meta.json`, `consent.json` and backups are never public. It
-does not check whether the session has unlocked a private catalogue: a
-private song's tab, lyrics and recording download for anyone who knows the
-path (backlog: `private-catalogue-file-access`).
+key record), `meta.json`, `consent.json` and backups are never public.
+
+**Private catalogue files need a signed link (2026-11-30,
+`private-catalogue-file-access`).** A private catalogue's tab, lyrics and
+recording are served only with `?exp=…&sig=…`, an HMAC-SHA256 over the
+file's path relative to the catalog root, the catalogue's key epoch and the
+expiry (`song-catalog/file-links.ts`). `visibleCatalog` adds it to
+`gpFilePath`, `lyricsLrc` and `recordingPath` of every private song it
+sends, so a link exists only for a session that can see the catalogue
+(unlocked, a member's, or owned). A link expires 24 hours after the end of
+the hour it was made in (24 to 25 hours, stable within the hour); every
+`catalog` message, including the one each join and automatic rejoin gets,
+carries fresh links. The secret is 32 random bytes made at boot and kept in
+memory (`CatalogStore.fileLinks`): a restart, or rotating the catalogue's
+key, ends every link. `catalog-static.ts` finds the catalogue from the path
+(a top-level song folder is `default`, otherwise the first segment) and
+answers 404, the same as a missing file, for a private file without a valid
+link, a link for another file, and a folder the catalog doesn't know.
+Public catalogues and `default` stay unsigned. A signed link is a plain URL,
+so the client's `fetch` calls carry it unchanged, and anonymous participants
+need no cookie.
 
 `catalog-static.ts`'s existing
 handler needs no change for the nested layout — it already serves
@@ -644,8 +661,9 @@ change. Off unless `CATALOG_SYNC_REPO`, `CATALOG_SYNC_GITHUB_TOKEN` and
   the host picks a song and clients have already loaded its `.gp`, so a
   change to a selected song shows once the host switches to another song
   and back (re-picking the same song is a no-op), or in a new session.
-- **Not synced:** `recording.mp3` files, which git doesn't track; they're
-  still uploaded to the volume by hand.
+- **Not synced:** `recording.mp3` files, which git doesn't track; a catalogue owner
+  uploads one in the app (Recording upload, In-App Authoring), or the
+  operator copies it to the volume by hand.
 
 ## Catalogue Activation Key Unlock
 
@@ -1338,6 +1356,40 @@ locked-looks-nonexistent posture of `catalogue-unlock` and `song-select`;
 that is the cost of global ids (catalogue-scoped ids would avoid it). If the pipeline's
 slugified `artist-title` isn't a valid slug (e.g. a title with no ASCII
 letters or digits), the upload is refused with 400.
+
+**Upload staging stays on the catalog volume** (2026-11-30). Both upload
+routes stage inside the catalog root, in dot directories (`.song-uploads/`,
+`.recording-uploads/`) that the loader, `/catalog/` and the catalog sync all
+skip. The final step is a `rename` into the catalogue, and on Railway the
+catalog is its own volume: a rename from `os.tmpdir()` would fail with
+EXDEV. The song upload's staged `.gp` is only read, so it stays in
+`os.tmpdir()`. Staging is removed on every path.
+
+**Recording upload** (plan-recording-uploads, 2026-11-30). A catalogue
+owner adds or replaces a song's `recording.mp3` in the app, instead of the
+operator copying it over `railway ssh`. Two owner-only routes, both off
+when `RECORDING_UPLOAD_ENABLED=false` (`ServerConfig.recordingUploadEnabled`,
+default on, reported on `/me` as `recordingUploadEnabled`). It is separate
+from `SONG_UPLOAD_ENABLED`: a recording is added to a song that already
+passed the consent gate.
+
+- `GET /catalogues/:catalogueId/recordings` lists the catalogue's song
+  folders, read from disk rather than the `CatalogStore` (which treats a
+  recording without `syncPoints` as no recording):
+  `{ songs: [{ id, name, artist, hasRecording, hasSyncPoints }] }`.
+- `PUT /catalogues/:catalogueId/songs/:songId/recording` takes the raw MP3
+  as the body. In order: the switch (503), the owner gate (401/403), both
+  ids valid slugs naming a song folder (a `meta.json`) under the catalog
+  root (404, after the owner gate so a non-owner can't probe), then the body
+  streams to staging with a 40 MiB cap (413). The staged file must be an
+  MPEG audio stream after any ID3v2 tag (400 "not an MP3 file") and constant
+  bitrate: no `Xing` or `VBRI` tag in the first frame (`Info` is fine) and
+  the first 50 frames share one bitrate (400, with the `ffmpeg` command that
+  re-encodes it; `song-catalog/mp3-check.ts`). It is then renamed over
+  `recording.mp3` (a replaced recording is not kept), the catalog is
+  rescanned, and the reply says whether the song has `syncPoints`.
+  `recording.mp3` isn't in git, so the catalog sync never touches it, and
+  the upload and the `syncPoints` push can happen in either order.
 
 **Consent gating (build vs. ship).** The authoring mechanism itself is not
 gated on real consent/ToS text existing (owner decision) — self-hosted/

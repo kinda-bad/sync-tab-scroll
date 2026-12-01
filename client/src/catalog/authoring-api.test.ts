@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createCatalogue, createInvite, fetchOwners, uploadSong } from './authoring-api';
+import { createCatalogue, createInvite, fetchOwners, fetchRecordings, uploadRecording, uploadSong } from './authoring-api';
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -62,6 +62,7 @@ class FakeXhr {
   method = '';
   url = '';
   sent: unknown;
+  headers: Record<string, string> = {};
   private listeners: Record<string, (() => void)[]> = {};
   private uploadListeners: Record<string, ((e: { lengthComputable: boolean; loaded: number; total: number }) => void)[]> = {};
   upload = {
@@ -73,14 +74,17 @@ class FakeXhr {
     this.method = method;
     this.url = url;
   }
+  setRequestHeader(name: string, value: string) {
+    this.headers[name.toLowerCase()] = value;
+  }
   addEventListener(type: string, fn: () => void) {
     (this.listeners[type] ??= []).push(fn);
   }
   send(body: unknown) {
     this.sent = body;
   }
-  fireUpload(type: string) {
-    for (const fn of this.uploadListeners[type] ?? []) fn({ lengthComputable: true, loaded: 1, total: 1 });
+  fireUpload(type: string, loaded = 1, total = 1) {
+    for (const fn of this.uploadListeners[type] ?? []) fn({ lengthComputable: true, loaded, total });
   }
   finish(status: number, responseText = '') {
     this.status = status;
@@ -124,6 +128,54 @@ describe('uploadSong', () => {
   it('reports a network failure', async () => {
     const xhr = new FakeXhr();
     const done = uploadSong('c', { ...fields, file }, { xhrFactory: () => xhr as unknown as XMLHttpRequest });
+    xhr.fail();
+    expect(await done).toEqual({ ok: false, error: 'Network error — please try again.' });
+  });
+});
+
+describe('fetchRecordings', () => {
+  it("lists the catalogue's songs with their recording status", async () => {
+    const songs = [{ id: 's1', name: 'Song', artist: 'A', hasRecording: true, hasSyncPoints: false }];
+    vi.stubGlobal('fetch', async (url: string) => {
+      expect(url).toBe('/catalogues/my%20band/recordings');
+      return jsonResponse(200, { songs });
+    });
+    expect(await fetchRecordings('my band')).toEqual({ ok: true, songs });
+  });
+
+  it("returns the server's error", async () => {
+    vi.stubGlobal('fetch', async () => jsonResponse(403, { error: 'not an owner of this catalogue' }));
+    expect(await fetchRecordings('c')).toEqual({ ok: false, error: 'not an owner of this catalogue' });
+  });
+});
+
+describe('uploadRecording', () => {
+  const file = new Blob(['mp3']) as File;
+
+  it('PUTs the file as audio/mpeg, reports progress, and returns whether the song has sync points', async () => {
+    const xhr = new FakeXhr();
+    const onProgress = vi.fn();
+    const done = uploadRecording('my-band', 'a song', file, { onProgress, xhrFactory: () => xhr as unknown as XMLHttpRequest });
+    expect(xhr.method).toBe('PUT');
+    expect(xhr.url).toBe('/catalogues/my-band/songs/a%20song/recording');
+    expect(xhr.headers['content-type']).toBe('audio/mpeg');
+    expect(xhr.sent).toBe(file);
+    xhr.fireUpload('progress', 1, 4);
+    expect(onProgress).toHaveBeenLastCalledWith(0.25);
+    xhr.finish(200, '{"ok":true,"hasSyncPoints":false}');
+    expect(await done).toEqual({ ok: true, hasSyncPoints: false });
+  });
+
+  it("returns the server's error message as is", async () => {
+    const xhr = new FakeXhr();
+    const done = uploadRecording('c', 's', file, { xhrFactory: () => xhr as unknown as XMLHttpRequest });
+    xhr.finish(400, '{"error":"not an MP3 file"}');
+    expect(await done).toEqual({ ok: false, error: 'not an MP3 file' });
+  });
+
+  it('reports a network failure', async () => {
+    const xhr = new FakeXhr();
+    const done = uploadRecording('c', 's', file, { xhrFactory: () => xhr as unknown as XMLHttpRequest });
     xhr.fail();
     expect(await done).toEqual({ ok: false, error: 'Network error — please try again.' });
   });

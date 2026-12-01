@@ -1,10 +1,10 @@
 ---
 name: ui
 status: stable
-last_updated: 2026-11-28
+last_updated: 2026-11-30
 diagram_type: graph TD
 render_section: UI
-diagram_status: current
+diagram_status: stale
 ---
 
 # UI
@@ -173,6 +173,16 @@ distinct activity from picking a song to play, not a mode of either.
   terse toast pattern used for session-level errors elsewhere (States,
   below) which have no comparable "try again with this specific input"
   context.
+- **Recordings (2026-11-30)** — per catalogue, next to "Add song" and
+  "Co-owners", a "Recordings" panel listing each song ("Artist – Name")
+  with "No recording", "Recording", or "Recording · Needs sync points", and
+  an Upload (or Replace) control taking an `.mp3`. The upload shows its
+  percentage, then "Uploaded." or, for a song without sync points,
+  "Uploaded. It plays once sync points are added.", and the list refreshes.
+  A refusal (not an MP3, variable bitrate with the command to fix it, too
+  large) shows under that song in the server's words, not as a toast. The
+  action is absent when the server has recording upload off
+  (`recordingUploadEnabled` on `/me`).
 - **Consent/ToS capture** — the in-app equivalent of the CLI's
   `record-consent`, writing the same Consent Record shape
   (infrastructure.md). On the public Railway deployment, if the runtime
@@ -629,11 +639,19 @@ change it:
 | Song & part | Bar (Lobby) | Song: host; part: anyone | session / own part |
 | Menu (Settings, Help, About, Leave session, account) | Bar | Anyone | — |
 | Mute sound | Bar | Anyone | this device |
-| Start / Pause / Resume / Stop | Bar | Host | session |
+| Start / Pause / Resume / Stop (Space also starts, pauses and resumes, below) | Bar | Host | session |
 | Leave session | Menu, foot of the list | Anyone | own membership |
 | Ready / un-ready | Bar, status | Anyone, own | own readiness |
 | Sign in / Sign out / My catalogues | Menu, foot of the list, and Landing (`AccountMenu`) | Anyone; My catalogues for owners | account |
 | Help, About | Menu sections | — (static) | — |
+
+**Space is the host's transport key** (owner request 2026-11-30): in the
+Lobby it starts, as Start does (once a song is selected); in Playback it
+pauses or resumes, as Pause/Resume does. It is ignored while typing in a
+text field, while any dialog (a modal or the Menu) is open, when held (key
+repeat) or with a modifier, and for anyone but the host. A focused Bar
+button doesn't take it: Space acts as above rather than pressing that
+button. It never stops; Stop stays a click.
 
 The tabs in detail:
 
@@ -1216,21 +1234,23 @@ identically regardless of which one they're on:
     one, dimmed and at 70% size, so the singer can read what's coming
     (owner request 2026-11-30); its measure markers show with it, dimmed.
     The last line has none below it. A line wraps only between words,
-    never inside one (a word's syllables stay on one row). A word the tab splits
-    into syllables (`se-` `cret`) shows whole, in every mode and in the
-    horizontal view's band: the syllables sit flush, without the `-`, and
-    the highlight still moves syllable by syllable. **Steady
+    never inside one (a word's syllables stay on one row), unless a word
+    is wider than a whole row by itself: then it breaks between its
+    syllables rather than being cut off at the strip's edges. A word the
+    tab splits into syllables (`se-` `cret`) shows whole, in every mode
+    and in the horizontal view's band: the syllables sit flush, without
+    the `-`, and the highlight still moves syllable by syllable. **Steady
     height**: the strip keeps one height for the whole song, the tallest
     current-and-next pair's, so the tab beneath a top strip doesn't move
     as lines change; it is recomputed only on a width, viewport-height,
     font-size, marker or scroll-style change (and once the web font
-    loads). That height is capped at a third of the viewport: a pair that
-    would exceed it shows its wider line smaller (down to half size,
-    then the other line of the pair), the other lines unchanged. It is
-    measured with the current line all bold, so the sung (bold) syllable
-    never adds a row. In this
-    mode each row carries its own bar-number rail, sized with its text.
-    Before the first syllable the strip shows the placeholder followed by
+    loads). That height, padding included, is capped at a third of the
+    viewport: a pair that would exceed it shows its lines smaller, a step
+    at a time, each step shrinking whichever line of the pair is wider at
+    that moment (neither below half size), the other lines unchanged. It
+    is measured with the current line all bold, so the sung (bold)
+    syllable never adds a row. Each row carries its own bar-number rail,
+    sized with its text. Before the first syllable the strip shows the placeholder followed by
     the first line, with the second below.
   - **Unchanged in every mode**: bar-line highlight clearing, the current
     bar's marker style, and the placeholder's one-way hiding. In line

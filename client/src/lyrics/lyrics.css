@@ -129,6 +129,8 @@
   flex: 1;
   flex-wrap: wrap;
   justify-content: center;
+  /* Rows stay packed at the top of the steady height (below). */
+  align-content: flex-start;
   white-space: normal;
   transition: none;
 }
@@ -154,14 +156,17 @@
   white-space: nowrap;
   gap: 0;
 }
+/* ...unless, in whole-line mode, a word is wider than a whole row by
+   itself (a long word at the Huge size on a phone): then it breaks between
+   its syllables rather than being clipped at the strip's edges. A word
+   that fits a row still moves to the next row whole. */
+.lyrics-overlay--line .lyrics-word {
+  flex-wrap: wrap;
+}
 /* Whole-line mode holds one height for the whole song (lyrics-overlay.ts
    sizeLineStrip sets the track's min-height to the tallest current-and-next
-   pair); rows stay packed at the top of it rather than spreading out. The
-   next line is at 70% size, and --line-scale shrinks a line too long to fit
-   under the strip's height cap. */
-.lyrics-overlay--line .lyrics-track {
-  align-content: flex-start;
-}
+   pair). The next line is at 70% size, and --line-scale shrinks a line too
+   long to fit under the strip's height cap. */
 .lyrics-overlay--line .lyric-syllable,
 .lyrics-overlay--line .lyrics-measure-marker {
   font-size: calc(var(--line-scale, 1) * 1em);

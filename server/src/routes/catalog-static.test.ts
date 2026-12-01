@@ -5,7 +5,12 @@ import * as path from 'node:path';
 import { Writable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { LoadedCatalog } from '../song-catalog/catalog-loader.js';
+import { catalogFileAccess, createFileLinks } from '../song-catalog/file-links.js';
 import { createCatalogRequestHandler } from './catalog-static.js';
+
+/** The cases below test serving itself; access is covered by 'private catalogue files'. */
+const allowAll = () => true;
 
 let catalogRoot: string;
 
@@ -45,7 +50,7 @@ function fakeRes() {
 describe('createCatalogRequestHandler', () => {
   it('returns false and writes nothing for a URL not under /catalog/', () => {
     fs.writeFileSync(path.join(catalogRoot, 'song.gp'), 'data');
-    const handler = createCatalogRequestHandler(catalogRoot);
+    const handler = createCatalogRequestHandler(catalogRoot, allowAll);
     const res = fakeRes();
 
     const handled = handler(fakeReq('/other/path'), res);
@@ -61,7 +66,7 @@ describe('createCatalogRequestHandler', () => {
     fs.mkdirSync(path.join(catalogRoot, 'band'));
     fs.writeFileSync(path.join(catalogRoot, 'band/.hidden'), 'x');
     fs.writeFileSync(path.join(catalogRoot, 'band/.secret'), 'x');
-    const handler = createCatalogRequestHandler(catalogRoot);
+    const handler = createCatalogRequestHandler(catalogRoot, allowAll);
     const res = fakeRes();
 
     expect(handler(fakeReq(url), res)).toBe(true);
@@ -74,7 +79,7 @@ describe('createCatalogRequestHandler', () => {
       const file = path.join(catalogRoot, decodeURIComponent(url.slice('/catalog/'.length)));
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, '{}');
-      const handler = createCatalogRequestHandler(catalogRoot);
+      const handler = createCatalogRequestHandler(catalogRoot, allowAll);
       const res = fakeRes();
 
       expect(handler(fakeReq(url), res)).toBe(true);
@@ -84,7 +89,7 @@ describe('createCatalogRequestHandler', () => {
 
   it('serves an existing file with the right content-type', async () => {
     fs.writeFileSync(path.join(catalogRoot, 'song.gp'), 'binary-content');
-    const handler = createCatalogRequestHandler(catalogRoot);
+    const handler = createCatalogRequestHandler(catalogRoot, allowAll);
     const res = fakeRes();
 
     const handled = handler(fakeReq('/catalog/song.gp'), res);
@@ -98,7 +103,7 @@ describe('createCatalogRequestHandler', () => {
 
   it('serves a .lrc file with a text content-type', async () => {
     fs.writeFileSync(path.join(catalogRoot, 'lyrics.lrc'), '[00:01.00]hi');
-    const handler = createCatalogRequestHandler(catalogRoot);
+    const handler = createCatalogRequestHandler(catalogRoot, allowAll);
     const res = fakeRes();
 
     handler(fakeReq('/catalog/lyrics.lrc'), res);
@@ -109,7 +114,7 @@ describe('createCatalogRequestHandler', () => {
 
   it('serves an .mp3 file with an audio/mpeg content-type (T010)', async () => {
     fs.writeFileSync(path.join(catalogRoot, 'recording.mp3'), 'id3-bytes');
-    const handler = createCatalogRequestHandler(catalogRoot);
+    const handler = createCatalogRequestHandler(catalogRoot, allowAll);
     const res = fakeRes();
 
     handler(fakeReq('/catalog/recording.mp3'), res);
@@ -119,7 +124,7 @@ describe('createCatalogRequestHandler', () => {
   });
 
   it('404s a nonexistent file', () => {
-    const handler = createCatalogRequestHandler(catalogRoot);
+    const handler = createCatalogRequestHandler(catalogRoot, allowAll);
     const res = fakeRes();
 
     const handled = handler(fakeReq('/catalog/nope.gp'), res);
@@ -134,7 +139,7 @@ describe('createCatalogRequestHandler', () => {
 
     it('advertises Accept-Ranges: bytes and still returns a full 200 when no Range header is sent', async () => {
       fs.writeFileSync(path.join(catalogRoot, 'recording.mp3'), body);
-      const handler = createCatalogRequestHandler(catalogRoot);
+      const handler = createCatalogRequestHandler(catalogRoot, allowAll);
       const res = fakeRes();
 
       handler(fakeReq('/catalog/recording.mp3'), res);
@@ -147,7 +152,7 @@ describe('createCatalogRequestHandler', () => {
 
     it('returns 206 with the requested slice and a correct inclusive Content-Range for a valid Range', async () => {
       fs.writeFileSync(path.join(catalogRoot, 'recording.mp3'), body);
-      const handler = createCatalogRequestHandler(catalogRoot);
+      const handler = createCatalogRequestHandler(catalogRoot, allowAll);
       const res = fakeRes();
 
       handler(fakeReq('/catalog/recording.mp3', { range: 'bytes=3-7' }), res);
@@ -165,7 +170,7 @@ describe('createCatalogRequestHandler', () => {
 
     it('treats an open-ended Range (bytes=N-) as running to the last byte', async () => {
       fs.writeFileSync(path.join(catalogRoot, 'recording.mp3'), body);
-      const handler = createCatalogRequestHandler(catalogRoot);
+      const handler = createCatalogRequestHandler(catalogRoot, allowAll);
       const res = fakeRes();
 
       handler(fakeReq('/catalog/recording.mp3', { range: 'bytes=9-' }), res);
@@ -178,7 +183,7 @@ describe('createCatalogRequestHandler', () => {
 
     it('returns 416 with Content-Range bytes */size for an unsatisfiable Range (start past EOF)', async () => {
       fs.writeFileSync(path.join(catalogRoot, 'recording.mp3'), body);
-      const handler = createCatalogRequestHandler(catalogRoot);
+      const handler = createCatalogRequestHandler(catalogRoot, allowAll);
       const res = fakeRes();
 
       handler(fakeReq('/catalog/recording.mp3', { range: 'bytes=99-120' }), res);
@@ -190,7 +195,7 @@ describe('createCatalogRequestHandler', () => {
 
     it('ignores an unparseable Range header and serves a full 200', async () => {
       fs.writeFileSync(path.join(catalogRoot, 'recording.mp3'), body);
-      const handler = createCatalogRequestHandler(catalogRoot);
+      const handler = createCatalogRequestHandler(catalogRoot, allowAll);
       const res = fakeRes();
 
       handler(fakeReq('/catalog/recording.mp3', { range: 'pages=1-2' }), res);
@@ -202,12 +207,74 @@ describe('createCatalogRequestHandler', () => {
   });
 
   it('404s a path-traversal attempt rather than escaping catalogRoot', () => {
-    const handler = createCatalogRequestHandler(catalogRoot);
+    const handler = createCatalogRequestHandler(catalogRoot, allowAll);
     const res = fakeRes();
 
     const handled = handler(fakeReq('/catalog/../../etc/passwd'), res);
 
     expect(handled).toBe(true);
     expect(res.statusCode).toBe(404);
+  });
+
+  describe('private catalogue files (plan-private-catalogue-file-access)', () => {
+    const links = createFileLinks(Buffer.alloc(32, 5));
+    const catalog: LoadedCatalog = {
+      catalogues: [
+        { id: 'open-band', name: 'open-band', public: true },
+        { id: 'band', name: 'Band', public: false, salt: 's', hash: 'h', epoch: 1 },
+      ],
+      songs: [],
+    };
+    const body = 'recording-bytes';
+    let handler: ReturnType<typeof createCatalogRequestHandler>;
+
+    beforeEach(() => {
+      for (const dir of ['band/song', 'open-band/song', 'unknown/song']) {
+        fs.mkdirSync(path.join(catalogRoot, dir), { recursive: true });
+        fs.writeFileSync(path.join(catalogRoot, dir, 'recording.mp3'), body);
+        fs.writeFileSync(path.join(catalogRoot, dir, 'My Song.gp'), 'tab');
+      }
+      handler = createCatalogRequestHandler(catalogRoot, catalogFileAccess(() => catalog, links));
+    });
+
+    async function get(url: string, headers: Record<string, string> = {}) {
+      const res = fakeRes();
+      handler(fakeReq(url, headers), res);
+      if (res.statusCode === 200 || res.statusCode === 206) await finished(res);
+      return res;
+    }
+
+    it('404s a private file without a signature', async () => {
+      expect((await get('/catalog/band/song/recording.mp3')).statusCode).toBe(404);
+    });
+
+    it('serves a private file with a valid signature, including a Range request', async () => {
+      const q = links.sign('band/song/recording.mp3', 1, Date.now());
+      const full = await get(`/catalog/band/song/recording.mp3?${q}`);
+      expect(full.statusCode).toBe(200);
+      expect(Buffer.concat(full.chunks).toString()).toBe(body);
+      const part = await get(`/catalog/band/song/recording.mp3?${q}`, { range: 'bytes=0-3' });
+      expect(part.statusCode).toBe(206);
+    });
+
+    it('checks the signature against the decoded path (a filename with a space)', async () => {
+      const q = links.sign('band/song/My Song.gp', 1, Date.now());
+      expect((await get(`/catalog/band/song/My%20Song.gp?${q}`)).statusCode).toBe(200);
+    });
+
+    it('404s a link signed for another file, an expired link and any .. path, even a validly signed one', async () => {
+      const gp = links.sign('band/song/My Song.gp', 1, Date.now());
+      expect((await get(`/catalog/band/song/recording.mp3?${gp}`)).statusCode).toBe(404);
+      const old = links.sign('band/song/recording.mp3', 1, Date.now() - 30 * 60 * 60 * 1000);
+      expect((await get(`/catalog/band/song/recording.mp3?${old}`)).statusCode).toBe(404);
+      const rec = links.sign('band/song/recording.mp3', 1, Date.now());
+      expect((await get(`/catalog/open-band/../band/song/recording.mp3`)).statusCode).toBe(404);
+      expect((await get(`/catalog/band/x/../song/recording.mp3?${rec}`)).statusCode).toBe(404);
+    });
+
+    it('serves a public catalogue unsigned and 404s a folder the catalog does not know', async () => {
+      expect((await get('/catalog/open-band/song/recording.mp3')).statusCode).toBe(200);
+      expect((await get('/catalog/unknown/song/recording.mp3')).statusCode).toBe(404);
+    });
   });
 });

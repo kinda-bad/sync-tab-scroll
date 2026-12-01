@@ -32,6 +32,7 @@
     stopPlayback,
   } from './session/session-actions';
   import { menuMustClose, songPartAutoOpens, songPartOpenPauses } from './ui/overlay-rules';
+  import { spaceAction } from './ui/space-toggle';
   import { lobbyStatus, readyCount } from './session/lobby-status';
   import { createSessionToaster } from './session/session-toasts';
   import { toastStore } from './ui/toast-store';
@@ -166,7 +167,34 @@
   function toggleReady() {
     sendReady(participant?.readiness !== 'ready');
   }
+
+  // Space starts, pauses and resumes (ui/space-toggle.ts has the rules). Its default
+  // is cancelled on both keydown and keyup: a focused button activates on
+  // keyup, and the page would otherwise scroll.
+  let spaceHandled = false;
+  function onWindowKeydown(event: KeyboardEvent) {
+    const action = spaceAction(event, {
+      isHost: $isHost,
+      view,
+      running: $isRunning,
+      songSelected: !!session?.selectedSong,
+      dialogOpen: document.querySelector('dialog[open]') !== null,
+    });
+    if (!action) return;
+    event.preventDefault();
+    spaceHandled = true;
+    if (action === 'start') start();
+    else if (action === 'pause') pausePlayback();
+    else resumePlayback();
+  }
+  function onWindowKeyup(event: KeyboardEvent) {
+    if (!spaceHandled || (event.code !== 'Space' && event.key !== ' ')) return;
+    event.preventDefault();
+    spaceHandled = false;
+  }
 </script>
+
+<svelte:window onkeydown={onWindowKeydown} onkeyup={onWindowKeyup} />
 
 <div class="app-content" class:with-bar={showBar} class:collapsed={hasPart && isLyricsPart}>
   {#if view === 'landing'}
@@ -307,6 +335,7 @@
   ownedCatalogueIds={$accountStore.ownedCatalogueIds}
   onCatalogueCreated={() => void loadAccount()}
   songUploadEnabled={$accountStore.songUploadEnabled}
+  recordingUploadEnabled={$accountStore.recordingUploadEnabled}
 />
 
 <StartNegotiationModals
