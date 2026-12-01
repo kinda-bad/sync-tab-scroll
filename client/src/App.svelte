@@ -212,6 +212,7 @@
       hasMap: stripMap !== null,
       modalOpen: document.querySelector('dialog.modal-backdrop[open]') !== null,
       phoneMenuOpen: document.querySelector('dialog.menu[open][aria-modal="true"]') !== null,
+      picking: $measurePick !== null,
     });
     if (!action || !stripMap || !session) return false;
     event.preventDefault();

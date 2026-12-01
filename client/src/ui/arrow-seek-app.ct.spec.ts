@@ -98,3 +98,35 @@ test('quick presses each step one bar, however late alphaTab reports the positio
   await expect(strip).toHaveAttribute('aria-valuetext', '0:12 of 0:32, bar 7 beat 1');
   await expect.poll(() => seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: 6 * 3840 }]);
 });
+
+type PickWin = { __startMeasurePick: () => void; __measurePick: () => unknown };
+const tickNow = (page: Page) => page.evaluate(() => (window as unknown as Win).__getApi()!.tickPosition);
+
+test('the arrows do nothing during a pick from the tab', async ({ mount, page }) => {
+  await mount(AppHarness);
+  await pausedHost(page);
+  const before = await tickNow(page);
+  await page.evaluate(() => (window as unknown as PickWin).__startMeasurePick());
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.waitForTimeout(500);
+  expect(await seeks(page)).toEqual([]);
+  expect(await tickNow(page)).toBe(before);
+  expect(await page.evaluate(() => (window as unknown as PickWin).__measurePick())).not.toBeNull();
+});
+
+test('a press on the position strip during a pick cancels the pick and doesn’t seek', async ({ mount, page }) => {
+  await mount(AppHarness);
+  await pausedHost(page);
+  const before = await tickNow(page);
+  await page.evaluate(() => (window as unknown as PickWin).__startMeasurePick());
+  const box = (await page.getByRole('slider', { name: 'Song position' }).boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
+  await expect.poll(() => page.evaluate(() => (window as unknown as PickWin).__measurePick())).toBeNull();
+  await page.waitForTimeout(500);
+  expect(await seeks(page)).toEqual([]);
+  expect(await tickNow(page)).toBe(before);
+  // The pick is over: the next press seeks as usual.
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
+  await expect.poll(() => seeks(page)).toHaveLength(1);
+});

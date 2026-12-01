@@ -18,8 +18,8 @@ export interface SessionSyncBinding {
    * Seeks as the host, the way a tab click does (progress-strip-times-and-seek,
    * ui.md Position strip and Arrow keys): moves the cursor now and broadcasts
    * one debounced `seek`, holding the tick while stopped until the echo. Does
-   * nothing unless this client is host, the session isn't running and the
-   * engine is ready.
+   * nothing unless this client is host, the session isn't running, the
+   * engine is ready and no pick from the tab is active.
    */
   seekAsHost: (tick: number) => void;
 }
@@ -277,6 +277,8 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   const seekAsHost = (tick: number) => {
     if (disposed || !latestSession || latestSession.hostId !== latestSelfId) return;
     if (latestSession.playbackState.status === 'running' || !api.isReadyForPlayback) return;
+    // During a pick from the tab nothing seeks (pick-measure-from-tab); the strip and arrows check too.
+    if (picking) return;
     holdAndSend(tick);
     lastProgrammaticTick = tick;
     api.tickPosition = tick;

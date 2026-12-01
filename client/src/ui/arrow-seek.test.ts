@@ -11,13 +11,17 @@ const key = (k: string, over: Partial<{ shiftKey: boolean; altKey: boolean; ctrl
   target: null,
   ...over,
 });
-const ready = { isHost: true, running: false, hasMap: true, modalOpen: false, phoneMenuOpen: false };
+const ready = { isHost: true, running: false, hasMap: true, modalOpen: false, phoneMenuOpen: false, picking: false };
 
 /** A stand-in element (vitest has no DOM); see owns-key.test.ts. */
 const input = { tagName: 'INPUT', type: 'number', isContentEditable: false, closest: () => null } as unknown as EventTarget;
 const strip = { tagName: 'DIV', isContentEditable: false, closest: (s: string) => (s.includes('.playback-strip') || s.includes('slider') ? {} : null) } as unknown as EventTarget;
 
 describe('arrowSeekAction', () => {
+  it('does nothing during a pick from the tab', () => {
+    expect(arrowSeekAction(key('ArrowRight'), { ...ready, picking: true })).toBeNull();
+    expect(arrowSeekAction(key('ArrowLeft', { shiftKey: true }), { ...ready, picking: true })).toBeNull();
+  });
   it('Left and Right step by bar, Shift across the whole song', () => {
     expect(arrowSeekAction(key('ArrowLeft'), ready)).toEqual({ direction: 'left', wholeSong: false });
     expect(arrowSeekAction(key('ArrowRight'), ready)).toEqual({ direction: 'right', wholeSong: false });

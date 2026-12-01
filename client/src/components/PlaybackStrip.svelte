@@ -7,12 +7,16 @@
    * the host while paused or stopped it seeks: hovering previews the nearest
    * beat, a click or tap seeks there, a drag previews and seeks on release.
    * Everything goes through the map's song clock, so the fill and every
-   * time follow the recording in recording mode.
+   * time follow the recording in recording mode. During a pick from the tab
+   * a press here only ends the pick (MeasurePickBanner cancels it on any
+   * press outside the tab), and doesn't seek.
    */
+  import { onDestroy } from 'svelte';
   import { barStartTick, type BarTickMap } from '../playback/bar-tick';
   import { formatSongTime } from '../playback/song-clock';
   import { describePosition, nearestBeatTick, positionLabel, type StripBeat } from '../playback/strip-position';
   import { stripLabelLayout, type StripChipInput, type StripChipKind } from '../playback/strip-layout';
+  import { measurePick } from '../playback/measure-pick';
 
   let {
     map,
@@ -40,6 +44,20 @@
   const chipWidths: Partial<Record<StripChipKind, number>> = $state({});
   let preview = $state<StripBeat | null>(null);
   let dragging = $state(false);
+
+  // When the last pick from the tab ended (a performance.now() time). The
+  // banner cancels a pick in the capture phase of the very press that lands
+  // here, so by the time this strip sees the press the pick is already over;
+  // a press created before the pick ended (event.timeStamp, same clock) is
+  // that press, and only ends the pick.
+  let pickEndedAt = -Infinity;
+  let wasPicking = false;
+  onDestroy(
+    measurePick.subscribe((pick) => {
+      if (wasPicking && pick === null) pickEndedAt = performance.now();
+      wasPicking = pick !== null;
+    }),
+  );
 
   const clock = $derived(map.clock ?? null);
   const lengthMs = $derived(clock?.lengthMs ?? 0);
@@ -75,13 +93,13 @@
   }
 
   function onpointerdown(event: PointerEvent) {
-    if (!canSeek || event.button !== 0) return;
+    if (!canSeek || event.button !== 0 || wasPicking || event.timeStamp <= pickEndedAt) return;
     dragging = true;
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     preview = beatAt(event);
   }
   function onpointermove(event: PointerEvent) {
-    if (!canSeek) return;
+    if (!canSeek || wasPicking) return;
     // A mouse previews on hover; touch and pen only while pressed (a drag).
     if (dragging || event.pointerType === 'mouse') preview = beatAt(event);
   }

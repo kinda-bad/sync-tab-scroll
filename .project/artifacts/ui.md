@@ -1455,8 +1455,9 @@ count-in countdown can precede playback start. The host's view exposes
 seek when paused or stopped (in the Lobby, before Start): by clicking
 the tab, by clicking or tapping the position strip (below), or with the
 arrow keys. Participants' views don't. During a pick from the tab
-(Settings › Playback) a click on the tab picks a bar instead of seeking.
-While stopped, every participant's cursor parks at the host's chosen position (Default start point, above).
+(Settings › Playback) a click on the tab picks a bar instead of seeking,
+and the strip and arrows don't seek (Position strip and Arrow keys,
+below). While stopped, every participant's cursor parks at the host's chosen position (Default start point, above).
 
 **Arrow keys** (`progress-strip-times-and-seek`, user 2026-11-30;
 `client/src/ui/arrow-seek.ts`, `client/src/playback/arrow-seek-target.ts`).
@@ -1482,8 +1483,9 @@ playback order (a repeated bar is stepped through once per pass):
   something: text and number fields, sliders (but not the position strip,
   which follows these same rules), selects, lists, menus, radio groups, tab
   lists and the horizontal view's scrolling band keep their own behavior.
-  They do nothing while a modal or the phone Menu page is open. The desktop
-  Menu panel is not modal, so the arrows still seek with it open.
+  They do nothing while a modal or the phone Menu page is open, or during a
+  pick from the tab (pick-measure-from-tab). The desktop Menu panel is not
+  modal, so the arrows still seek with it open.
 
 The Menu control (Lobby View, above) remains in the persistent Bar here
 too, so the View section's theme toggle stays reachable without stopping
@@ -1518,6 +1520,9 @@ Lobby status line keeps the "2/3 ready" count either way.
   there; a drag shows the preview and seeks on release. A beat is the time
   signature's bottom note, as the beat widget counts (6/8 has six). The
   nearest beat is the nearest in time.
+- **During a pick from the tab** (pick-measure-from-tab) the strip doesn't
+  seek or preview: it is outside the tab, so a press on it only cancels the
+  pick, like any press outside the tab. The next press seeks as usual.
 - **Accessibility**: named "Song position". For the host it's a `slider`
   (focusable, value in seconds, spoken as "1:23 of 4:05, bar 12 beat 1"),
   marked disabled while playing so its role doesn't change mid-song; the

@@ -25,6 +25,7 @@ type Win = {
   __sentMessages: { type: string; action?: string; tickPosition?: number }[];
   __clientStore: { update: (fn: (s: unknown) => unknown) => void };
   __seekAsHost: (tick: number) => void;
+  __startMeasurePick: (target: string) => void;
 };
 
 function makeSession(hostId: string, status: 'stopped' | 'running' | 'paused', tickPosition = 0) {
@@ -120,4 +121,16 @@ test('a burst of host seeks sends one debounced seek, to the last tick', async (
   await page.waitForTimeout(500);
   expect(await seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: bar4 }]);
   expect(Math.abs((await tickNow(page)) - bar4)).toBeLessThanOrEqual(10);
+});
+
+test('a host seek during a pick from the tab sends nothing and leaves the pick active', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await pushSession(page, 'host-1', makeSession('host-1', 'paused'));
+  const before = await tickNow(page);
+  await page.evaluate(() => (window as unknown as Win).__startMeasurePick('start-marker'));
+  await seekAsHost(page, await barStart(page, 3));
+  await page.waitForTimeout(500);
+  expect(await seeks(page)).toEqual([]);
+  expect(await tickNow(page)).toBe(before);
+  expect(await page.evaluate(() => (window as unknown as { __measurePick: () => unknown }).__measurePick())).not.toBeNull();
 });
