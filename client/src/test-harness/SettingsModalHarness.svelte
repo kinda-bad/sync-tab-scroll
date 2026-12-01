@@ -5,6 +5,8 @@
   import Menu from '../components/Menu.svelte';
   import { clientStore, initialClientState } from '../session/store';
   import { barTickMap, type BarTickMap } from '../playback/bar-tick';
+  import { cancelMeasurePick, measurePick, resolveMeasurePick } from '../playback/measure-pick';
+  import { get } from 'svelte/store';
   import { startDocumentTheme } from '../preferences/theme';
   import type { WsClient } from '../session/ws-client';
   import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
@@ -22,6 +24,12 @@
     (window as unknown as { __sentMessages: unknown[] }).__sentMessages = sent;
     (window as unknown as { __clientStore: typeof clientStore }).__clientStore = clientStore;
     barTickMap.set(barTicks);
+    // pick-measure-from-tab: stands in for the click on the tab the engine
+    // binding would turn into a bar.
+    const pickWin = window as unknown as { __measurePick: () => unknown; __resolveMeasurePick: (bar: number) => void; __cancelMeasurePick: () => void };
+    pickWin.__measurePick = () => get(measurePick);
+    pickWin.__resolveMeasurePick = resolveMeasurePick;
+    pickWin.__cancelMeasurePick = cancelMeasurePick;
 
     clientStore.set({ ...initialClientState(), view: 'lobby', session, selfParticipantId, catalog, catalogues: [], wsClient, connectionStatus: 'connected' });
 

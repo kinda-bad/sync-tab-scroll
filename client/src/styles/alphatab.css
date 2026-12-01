@@ -16,3 +16,16 @@
 .at-selection {
   background: var(--hazard-dim);
 }
+
+/* The hover highlight of a pick from the tab (tab/pick-hover.ts,
+   pick-measure-from-tab): the bar a click would pick, outlined in the
+   focus color. Absolutely placed inside the tab container, above the
+   staff and below the cursors; never takes the click itself. */
+.pick-hover {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--focus) 12%, transparent);
+  z-index: var(--z-pick-hover);
+}

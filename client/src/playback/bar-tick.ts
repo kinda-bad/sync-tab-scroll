@@ -62,3 +62,13 @@ export function barAtTick(map: BarTickMap, tick: number): number | null {
 export function barCount(map: BarTickMap): number {
   return map.plays.reduce((n, p) => Math.max(n, p.bar), 0);
 }
+
+/**
+ * The 1-based written bar a beat belongs to — the number the bar inputs
+ * take. A repeated bar is one master bar played more than once, so its
+ * beats give its written number, not a pass; `barStartTick` then picks the
+ * first pass. Pure, so pick mode and the progress strip share one rule.
+ */
+export function barOfBeat(beat: at.model.Beat): number {
+  return beat.voice.bar.masterBar.index + 1;
+}

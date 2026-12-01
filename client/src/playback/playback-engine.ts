@@ -20,6 +20,7 @@ import { driveBeatWidget } from './beat-widget-driver';
 import { fitHorizontalView } from '../tab/horizontal-fit';
 import { mountEngineLyrics } from '../lyrics/engine-lyrics';
 import { bindSessionSync } from '../session/session-sync-binding';
+import { installPickHover } from '../tab/pick-hover';
 
 /**
  * The playback engine: one alphaTab instance (visible renderer or headless
@@ -304,6 +305,9 @@ export function ensurePlaybackEngine(
     driveBeatWidget(api, { countIn: !isRecording }),
     bindSessionSync(api, wsClient, song),
   );
+  // A pick from the tab outlines the bar under the pointer (no staff, no
+  // highlight, on the Lyrics part).
+  if (!isLyricsPart) engineState.disposers.push(installPickHover(api, containers.tabContainer));
 
   // Hazard-bar real playback progress (plan-hazard-bar-progress): a purely
   // local "how far along is my own view" readout, not gated on host/session

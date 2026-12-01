@@ -6,6 +6,8 @@ import { clientStore, type ClientState } from './store';
 import type { WsClient } from './ws-client';
 import { debounce } from '../debounce';
 import { createDefaultStartSeeder, defaultStartTick } from '../playback/default-start';
+import { barOfBeat } from '../playback/bar-tick';
+import { cancelMeasurePick, measurePick, resolveMeasurePick } from '../playback/measure-pick';
 
 /** How far a seek event's tick may sit from the tick this module just assigned and still count as that assignment's echo (see the seek-broadcast listener). */
 const PROGRAMMATIC_SEEK_TOLERANCE_TICKS = 10;
@@ -47,6 +49,9 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   let heldClickTick: number | null = null;
   let latestSession: Session | null = null;
   let latestSelfId: string | null = null;
+  // A pick from the tab is active (measure-pick.ts): a click picks a bar
+  // instead of seeking.
+  let picking = false;
 
   // Song end (user feedback 2026-11-27: playback doesn't loop). alphaTab
   // finishes and stops on its own, but the session is still 'running', so
@@ -63,15 +68,25 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   const reconcile = (s: ClientState) => {
     latestSession = s.session;
     latestSelfId = s.selfParticipantId;
-    if (!s.session || !api.isReadyForPlayback) return;
+    if (!s.session) return;
+    // A pick can start before the player is ready (the pick buttons enable
+    // once the score loads), and alphaTab seeks on a click as soon as the
+    // MIDI exists: the pick's click settings can't wait for readiness.
+    if (picking && lastAppliedInteraction !== false) {
+      api.settings.player.enableUserInteraction = false;
+      api.updateSettings();
+      lastAppliedInteraction = false;
+    }
+    if (!api.isReadyForPlayback) return;
     if (s.session.playbackState.status !== 'running') finishedWhileRunning = false;
 
     // alphaTab's native click-to-seek is already active by default
     // (settings.player.enableUserInteraction) — restrict it to the host,
     // and only while paused, rather than building custom seek UI
-    // (constitution Principle V).
+    // (constitution Principle V). Off for everyone during a pick from the
+    // tab, so the picking click moves nobody (pick-measure-from-tab).
     const isHost = s.session.hostId === s.selfParticipantId;
-    const canSeek = isHost && s.session.playbackState.status !== 'running';
+    const canSeek = isHost && s.session.playbackState.status !== 'running' && !picking;
     if (canSeek !== lastAppliedInteraction) {
       api.settings.player.enableUserInteraction = canSeek;
       api.updateSettings();
@@ -225,8 +240,10 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   // moving the session's stopped position (and so where Start plays from,
   // and where the start marker's seek had just put everyone) to a stray tick.
   let clickSeekArmed = false;
+  // Not during a pick: seek on click is off then, so no seek follows the
+  // press, and a stale arm would let alphaTab's next late seek out.
   const onBeatMouseDown = () => {
-    clickSeekArmed = true;
+    if (!picking) clickSeekArmed = true;
   };
   const onSeek = (e: atLib.synth.PositionChangedEventArgs) => {
     if (!e.isSeek) return;
@@ -264,17 +281,35 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
     wsClient.send({ type: 'playback-tick-report', tickPosition: api.tickPosition });
   }, 1000);
 
+  // Pick from the tab (pick-measure-from-tab, ui.md): alphaTab reports the
+  // released beat whatever the seek settings say, so the pick needs no
+  // hit-testing of its own. A release off any beat (null) keeps waiting.
+  const onBeatMouseUp = (beat: atLib.model.Beat | null) => {
+    if (picking && beat) resolveMeasurePick(barOfBeat(beat));
+  };
+  // Re-applies the click settings above on every pick change.
+  const unsubscribePick = measurePick.subscribe((pick) => {
+    picking = pick !== null;
+    reconcileLatest();
+  });
+
   api.playerFinished.on(onFinished);
   api.beatMouseDown.on(onBeatMouseDown);
+  api.beatMouseUp.on(onBeatMouseUp);
   api.playerPositionChanged.on(onPosition);
   api.playerPositionChanged.on(onSeek);
 
   return () => {
     disposed = true;
     unsubscribe();
+    unsubscribePick();
+    // A song, source or view change rebuilds the engine: a pick still
+    // waiting for a click on this (now destroyed) tab ends here.
+    cancelMeasurePick();
     clearInterval(tickReporter);
     api.playerFinished.off(onFinished);
     api.beatMouseDown.off(onBeatMouseDown);
+    api.beatMouseUp.off(onBeatMouseUp);
     api.playerPositionChanged.off(onPosition);
     api.playerPositionChanged.off(onSeek);
   };
