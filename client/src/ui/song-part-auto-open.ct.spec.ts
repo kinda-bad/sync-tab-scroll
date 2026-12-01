@@ -1,145 +1,106 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
+import type { Page } from '@playwright/test';
+import type { CatalogSong, Participant, Session } from '@sync-tab-scroll/shared';
 import AppHarness from '../test-harness/AppHarness.svelte';
+import { participant, routeFixtures, session, setSession, setStore, song } from '../test-harness/app-fixtures';
 
-// ui.md Lobby View: the Song & part picker opens by itself once whenever
-// this participant has no song or no part, and once dismissed stays closed
-// until reopened from the Bar. The dismissal is tied to the current song in
-// the current session (DEFECTS.md ui.md: it used to stick for the whole page
-// load, so a host song change or a later session never reopened it).
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const gpBuffer = fs.readFileSync(path.resolve(__dirname, '../../test-fixtures/synthetic-song.gp'));
+// ui.md Lobby View: the Song & part picker opens by itself whenever this
+// participant has no song or no part, and once dismissed stays closed until
+// reopened from the Bar. A dismissal holds only for the current song in the
+// current session: the picker opens by itself again when the host changes
+// (or first picks) the song, and in the next session after Leave or Removed.
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/*.gp', (route) => route.fulfill({ body: gpBuffer, contentType: 'application/octet-stream' }));
+  await routeFixtures(page);
 });
 
-const PARTS = [{ instrumentName: 'Guitar', trackIndex: 0 }];
+const songB: CatalogSong = { ...song, id: 'song-b', name: 'Song B' };
+const catalog = [song, songB];
 
-function song(id: string): CatalogSong {
+// Self is Bob, a member with no part yet; Alice hosts and picks the song.
+const SELF = 'bob';
+
+function memberSession(view: 'lobby' | 'playback', over: Partial<Session> = {}, self: Partial<Participant> = {}): Session {
+  const base = session(view);
   return {
-    id,
-    catalogueId: 'default',
-    name: `Test Song ${id}`,
-    artist: 'Test Artist',
-    gpFilePath: `/catalog/${id}/song.gp`,
-    parts: PARTS,
-    lyricsLrc: null,
-    lyricsTrackIndex: null,
-    lyricsLineIndex: null,
-    lyricLineBreaks: null,
-    recordingPath: null,
-    syncPoints: null,
+    ...base,
+    participants: [base.participants[0], participant(SELF, { selectedPart: null, readiness: 'no-part', ...self })],
+    ...over,
   };
 }
 
-const catalog = [song('song-a'), song('song-b')];
+const noSongYet: Partial<Session> = { selectedSong: null, availableParts: [] };
 
-// Self is a non-host member ('member-1'); the host picks the song.
-function session({
-  code = 'ABCD',
-  selectedSong = 'song-a' as string | null,
-  selectedPart = null as number | null,
-  hostReadiness = 'no-part' as 'no-part' | 'loaded' | 'ready',
-} = {}): Session {
-  return {
-    code,
-    selectedSong,
-    availableParts: selectedSong ? PARTS : [],
-    participants: [
-      { id: 'host-1', displayName: 'Host', role: 'host', connectionStatus: 'connected', selectedPart: null, readiness: hostReadiness, joinedAt: 0, userId: null },
-      {
-        id: 'member-1',
-        displayName: 'Member',
-        role: 'member',
-        connectionStatus: 'connected',
-        selectedPart,
-        readiness: selectedPart === null ? 'no-part' : 'loaded',
-        joinedAt: 1,
-        userId: null,
-      },
-    ],
-    hostId: 'host-1',
-    playbackState: { status: 'stopped', tickPosition: 0, bpm: 120, serverTimestamp: 0 },
-    countInEnabled: false,
-    playbackSource: 'synth',
-    lobbyCursorTick: null,
-    spotlightMode: false,
-    pendingHostRequest: null,
-    unlockedCatalogueIds: [],
-    hostBarsPerRow: null,
-    earlyStopTick: null,
-    startMarkerBar: null,
-  };
-}
-
-async function setLobby(page: import('@playwright/test').Page, s: Session) {
-  await page.evaluate(
-    ({ s, catalog }) => {
-      const w = window as unknown as { __clientStore: { update: (fn: (x: unknown) => unknown) => void }; __wsClient: unknown };
-      w.__clientStore.update((x) => ({ ...(x as object), view: 'lobby', session: s, selfParticipantId: 'member-1', catalog, wsClient: w.__wsClient }));
-    },
-    { s, catalog },
-  );
+async function enter(page: Page, view: 'lobby' | 'playback', s: Session) {
+  await setStore(page, view, s, SELF, catalog);
 }
 
 // What Leave session and "removed by the host" both do (store.ts resetToLanding).
-async function goToLanding(page: import('@playwright/test').Page) {
+async function goToLanding(page: Page) {
   await page.evaluate(() => {
     const w = window as unknown as { __clientStore: { update: (fn: (x: unknown) => unknown) => void } };
     w.__clientStore.update((x) => ({ ...(x as object), view: 'landing', session: null, selfParticipantId: null }));
   });
 }
 
-const picker = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: 'Song & part' });
+const picker = (page: Page) => page.getByRole('dialog', { name: 'Song & part' });
 
-async function dismiss(page: import('@playwright/test').Page) {
+async function dismiss(page: Page) {
   await picker(page).getByRole('button', { name: 'Close' }).click();
   await expect(picker(page)).toHaveCount(0);
 }
 
-test('dismissed without a part, it stays closed while the song is unchanged', async ({ mount, page }) => {
+test('dismissed without a part, it stays closed through a start and stop of the same song', async ({ mount, page }) => {
   await mount(AppHarness);
-  await setLobby(page, session());
+  await enter(page, 'lobby', memberSession('lobby'));
   await expect(picker(page)).toBeVisible();
   await dismiss(page);
-  // An unrelated broadcast (the host's readiness changes) is not a reason to reopen.
-  await setLobby(page, session({ hostReadiness: 'loaded' }));
+  // The host starts and then stops (ws-client.ts moves the view to playback
+  // and back): "needs a song or part" goes false and true again, with the
+  // same song in the same session and still no part.
+  await enter(page, 'playback', memberSession('playback'));
+  await expect(page.getByRole('button', { name: 'Song & part' })).toBeVisible();
+  await enter(page, 'lobby', memberSession('lobby'));
   await page.waitForTimeout(100);
   await expect(picker(page)).toHaveCount(0);
 });
 
 test('reopens by itself when the host changes song and that clears your part', async ({ mount, page }) => {
   await mount(AppHarness);
-  await setLobby(page, session());
+  await enter(page, 'lobby', memberSession('lobby'));
   await expect(picker(page)).toBeVisible();
   await dismiss(page);
-  // Part picked for song A, then the host switches to song B, which resets it.
-  await setLobby(page, session({ selectedPart: 0 }));
-  await setLobby(page, session({ selectedSong: 'song-b', selectedPart: null }));
+  // Part picked for the first song, then the host switches to song B, which resets it.
+  await setSession(page, memberSession('lobby', {}, { selectedPart: 0, readiness: 'loaded' }));
+  await setSession(page, memberSession('lobby', { selectedSong: songB.id }));
+  await expect(picker(page)).toBeVisible();
+});
+
+test('dismissed before any song is chosen, it reopens by itself when the host picks the first song', async ({ mount, page }) => {
+  await mount(AppHarness);
+  await enter(page, 'lobby', memberSession('lobby', noSongYet));
+  await expect(picker(page)).toBeVisible();
+  await dismiss(page);
+  await setSession(page, memberSession('lobby'));
   await expect(picker(page)).toBeVisible();
 });
 
 test('reopens by itself in the next session after leaving, even with the same code', async ({ mount, page }) => {
   await mount(AppHarness);
-  await setLobby(page, session());
+  await enter(page, 'lobby', memberSession('lobby'));
   await expect(picker(page)).toBeVisible();
   await dismiss(page);
   await goToLanding(page);
-  await setLobby(page, session());
+  await enter(page, 'lobby', memberSession('lobby'));
   await expect(picker(page)).toBeVisible();
 });
 
 test('reopens by itself after leaving and joining a different session', async ({ mount, page }) => {
   await mount(AppHarness);
-  await setLobby(page, session());
+  await enter(page, 'lobby', memberSession('lobby'));
   await expect(picker(page)).toBeVisible();
   await dismiss(page);
   await goToLanding(page);
-  await setLobby(page, session({ code: 'WXYZ', selectedSong: null }));
+  await enter(page, 'lobby', memberSession('lobby', { code: 'WXYZ', ...noSongYet }));
   await expect(picker(page)).toBeVisible();
 });

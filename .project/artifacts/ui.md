@@ -1,7 +1,7 @@
 ---
 name: ui
 status: stable
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 diagram_type: graph TD
 render_section: UI
 diagram_status: stale
@@ -270,11 +270,15 @@ state for something this low-stakes.
 
 Song and part selection happens in a modal, not inline in the Lobby body
 — opened via a "Song & part" control in the persistent nav bar, and
-opened **automatically once** whenever the current participant has no song
+opened **automatically** whenever the current participant has no song
 selected for the session or no part selected for themselves. The modal is
 always **dismissible** (× / backdrop click / Escape); once dismissed it
 stays closed until reopened via the "Song & part" nav control, even while
-song or part is still unset. Rationale: a persistent Bar control (Sign out,
+song or part is still unset — but only for the current song in the current
+session. It opens by itself again after the host changes the song (or
+picks the first one, if it was dismissed before any song was chosen), and
+after Leave or being removed and then joining a session again, the same
+one included. Rationale: a persistent Bar control (Sign out,
 Leave) must stay reachable, so no modal may permanently trap the user —
 dismissing the picker always reveals the Bar beneath it. Inside it: host
 picks a song from the catalog (name + artist per entry, delivered once
