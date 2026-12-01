@@ -58,6 +58,9 @@
           handler = undefined;
         },
       },
+      // The glide band (horizontal-lyrics-band.ts) subscribes to this too.
+      // Never fired here: a spec can read the band's items, not its motion.
+      playerStateChanged: { on: () => {}, off: () => {} },
     } as unknown as AlphaTabApi;
 
     if (anchor) lyricsTickerAnchor.set(anchor);

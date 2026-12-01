@@ -5,7 +5,7 @@ import type { MeasureBoundary } from './lyrics-gap-timing';
 import { get } from 'svelte/store';
 import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
 import { lastIndexAtOrBefore } from './last-index-at-or-before';
-import { syllableDisplayText } from './lyric-line-text';
+import { syllableBandItem, syllableDisplayText } from './lyric-line-text';
 import { onChange } from '../preferences/persisted';
 import {
   anyMeasureMarker,
@@ -122,8 +122,10 @@ export function createLyricsOverlay(
   // Each word's line (all its syllables share one).
   const wordLine: number[] = [];
   let word: HTMLElement | null = null;
+  // Whether syllable `i` continues into the next syllable, as one word.
+  const continuesWord = (i: number): boolean => i >= 0 && flat[i].text.endsWith('-') && lineOf[i + 1] === lineOf[i];
   const spans: HTMLSpanElement[] = flat.map((syllable, i) => {
-    if (!word || lineOf[i] !== lineOf[i - 1] || !flat[i - 1].text.endsWith('-')) {
+    if (!word || !continuesWord(i - 1)) {
       word = document.createElement('span');
       word.className = 'lyrics-word';
       track.appendChild(word);
@@ -134,8 +136,7 @@ export function createLyricsOverlay(
     span.className = 'lyric-syllable';
     // The space goes after a word's last syllable only, so the word's
     // text is whole too.
-    const continues = syllable.text.endsWith('-') && lineOf[i + 1] === lineOf[i];
-    span.textContent = syllableDisplayText(syllable.text) + (continues ? '' : ' ');
+    span.textContent = syllableDisplayText(syllable.text) + (continuesWord(i) ? '' : ' ');
     word.appendChild(span);
     wordOf.push(word);
     return span;
@@ -244,7 +245,7 @@ export function createLyricsOverlay(
     if (want && !glideBand) {
       glideBand = createHorizontalLyricsBand(
         api,
-        flat.map((syllable) => ({ text: syllableDisplayText(syllable.text), at: syllable.tickPosition })),
+        flat.map(syllableBandItem),
         overlay,
         { unit: 'tick', measures, compressWordlessBars: true },
       );

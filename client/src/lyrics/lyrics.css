@@ -156,6 +156,12 @@
   white-space: nowrap;
   gap: 0;
 }
+/* A bar line that falls inside a word (on its second or later syllable)
+   keeps the track's spacing on both sides, so the line doesn't touch the
+   letters. */
+.lyrics-word > .lyrics-measure-marker {
+  margin-inline: 0.25em;
+}
 /* ...unless, in whole-line mode, a word is wider than a whole row by
    itself (a long word at the Huge size on a phone): then it breaks between
    its syllables rather than being clipped at the strip's edges. A word

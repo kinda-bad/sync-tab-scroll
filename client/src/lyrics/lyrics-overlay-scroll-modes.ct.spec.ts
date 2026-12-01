@@ -402,6 +402,43 @@ for (const scroll of ['constant', 'line'] as const) {
   });
 }
 
+test('glide mode: the band shows a split word\'s syllables without the hyphen', async ({ mount, page }) => {
+  const lines = [[
+    { text: 'dir-', tickPosition: 0 },
+    { text: 'ty', tickPosition: 100 },
+    { text: 'se-', tickPosition: 200 },
+    { text: 'cret', tickPosition: 300 },
+  ]];
+  await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'glide' } });
+  const items = await page.locator('.hview-lyrics-item').evaluateAll((els) => els.map((e) => e.textContent));
+  expect(items).toEqual(['dir', 'ty', 'se', 'cret']);
+});
+
+for (const scroll of ['constant', 'line'] as const) {
+  test(`${scroll} mode: a syllable ending in a hyphen at the end of its line, or of the song, still ends its word`, async ({ mount, page }) => {
+    // "oh-" ends the first line and "la-" ends the song: neither has a
+    // next syllable on its own line to continue into.
+    const lines = [
+      [
+        { text: 'se-', tickPosition: 0 },
+        { text: 'cret', tickPosition: 100 },
+        { text: 'oh-', tickPosition: 200 },
+      ],
+      [
+        { text: 'la', tickPosition: 300 },
+        { text: 'la-', tickPosition: 400 },
+      ],
+    ];
+    await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll } });
+    const words = await page
+      .locator('.lyrics-word')
+      .evaluateAll((els) => els.map((w) => [...w.querySelectorAll('.lyric-syllable')].map((s) => s.textContent)));
+    // The hyphen is left off, the trailing space kept, and the next line's
+    // first syllable starts a word of its own.
+    expect(words).toEqual([['se', 'cret '], ['oh '], ['la '], ['la ']]);
+  });
+}
+
 test('line mode: a word wider than a whole row breaks between its syllables instead of being clipped', async ({ mount, page }) => {
   await page.setViewportSize({ width: 360, height: 700 });
   // One word of twelve syllables, far wider than the strip at the Huge size.
@@ -450,6 +487,18 @@ test('line mode: a bar line on a word\'s second syllable sits inside the word, a
     };
   });
   expect(placement).toEqual({ inWord: true, before: 'sy0', after: 'lab0' });
+  // The bar line keeps clear of the letters on both sides.
+  const clearance = await page.evaluate(() => {
+    const marker = document.querySelector('.lyrics-word > .lyrics-measure-marker')!;
+    const line = marker.querySelector('.lyrics-measure-marker-line')!.getBoundingClientRect();
+    const fontPx = parseFloat(getComputedStyle(marker).fontSize);
+    return {
+      before: (line.left - marker.previousElementSibling!.getBoundingClientRect().right) / fontPx,
+      after: (marker.nextElementSibling!.getBoundingClientRect().left - line.right) / fontPx,
+    };
+  });
+  expect(clearance.before).toBeGreaterThanOrEqual(0.2);
+  expect(clearance.after).toBeGreaterThanOrEqual(0.2);
   expect(await visibleRows(page)).toBeGreaterThan(1);
   // No bar number overlaps a syllable, on any row.
   const overlaps = await page.evaluate(() => {
