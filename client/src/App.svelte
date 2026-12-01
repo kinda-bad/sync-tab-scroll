@@ -12,6 +12,8 @@
   import Toasts from './components/Toasts.svelte';
   import ConnectionBanner from './components/ConnectionBanner.svelte';
   import Bar from './components/Bar.svelte';
+  import PlaybackStrip from './components/PlaybackStrip.svelte';
+  import { seekAsHost } from './playback/playback-engine';
   import Button from './components/Button.svelte';
   import JoinCodeChip from './components/JoinCodeChip.svelte';
   import ReadinessBadge from './components/ReadinessBadge.svelte';
@@ -91,20 +93,11 @@
   const showBar = $derived(view === 'lobby' || view === 'playback');
   // Connected participants only (lobby-status.ts readyCount, F004).
   const readiness = $derived(session ? readyCount(session) : { ready: 0, total: 0 });
-  // Aggregate readiness in the Lobby; once actually playing the hazard
-  // strip tracks real song position: the current tick (playback-position.ts,
-  // written by playback-engine.ts on each playerPositionChanged) through the
-  // loaded song's clock (bar-tick.ts).
-  const songClock = $derived($barTickMap?.clock ?? null);
-  const barProgress = $derived(
-    view === 'playback'
-      ? songClock && songClock.lengthMs > 0
-        ? songClock.tickToMs($playbackPosition) / songClock.lengthMs
-        : 0
-      : readiness.total > 0
-        ? readiness.ready / readiness.total
-        : 0,
-  );
+  // The top strip (ui.md Position strip): song position, in the Lobby and
+  // Playback alike, once this device has loaded a song (its bar map has a
+  // clock); aggregate readiness before that.
+  const stripMap = $derived($barTickMap?.clock ? $barTickMap : null);
+  const readinessFill = $derived(readiness.total > 0 ? readiness.ready / readiness.total : 0);
 
   // The Lobby's status line beside the join code (feedback-lobby-info-
   // placement-8e47 F002): replaces the old Lobby heading and hint, which a
@@ -264,8 +257,23 @@
   </div>
 {/if}
 
+<!-- The position strip (ui.md Position strip), passed to the Bar only once a song is loaded. -->
+{#snippet positionStrip()}
+  {#if stripMap && session}
+    <PlaybackStrip
+      map={stripMap}
+      tick={$playbackPosition}
+      seekable={$isHost}
+      running={$isRunning}
+      startMarkerBar={session.startMarkerBar ?? null}
+      earlyStopTick={session.earlyStopTick ?? null}
+      onSeek={seekAsHost}
+    />
+  {/if}
+{/snippet}
+
 {#if showBar && session}
-  <Bar progress={barProgress}>
+  <Bar progress={readinessFill} strip={stripMap ? positionStrip : undefined}>
     {#snippet identity()}
       <JoinCodeChip code={session.code} />
       {#if statusLine}
