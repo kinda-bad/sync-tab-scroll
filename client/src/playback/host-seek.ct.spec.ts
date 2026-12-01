@@ -1,0 +1,123 @@
+import { test, expect } from '@playwright/experimental-ct-svelte';
+import type { Page } from '@playwright/test';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import PlaybackEngineHarness from '../test-harness/PlaybackEngineHarness.svelte';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const GP_PATH = path.resolve(__dirname, '../../test-fixtures/fixture-catalog/lyrics-in-tab/lyrics-in-tab.gp');
+const gpBuffer = fs.readFileSync(GP_PATH);
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/fixture.gp', (route) => route.fulfill({ body: gpBuffer, contentType: 'application/octet-stream' }));
+});
+
+/**
+ * progress-strip-times-and-seek: the host-seek entry point (`seekAsHost`)
+ * the position strip and arrow keys use runs what a real tab click does: it
+ * moves the cursor at once, broadcasts one debounced `seek`, and while
+ * stopped holds the tick locally until the server echoes it. Same real-engine
+ * harness and readiness polling as default-start-point.ct.spec.ts.
+ */
+type Win = {
+  __getApi: () => { isReadyForPlayback: boolean; tickPosition: number; score: { masterBars: unknown[] }; tickCache: { getMasterBarStart: (bar: unknown) => number } };
+  __sentMessages: { type: string; action?: string; tickPosition?: number }[];
+  __clientStore: { update: (fn: (s: unknown) => unknown) => void };
+  __seekAsHost: (tick: number) => void;
+};
+
+function makeSession(hostId: string, status: 'stopped' | 'running' | 'paused', tickPosition = 0) {
+  return {
+    code: 'ABCD',
+    selectedSong: 'creep',
+    availableParts: [],
+    participants: [],
+    hostId,
+    playbackState: { status, tickPosition, bpm: 120, serverTimestamp: Date.now() },
+    countInEnabled: false,
+    playbackSource: 'synth' as const,
+    lobbyCursorTick: null,
+    spotlightMode: false,
+    earlyStopTick: null,
+    hostBarsPerRow: null,
+    startMarkerBar: null,
+  };
+}
+
+async function mountReady(mount: any, page: Page) {
+  const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__getApi().isReadyForPlayback), { timeout: 15_000 }).toBe(true);
+}
+
+async function pushSession(page: Page, selfParticipantId: string, session: ReturnType<typeof makeSession>) {
+  await page.evaluate(
+    ({ selfParticipantId, session }) => {
+      (window as unknown as Win).__clientStore.update((s) => ({ ...(s as object), selfParticipantId, session: { ...session, playbackState: { ...session.playbackState, serverTimestamp: Date.now() } } }));
+    },
+    { selfParticipantId, session },
+  );
+}
+
+const barStart = (page: Page, bar: number) =>
+  page.evaluate((bar) => {
+    const api = (window as unknown as Win).__getApi();
+    return api.tickCache.getMasterBarStart(api.score.masterBars[bar - 1]);
+  }, bar);
+const seeks = (page: Page) => page.evaluate(() => (window as unknown as Win).__sentMessages.filter((m) => m.type === 'playback-control' && m.action === 'seek'));
+const tickNow = (page: Page) => page.evaluate(() => (window as unknown as Win).__getApi().tickPosition);
+const seekAsHost = (page: Page, tick: number) => page.evaluate((tick) => (window as unknown as Win).__seekAsHost(tick), tick);
+
+test('a host seek while stopped moves the cursor, sends one seek, and holds until the echo', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await pushSession(page, 'host-1', makeSession('host-1', 'stopped'));
+  const bar3 = await barStart(page, 3);
+
+  await seekAsHost(page, bar3);
+  await expect.poll(() => seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: bar3 }]);
+  // Before the echo, another store update doesn't snap the cursor back to 0.
+  await pushSession(page, 'host-1', makeSession('host-1', 'stopped'));
+  await page.waitForTimeout(300);
+  expect(Math.abs((await tickNow(page)) - bar3)).toBeLessThanOrEqual(10);
+  // The echo: it sticks, and nothing more is sent.
+  await pushSession(page, 'host-1', makeSession('host-1', 'stopped', bar3));
+  await page.waitForTimeout(300);
+  expect(Math.abs((await tickNow(page)) - bar3)).toBeLessThanOrEqual(10);
+  expect(await seeks(page)).toHaveLength(1);
+});
+
+test('a host seek while paused sends one seek', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await pushSession(page, 'host-1', makeSession('host-1', 'paused'));
+  const bar2 = await barStart(page, 2);
+  await seekAsHost(page, bar2);
+  await expect.poll(() => seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: bar2 }]);
+  expect(Math.abs((await tickNow(page)) - bar2)).toBeLessThanOrEqual(10);
+});
+
+test('a non-host, or a host while running, sends nothing', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  const bar2 = await barStart(page, 2);
+  await pushSession(page, 'member-1', makeSession('host-1', 'stopped'));
+  await seekAsHost(page, bar2);
+  await pushSession(page, 'host-1', makeSession('host-1', 'running'));
+  await seekAsHost(page, bar2);
+  await page.waitForTimeout(500);
+  expect(await seeks(page)).toEqual([]);
+});
+
+test('a burst of host seeks sends one debounced seek, to the last tick', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await pushSession(page, 'host-1', makeSession('host-1', 'stopped'));
+  const [bar2, bar3, bar4] = [await barStart(page, 2), await barStart(page, 3), await barStart(page, 4)];
+  await page.evaluate(
+    (ticks) => {
+      for (const t of ticks) (window as unknown as Win).__seekAsHost(t);
+    },
+    [bar2, bar3, bar4],
+  );
+  await page.waitForTimeout(500);
+  expect(await seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: bar4 }]);
+  expect(Math.abs((await tickNow(page)) - bar4)).toBeLessThanOrEqual(10);
+});

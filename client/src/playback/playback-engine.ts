@@ -78,6 +78,8 @@ interface EngineState {
   disposers: (() => void)[];
   isLyricsPart: boolean;
   trackIndex: number;
+  /** The session binding's host seek (session-sync-binding.ts), for the position strip and arrow keys. */
+  seekAsHost?: (tick: number) => void;
   /** Only populated for the visible (non-lyrics-part) renderer, once its scoreLoaded fires — needed by switchTrack to re-render a different track without reloading the GP file. */
   score?: at.model.Score;
   theme: Theme;
@@ -293,10 +295,12 @@ export function ensurePlaybackEngine(
     markEngineReadyIfComplete();
   });
 
+  const sync = bindSessionSync(api, wsClient, song);
+  engineState.seekAsHost = sync.seekAsHost;
   engineState.disposers.push(
     mountEngineLyrics(api, song, containers, { isLyricsPart, horizontal }),
     driveBeatWidget(api, { countIn: !isRecording }),
-    bindSessionSync(api, wsClient, song),
+    sync.dispose,
     // The bar map with its beats and clock, playback order (song-clock-binding.ts).
     bindSongClock(api),
   );
@@ -399,6 +403,15 @@ export function __getPlaybackPositionForE2E(): { tickPosition: number; audioCurr
   if (!state) return undefined;
   const audioEl = (state.api.player?.output as unknown as { audioElement?: HTMLAudioElement } | undefined)?.audioElement;
   return { tickPosition: state.api.tickPosition, audioCurrentTimeMs: audioEl ? audioEl.currentTime * 1000 : null };
+}
+
+/**
+ * Seeks the live engine as the host (progress-strip-times-and-seek): the
+ * position strip's click and the arrow keys. The binding checks host,
+ * status and readiness; no-op without an engine.
+ */
+export function seekAsHost(tick: number): void {
+  state?.seekAsHost?.(tick);
 }
 
 /**

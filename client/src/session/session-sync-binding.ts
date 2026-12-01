@@ -9,6 +9,19 @@ import { createDefaultStartSeeder, defaultStartTick } from '../playback/default-
 import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from '../playback/seek-tolerance';
 
 
+/** What `bindSessionSync` returns: its disposer, and the host's seek entry point. */
+export interface SessionSyncBinding {
+  dispose: () => void;
+  /**
+   * Seeks as the host, the way a tab click does (progress-strip-times-and-seek,
+   * ui.md Position strip and Arrow keys): moves the cursor now and broadcasts
+   * one debounced `seek`, holding the tick while stopped until the echo. Does
+   * nothing unless this client is host, the session isn't running and the
+   * engine is ready.
+   */
+  seekAsHost: (tick: number) => void;
+}
+
 /**
  * One start-marker seeder for the page, not per engine
  * (per-song-default-start-point): an engine rebuild for a part or audio-source
@@ -31,9 +44,10 @@ const seedDefaultStart = createDefaultStartSeeder();
  * real user seek apart from correctDrift's own programmatic assignment.
  * Returns the disposer, which the engine runs on teardown: before it did,
  * every rebuild left the old binding reporting ticks and correcting a
- * destroyed api (constitution Principle X).
+ * destroyed api (constitution Principle X). Also returns `seekAsHost`, the
+ * host's seek from the position strip and arrow keys.
  */
-export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: CatalogSong): () => void {
+export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: CatalogSong): SessionSyncBinding {
   let disposed = false;
   let lastAppliedInteraction: boolean | undefined;
   let lastProgrammaticTick: number | null = null;
@@ -239,8 +253,25 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
     if (!latestSession || latestSession.hostId !== latestSelfId) return;
     if (!clickSeekArmed) return;
     clickSeekArmed = false;
-    if (latestSession.playbackState.status === 'stopped') heldClickTick = e.currentTick;
-    debouncedSendSeek(e.currentTick);
+    holdAndSend(e.currentTick);
+  };
+
+  // A host seek's hold and send, shared by tab clicks and seekAsHost: while
+  // stopped the tick is held as the local park target until the echo.
+  const holdAndSend = (tick: number) => {
+    if (latestSession?.playbackState.status === 'stopped') heldClickTick = tick;
+    debouncedSendSeek(tick);
+  };
+
+  // The position strip's and arrow keys' seek: no beatMouseDown precedes it,
+  // so it holds and sends itself rather than going through onSeek, and
+  // records the tick as programmatic so onSeek ignores its echo.
+  const seekAsHost = (tick: number) => {
+    if (disposed || !latestSession || latestSession.hostId !== latestSelfId) return;
+    if (latestSession.playbackState.status === 'running' || !api.isReadyForPlayback) return;
+    holdAndSend(tick);
+    lastProgrammaticTick = tick;
+    api.tickPosition = tick;
   };
 
   // Host-only periodic tick-report (infrastructure.md Session & Real-Time
@@ -268,7 +299,7 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   api.playerPositionChanged.on(onPosition);
   api.playerPositionChanged.on(onSeek);
 
-  return () => {
+  const dispose = () => {
     disposed = true;
     unsubscribe();
     clearInterval(tickReporter);
@@ -277,4 +308,5 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
     api.playerPositionChanged.off(onPosition);
     api.playerPositionChanged.off(onSeek);
   };
+  return { dispose, seekAsHost };
 }

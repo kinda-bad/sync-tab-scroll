@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ensurePlaybackEngine, renderNowVisible, setEngineEarlyStop, setEngineBarsPerRow, __getEngineStateForTesting } from '../playback/playback-engine';
+  import { ensurePlaybackEngine, renderNowVisible, seekAsHost, setEngineEarlyStop, setEngineBarsPerRow, __getEngineStateForTesting } from '../playback/playback-engine';
   import { lyricsTickerScroll, trackMute } from '../preferences/preferences';
   import { clientStore } from '../session/store';
   import { playbackPosition } from '../playback/playback-position';
@@ -54,6 +54,8 @@
     // reactive block (App.svelte's own tick()+rAF safety net isn't present here).
     (window as unknown as { __renderNowVisible: () => void }).__renderNowVisible = renderNowVisible;
     (window as unknown as { __setEarlyStop: (tick: number | null) => void }).__setEarlyStop = setEngineEarlyStop;
+    // progress-strip-times-and-seek: the host-seek entry point the position strip and arrow keys use.
+    (window as unknown as { __seekAsHost: (tick: number) => void }).__seekAsHost = seekAsHost;
     (window as unknown as { __setBarsPerRow: (n: number | null) => void }).__setBarsPerRow = setEngineBarsPerRow;
     (window as unknown as { __setLyricsScroll: (scroll: string) => void }).__setLyricsScroll = (scroll) => lyricsTickerScroll.set(scroll as never);
     // settings-menu-reorganization: the loaded song's bars, published for the
