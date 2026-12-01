@@ -258,5 +258,6 @@ test('(line) a Stop before the first syllable, after singing, shows the first li
   await drive(page, 3100);
   await expect(page.locator('.lyric-syllable:not(.lyrics-placeholder):visible')).toHaveText(['third ']);
   await drive(page, 0);
-  await expect(page.locator('.lyric-syllable:not(.lyrics-placeholder):visible')).toHaveText(['first ', 'second ']);
+  // The first line, with the next one below it.
+  await expect(page.locator('.lyric-syllable:not(.lyrics-placeholder):visible')).toHaveText(['first ', 'second ', 'third ']);
 });

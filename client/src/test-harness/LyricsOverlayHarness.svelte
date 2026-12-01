@@ -37,8 +37,9 @@
   // lyrics-ticker-scroll-modes: the anchor, omitted, is the stored
   // preference, as in the app. The scroll style defaults to `constant`
   // here, not the app's `glide` default: these specs drive the
-  // step-by-step strip, and glide mode needs a real player (its band is
-  // covered in horizontal-view.ct.spec.ts). Both are set as the stored
+  // step-by-step strip, and the glide band's motion needs a real player
+  // (covered in horizontal-view.ct.spec.ts); mounted with `glide` here, a
+  // spec can read the band's items only. Both are set as the stored
   // preference the overlay follows (preferences.ts).
   export let anchor: 'center' | 'left' | undefined = undefined;
   export let scroll: 'glide' | 'constant' | 'edge' | 'line' = 'constant';
@@ -58,11 +59,15 @@
           handler = undefined;
         },
       },
+      // The glide band (horizontal-lyrics-band.ts) subscribes to this too.
+      // Never fired here: a spec can read the band's items, not its motion.
+      playerStateChanged: { on: () => {}, off: () => {} },
     } as unknown as AlphaTabApi;
 
     if (anchor) lyricsTickerAnchor.set(anchor);
     lyricsTickerScroll.set(scroll);
-    createLyricsOverlay(fakeApi, lines, container, { measures });
+    const overlay = createLyricsOverlay(fakeApi, lines, container, { measures });
+    (window as unknown as { __destroy: () => void }).__destroy = () => overlay.destroy();
 
     // Each hook sets the preference itself, which the overlay follows.
     (window as unknown as { __drive: (tick: number) => void }).__drive = (tick: number) => handler?.({ currentTick: tick });

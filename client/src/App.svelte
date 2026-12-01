@@ -36,7 +36,7 @@
     startPlayback,
     stopPlayback,
   } from './session/session-actions';
-  import { menuMustClose, songPartAutoOpens, songPartOpenPauses } from './ui/overlay-rules';
+  import { menuMustClose, songPartAutoOpens, songPartDismissalScope, songPartOpenPauses } from './ui/overlay-rules';
   import { spaceAction } from './ui/space-toggle';
   import { arrowChainFor, arrowSeekAction, arrowStepOrigin, type ArrowChain } from './ui/arrow-seek';
   import { arrowSeekTarget } from './playback/arrow-seek-target';
@@ -121,14 +121,23 @@
   );
 
   let songPartModalOpen = $state(false);
-  // Once dismissed, Song & part stays closed (even while still unset) until
-  // it is reopened from the Bar (overlay-rules.ts songPartAutoOpens).
-  let songPartDismissed = $state(false);
   let menuOpen = $state(false);
 
   // A primitive, so the auto-open below reruns on a song change, not on
   // every session broadcast.
   const selectedSongId = $derived(session?.selectedSong ?? null);
+  // Once dismissed, Song & part stays closed (even while still unset) until
+  // it is reopened from the Bar, but only for the song in the session it was
+  // dismissed on (overlay-rules.ts songPartDismissalScope): a host song
+  // change, or a later session, lets it open by itself again.
+  const songPartScope = $derived(songPartDismissalScope({ sessionCode: session?.code ?? null, selectedSong: selectedSongId }));
+  let songPartDismissedIn = $state<string | null>(null);
+  const songPartDismissed = $derived(songPartScope !== null && songPartDismissedIn === songPartScope);
+  // Leave and Removed reset to Landing without remounting App: forget the
+  // dismissal, so rejoining even the same session starts fresh.
+  $effect(() => {
+    if (songPartScope === null) songPartDismissedIn = null;
+  });
   const needsSongOrPart = $derived(songPartAutoOpens({ view, selectedSong: selectedSongId, hasPart }));
   $effect(() => {
     void selectedSongId;
@@ -158,7 +167,7 @@
   }
 
   function closeSongPartModal() {
-    songPartDismissed = true;
+    songPartDismissedIn = songPartScope;
     songPartModalOpen = false;
   }
 

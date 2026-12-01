@@ -6,9 +6,10 @@ dist/
 client/public/test/
 
 # Local catalog content (real commercial .gp files, pipeline output — not for the repo)
-catalog/
+# Anchored to the root, so client/src/catalog/ (source code) isn't ignored too.
+/catalog/
 # Pre-patch originals of catalog files (same licensing as catalog/)
-catalog-originals/
+/catalog-originals/
 
 # Claude Code local tooling/config — not for the repo
 .claude/skills/ardd-*/

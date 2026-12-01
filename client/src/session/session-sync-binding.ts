@@ -11,7 +11,6 @@ import { barOfBeat } from '../playback/bar-tick';
 import { cancelMeasurePick, measurePick, resolveMeasurePick } from '../playback/measure-pick';
 import { hostTabSeeks } from '../playback/host-tab-seek';
 
-
 /** What `bindSessionSync` returns: its disposer, and the host's seek entry point. */
 export interface SessionSyncBinding {
   dispose: () => void;

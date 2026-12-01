@@ -8,7 +8,7 @@ import { createFullLyricsSheet } from './full-lyrics-sheet';
 import { parseLrc, type LrcLine } from './lrc-parser';
 import { playbackMeasureBoundaries } from './lyrics-gap-timing';
 import { lrcToTabTime } from './lrc-time-base';
-import { lyricLineDisplayText } from './lyric-line-text';
+import { lyricLineDisplayText, syllableBandItem } from './lyric-line-text';
 
 export interface EngineLyricsContainers {
   /** Where the in-tab ticker (or the horizontal view's in-tab band) goes, above the tab. */
@@ -75,7 +75,7 @@ export function mountEngineLyrics(
       return horizontal
         ? createHorizontalLyricsBand(
             api,
-            placed.map((s) => ({ text: s.text, at: s.tickPosition })),
+            placed.map(syllableBandItem),
             containers.overlayContainer,
             { unit: 'tick', measures, followTickerPreferences: true },
           )
@@ -93,7 +93,7 @@ export function mountEngineLyrics(
       onMidiPlaced((placed, order) =>
         createHorizontalLyricsBand(
           api,
-          placed.map((s) => ({ text: s.text, at: s.tickPosition })),
+          placed.map(syllableBandItem),
           containers.fullLyricsEl,
           { unit: 'tick', measures: playbackMeasureBoundaries(order.plays) },
         ),

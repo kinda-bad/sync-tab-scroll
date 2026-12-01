@@ -106,6 +106,12 @@ every song.
 Re-running the pipeline later keeps all of these (`pipeline.md`,
 "Re-running on an existing song").
 
+- **Parts the band doesn't play** (optional): `"unused": true` on a
+  `parts` entry lists it last and starts it muted. See "Mark the parts the
+  band won't play" in `docs/custom-parts.md`. Unlike the fields above,
+  re-running the pipeline drops it today, so restore it from git
+  afterwards.
+
 ### 5. Check it locally
 
 Run the app (`README.md`; set `DEV_UNLOCK_ALL_CATALOGUES=true` in

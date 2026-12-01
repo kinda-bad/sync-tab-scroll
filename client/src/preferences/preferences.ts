@@ -7,9 +7,10 @@
  * stored formats are the ones each setting has always used, so a user's
  * settings carry over.
  */
-import { derived, type Readable, type Writable } from 'svelte/store';
-import type { HostBarsPerRow } from '@sync-tab-scroll/shared';
-import { enumCodec, nullableNumberCodec, onOffCodec, persisted, stringSetCodec } from './persisted';
+import { derived, get, type Readable, type Writable } from 'svelte/store';
+import type { CatalogPart, HostBarsPerRow } from '@sync-tab-scroll/shared';
+import { enumCodec, nullableNumberCodec, nullableOnOffCodec, onOffCodec, persisted, stringSetCodec } from './persisted';
+import { isUnused } from '../catalog/unused-parts';
 
 // --- Lyrics ticker (Settings › Lyrics) ---
 
@@ -105,21 +106,42 @@ export const audibleMetronome = persisted('sync-tab-scroll:metronome-audible', o
  */
 export const soundMuted = persisted('sync-tab-scroll:sound-muted', onOffCodec, { default: false });
 
+/** What a track's default mute is worked out from: its part in the song. */
+export type MutePart = Pick<CatalogPart, 'trackIndex' | 'unused'>;
+
+/**
+ * Whether a track starts muted when this device has no mute choice of its
+ * own for it: a part the band doesn't play (unused-parts.ts isUnused) does.
+ */
+export function mutedByDefault(parts: readonly MutePart[], trackIndex: number): boolean {
+  return parts.some((p) => p.trackIndex === trackIndex && isUnused(p));
+}
+
 /**
  * "Mute this part" (ui.md Settings › Audio): every participant plays the
  * full mix locally, so a mute only silences the track for the muter. Keyed
  * per (song, track): a mute of one song's "Bass" must not carry over to
- * another song's differently-indexed track.
+ * another song's differently-indexed track. Only this device's own choice
+ * is stored; with none, the track's default comes from `parts`
+ * (mutedByDefault), worked out by each store this returns, so it doesn't
+ * depend on which caller asked first.
  */
-export function trackMute(songId: string, trackIndex: number): Writable<boolean> {
-  return persisted(`sync-tab-scroll:mute:${songId}:${trackIndex}`, onOffCodec, { default: false });
+export function trackMute(songId: string, trackIndex: number, parts: readonly MutePart[]): Writable<boolean> {
+  const stored = persisted<boolean | null>(`sync-tab-scroll:mute:${songId}:${trackIndex}`, nullableOnOffCodec, { default: null });
+  const fallback = mutedByDefault(parts, trackIndex);
+  const value = derived(stored, (muted) => muted ?? fallback);
+  return {
+    subscribe: value.subscribe,
+    set: (muted) => stored.set(muted),
+    update: (fn) => stored.set(fn(get(value))),
+  };
 }
 
-/** Mute state of each of a song's tracks, by track index. */
-export function trackMutes(songId: string, trackIndexes: number[]): Readable<Record<number, boolean>> {
+/** Mute state of each of a song's parts, by track index. */
+export function trackMutes(songId: string, parts: readonly MutePart[]): Readable<Record<number, boolean>> {
   return derived(
-    trackIndexes.map((i) => trackMute(songId, i)),
-    (values) => Object.fromEntries(trackIndexes.map((i, n) => [i, values[n]])),
+    parts.map((p) => trackMute(songId, p.trackIndex, parts)),
+    (values) => Object.fromEntries(parts.map((p, n) => [p.trackIndex, values[n]])),
   );
 }
 

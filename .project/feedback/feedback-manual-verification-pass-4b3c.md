@@ -1,7 +1,7 @@
 ---
-status: split      # open -> split -> (superseded by the 4 group files below, each open -> planned independently)
+status: planned      # split 2026-07-04 into the 4 group files below, each planned on its own; no plan file of its own
 created: 2026-07-04
-plan: null        # set to the consuming plan's filename once planned
+plan: null        # no single consuming plan; see the group files
 ---
 
 # Feedback
@@ -31,27 +31,27 @@ by a separate background pass (count-in/metronome root-cause, tracked in
 
 ## Bugs
 
-- [ ] After joining a session and selecting a song part, the tab/lyrics
+- [x] After joining a session and selecting a song part, the tab/lyrics
   sometimes silently fail to render — no error, no visible loading
   indicator — and only a full page refresh fixes it. Needs an explicit
   "still loading" state rather than a silent stall. [artifacts: ui]
-- [ ] As host, clicking multiple lobby-cursor positions in quick succession
+- [x] As host, clicking multiple lobby-cursor positions in quick succession
   causes the cursor to rapidly flip between those spots instead of settling
   on the most recent one. Only one cursor position should ever be active at
   a time. [artifacts: ui]
-- [ ] Playback tempo is much slower than it should be.
+- [x] Playback tempo is much slower than it should be.
 
 ## UX
 
-- [ ] Need a "leave session" control that clears local session state, so a
+- [x] Need a "leave session" control that clears local session state, so a
   participant can join a different session without a manual workaround
   (e.g. clearing storage or refreshing). [artifacts: ui]
-- [ ] Lyrics overlay is left-aligned initially and snaps to centered the
+- [x] Lyrics overlay is left-aligned initially and snaps to centered the
   moment the first syllable is due, which reads as a jump. Should instead:
   show a "..." placeholder (highlighted) during any pre-singing portion of
   the song, and stay centered whenever there's no active playback state or
   cursor. [artifacts: ui]
-- [ ] The Participants tab's settings under "lobby cursor" are all crammed
+- [x] The Participants tab's settings under "lobby cursor" are all crammed
   onto one line and are too wide; they should be split across
   related/grouped tabs instead. Also, the purpose of "set lobby cursor" and
   how it relates to Spotlight mode is unclear from the UI alone — needs
@@ -59,5 +59,13 @@ by a separate background pass (count-in/metronome root-cause, tracked in
 
 ## Reconsidered
 
-- [ ] Metronome should be toggleable per participant rather than forced by
+- [x] Metronome should be toggleable per participant rather than forced by
   the host for everyone. Low priority. [artifacts: ui, datamodel]
+
+## Closed 2026-11-30
+
+Marked resolved: each item went to one of the four group files above,
+which were each planned on their own (commit 1c7eec8). The metronome item
+was carried by `feedback-settings-modal-followup-d914.md`. The slow-tempo
+bug went to no group file; 1c7eec8 fixed it directly (the host's drift
+correction was resetting its own playback).

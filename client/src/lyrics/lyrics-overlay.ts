@@ -5,6 +5,7 @@ import type { MeasureBoundary } from './lyrics-gap-timing';
 import { get } from 'svelte/store';
 import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
 import { lastIndexAtOrBefore } from './last-index-at-or-before';
+import { syllableBandItem, syllableDisplayText } from './lyric-line-text';
 import { onChange } from '../preferences/persisted';
 import {
   anyMeasureMarker,
@@ -39,6 +40,14 @@ export interface LyricsOverlayOptions {
 const LEFT_ANCHOR = 0.15;
 /** Edge scrolling pages once the highlight comes within this fraction of the strip's width of an edge. */
 const EDGE_MARGIN = 0.1;
+/** Whole-line mode's strip height is capped at this fraction of the viewport's height (sizeLineStrip). */
+const MAX_STRIP_FRACTION = 1 / 3;
+/** The smallest size a line is shrunk to, to keep the strip under its cap. */
+const MIN_LINE_SCALE = 0.5;
+/** Each shrink of a line multiplies its size by this. */
+const LINE_SCALE_STEP = 0.85;
+/** Shrinks it takes one line to get from full size to MIN_LINE_SCALE. */
+const MAX_LINE_SHRINKS = Math.ceil(Math.log(MIN_LINE_SCALE) / Math.log(LINE_SCALE_STEP));
 
 /**
  * The in-tab lyrics overlay (ui.md): highlights the syllable being played
@@ -102,13 +111,72 @@ export function createLyricsOverlay(
   placeholder.textContent = '… ';
   track.appendChild(placeholder);
 
-  const spans: HTMLSpanElement[] = flat.map((syllable) => {
+  // A word's syllables share a `.lyrics-word` wrapper, so a wrapping line
+  // breaks between words, not inside one ("se-" / "cret" on two rows,
+  // owner report 2026-11-30), unless in line mode a word is wider than a
+  // whole row by itself (lyrics.css). A syllable ending in `-` continues
+  // into the next one on the same line. Its syllables sit flush, with the
+  // `-` left off, so the word reads whole (owner request 2026-11-30).
+  const wordOf: HTMLElement[] = [];
+  const words: HTMLElement[] = [];
+  // Each word's line (all its syllables share one).
+  const wordLine: number[] = [];
+  let word: HTMLElement | null = null;
+  // Whether syllable `i` continues into the next syllable, as one word:
+  // it carries a continuation `-` (one syllableDisplayText drops, so not a
+  // standalone `-`) and the next syllable is on the same line.
+  const continuesWord = (i: number): boolean =>
+    i >= 0 && syllableDisplayText(flat[i].text) !== flat[i].text && lineOf[i + 1] === lineOf[i];
+  const spans: HTMLSpanElement[] = flat.map((syllable, i) => {
+    if (!word || !continuesWord(i - 1)) {
+      word = document.createElement('span');
+      word.className = 'lyrics-word';
+      track.appendChild(word);
+      words.push(word);
+      wordLine.push(lineOf[i]);
+    }
     const span = document.createElement('span');
     span.className = 'lyric-syllable';
-    span.textContent = syllable.text + ' ';
-    track.appendChild(span);
+    // The space goes after a word's last syllable only, so the word's
+    // text is whole too.
+    span.textContent = syllableDisplayText(syllable.text) + (continuesWord(i) ? '' : ' ');
+    word.appendChild(span);
+    wordOf.push(word);
     return span;
   });
+  // Where to insert something that goes just before syllable `i`: before
+  // its word when it starts the word (so a row can break there), else
+  // inside the word, before the syllable.
+  function insertBeforeSyllable(el: HTMLElement, i: number): void {
+    if (i < 0) {
+      track.appendChild(el);
+    } else if (wordOf[i].firstChild === spans[i]) {
+      track.insertBefore(el, wordOf[i]);
+    } else {
+      wordOf[i].insertBefore(el, spans[i]);
+    }
+  }
+
+  // Whole-line mode shows the next line too, on its own row below the
+  // current one, so the singer can read ahead (owner request 2026-11-30).
+  // A row break sits before each line's first syllable (markers inserted
+  // below land between it and that syllable, so they start the new row);
+  // only the one opening the next line is displayed.
+  const lineBreaks = new Map<number, HTMLElement>();
+  flat.forEach((_, i) => {
+    if (i === 0 || lineOf[i] === lineOf[i - 1]) return;
+    const br = document.createElement('span');
+    br.className = 'lyrics-line-break';
+    br.style.display = 'none';
+    insertBeforeSyllable(br, i);
+    lineBreaks.set(lineOf[i], br);
+  });
+  // The lines that have syllables, in order (lineOf never decreases).
+  const songLines = [...new Set(lineOf)];
+  // The line after `line` that has syllables, or -1 for the last.
+  function nextLineAfter(line: number): number {
+    return songLines.find((l) => l > line) ?? -1;
+  }
 
   // Measure markers (T003, ui.md "Measure markers" preference): inserted
   // into `track`'s child sequence at the correct tick-sorted position
@@ -144,8 +212,7 @@ export function createLyricsOverlay(
     // match means the marker belongs after every syllable (end of the
     // track).
     const beforeIndex = flat.findIndex((s) => s.tickPosition >= measure.tick);
-    const beforeSpan = spans[beforeIndex];
-    track.insertBefore(marker, beforeSpan ?? null);
+    insertBeforeSyllable(marker, beforeIndex);
     markerLine.push(beforeIndex >= 0 ? lineOf[beforeIndex] : lines.length - 1);
 
     return marker;
@@ -181,7 +248,7 @@ export function createLyricsOverlay(
     if (want && !glideBand) {
       glideBand = createHorizontalLyricsBand(
         api,
-        flat.map((syllable) => ({ text: syllable.text, at: syllable.tickPosition })),
+        flat.map(syllableBandItem),
         overlay,
         { unit: 'tick', measures, compressWordlessBars: true },
       );
@@ -200,29 +267,122 @@ export function createLyricsOverlay(
   let currentMeasure = -1;
 
   // Which syllables and markers are displayed: all of them, except in
-  // whole-line mode, where only the shown line's. The pre-singing
+  // whole-line mode, where only the shown line's and, dimmed on the row
+  // below, the next line's. The pre-singing
   // placeholder shows until the first syllable, in every mode, and never
   // again after it (one-way, even after a seek back).
+  // `current` and `hasSung` default to the live playback state; the
+  // line-mode sizer passes its own, so measuring never touches that state.
   let sung = false;
-  function applyVisibility(): void {
+  function applyVisibility(current = shownLine, hasSung = sung): void {
     const lineMode = scroll === 'line';
+    const nextLine = lineMode ? nextLineAfter(current) : -1;
+    const shows = (line: number) => !lineMode || line === current || line === nextLine;
     spans.forEach((span, i) => {
-      span.style.display = !lineMode || lineOf[i] === shownLine ? '' : 'none';
+      span.style.display = shows(lineOf[i]) ? '' : 'none';
+      span.classList.toggle('lyric-syllable--next', lineMode && lineOf[i] === nextLine);
+    });
+    // A hidden word's wrapper goes too, or it would still take the track's gap.
+    words.forEach((w, i) => {
+      w.style.display = shows(wordLine[i]) ? '' : 'none';
+    });
+    lineBreaks.forEach((br, line) => {
+      br.style.display = lineMode && line === nextLine ? '' : 'none';
     });
     markerEls.forEach((el, i) => {
-      el.style.display = anyMeasureMarker(measureMarkers) && (!lineMode || markerLine[i] === shownLine) ? '' : 'none';
+      el.style.display = anyMeasureMarker(measureMarkers) && shows(markerLine[i]) ? '' : 'none';
+      el.classList.toggle('lyrics-measure-marker--next', lineMode && markerLine[i] === nextLine);
       (el.querySelector('.lyrics-measure-marker-line') as HTMLElement).style.display = measureMarkers.barLine ? '' : 'none';
       (el.querySelector('.lyrics-measure-marker-number') as HTMLElement).style.display = measureMarkers.barNumber ? '' : 'none';
       // An empty bar's marker keeps a minimum width (lyrics.css) while bar
       // numbers are shown, so its number doesn't sit on the next bar's.
       el.classList.toggle('lyrics-measure-marker--empty', !measureStartsSyllable[i] && measureMarkers.barNumber);
     });
-    placeholder.style.display = sung ? 'none' : '';
+    placeholder.style.display = hasSung ? 'none' : '';
     // Bar numbers sit in their own rail above the words (lyrics.css), which
     // the strip only makes room for while they're shown.
     overlay.classList.toggle('lyrics-overlay--bar-numbers', measureMarkers.barNumber);
   }
   applyVisibility();
+
+  // Whole-line mode's steady height (owner request 2026-11-30): the strip's
+  // height varied with each line's row count, and at the top position that
+  // moved the tab up and down mid-song. Instead every current-and-next pair
+  // is laid out once, and the strip keeps the tallest pair's height for the
+  // whole song, so the tab only moves on a resize or a settings change. The
+  // height, padding included, is capped at a third of the viewport: a pair
+  // that would go past it has its lines shown smaller, a step at a time,
+  // whichever is wider at the moment (neither below half), the rest unchanged.
+  // Measured with the current line all bold, as wide as it gets: the sung
+  // syllable is bold, and its extra width must not add a row mid-song.
+  const lineScale = new Map<number, number>();
+  function setLineScale(line: number, scale: number): void {
+    lineScale.set(line, scale);
+    spans.forEach((span, i) => {
+      if (lineOf[i] === line) span.style.setProperty('--line-scale', String(scale));
+    });
+    markerEls.forEach((el, i) => {
+      if (markerLine[i] === line) el.style.setProperty('--line-scale', String(scale));
+    });
+  }
+  // The total width of a shown line's syllables as laid out now.
+  function laidOutWidth(line: number): number {
+    return spans.reduce((sum, span, i) => (lineOf[i] === line ? sum + span.getBoundingClientRect().width : sum), 0);
+  }
+  // The strip width the last sizing ran at, so the resize handler and
+  // stripObserver (below) don't both size the strip for one width change.
+  let sizedWidth = 0;
+  function sizeLineStrip(): void {
+    sizedWidth = overlay.getBoundingClientRect().width;
+    track.style.minHeight = '';
+    if (scroll !== 'line' || songLines.length === 0 || overlay.style.display === 'none') return;
+    if (sizedWidth === 0) return;
+    // The cap is on the whole strip: the track plus the strip's own padding
+    // (read from its style: the strip's min-height can add empty space too).
+    const style = getComputedStyle(overlay);
+    const chrome =
+      parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+    const cap = document.documentElement.clientHeight * MAX_STRIP_FRACTION - chrome;
+    overlay.classList.add('lyrics-overlay--measuring');
+    // The track's height with `line` current (and the placeholder before it,
+    // before singing).
+    const heightWith = (line: number, beforeSinging: boolean): number => {
+      applyVisibility(line, !beforeSinging);
+      return track.getBoundingClientRect().height;
+    };
+    const pairHeight = (line: number, k: number): number =>
+      Math.max(heightWith(line, false), k === 0 ? heightWith(line, true) : 0);
+    for (const line of songLines) setLineScale(line, 1);
+    // Each pass shrinks one line of every over-tall pair; a pair may need
+    // both of its lines taken all the way down.
+    for (let pass = 0; pass < 2 * MAX_LINE_SHRINKS; pass++) {
+      let shrunk = false;
+      songLines.forEach((line, k) => {
+        if (pairHeight(line, k) <= cap) return;
+        // Shrink whichever of the two takes more room (by laid-out text
+        // width) and can still shrink.
+        const candidates = [line, nextLineAfter(line)].filter((l) => l >= 0 && lineScale.get(l)! > MIN_LINE_SCALE);
+        if (candidates.length === 0) return;
+        const target = candidates.reduce((a, b) => (laidOutWidth(b) > laidOutWidth(a) ? b : a));
+        setLineScale(target, Math.max(MIN_LINE_SCALE, lineScale.get(target)! * LINE_SCALE_STEP));
+        shrunk = true;
+      });
+      if (!shrunk) break;
+    }
+    // Measured once the sizes are final.
+    const tallest = Math.max(...songLines.map(pairHeight));
+    overlay.classList.remove('lyrics-overlay--measuring');
+    applyVisibility();
+    track.style.minHeight = `${Math.ceil(tallest)}px`;
+  }
+  sizeLineStrip();
+  // Re-sized when the strip's width changes (a rotation, the desktop
+  // breakpoint; stripObserver, below) and once the web font has loaded,
+  // since either rewraps.
+  let destroyed = false;
+  void document.fonts?.ready.then(() => {
+    if (!destroyed) sizeLineStrip();
+  });
 
   // Rect-based (not offsetLeft/clientWidth-based): those turned out to
   // disagree with real screen position by exactly `.lyrics-overlay`'s
@@ -400,14 +560,22 @@ export function createLyricsOverlay(
   applyGlide();
   api.playerPositionChanged.on(handler);
 
-  // Recomputed on resize since the strip's/track's pixel geometry changes,
-  // but the underlying formula is the same cheap DOM measurement — no
-  // alphaTab re-layout involved (see plan-lyrics-ticker-2026-07-03.md).
+  // Recomputed on resize since the strip's/track's pixel geometry changes
+  // (no alphaTab re-layout involved, see plan-lyrics-ticker-2026-07-03.md).
   // The bottom reserve (applyReserve, below) also depends on the viewport
-  // height, which a ResizeObserver on the strip alone doesn't see.
+  // height, which a ResizeObserver on the strip alone doesn't see. Line
+  // mode's sizing lays out every line, so a drag-resize's burst of events
+  // is coalesced to one run per frame.
+  let resizeFrame = 0;
   const resizeHandler = () => {
-    centerActiveSyllable();
-    applyReserve();
+    if (resizeFrame) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0;
+      // The height cap follows the viewport's height.
+      sizeLineStrip();
+      centerActiveSyllable();
+      applyReserve();
+    });
   };
   window.addEventListener('resize', resizeHandler);
 
@@ -442,18 +610,26 @@ export function createLyricsOverlay(
       reserveHost?.style.removeProperty('--lyrics-strip-bottom-reserve');
     }
   }
-  const reserveObserver = new ResizeObserver(() => applyReserve());
-  reserveObserver.observe(overlay);
+  // One observer for both, so the order is explicit: a width change first
+  // re-sizes line mode's strip, then the reserve follows the strip's height.
+  const stripObserver = new ResizeObserver(() => {
+    const width = overlay.getBoundingClientRect().width;
+    if (width !== sizedWidth) sizeLineStrip();
+    applyReserve();
+  });
+  stripObserver.observe(overlay);
   applyReserve();
 
   // Each preference this strip follows (Settings › Lyrics), applied live.
   const unsubscribers = [
     onChange(lyricsVisible, (visible) => {
       overlay.style.display = visible ? '' : 'none';
+      sizeLineStrip();
       applyReserve();
     }),
     onChange(lyricsTickerFontSize, (size) => {
       overlay.dataset.lyricsSize = size;
+      sizeLineStrip();
     }),
     onChange(lyricsTickerPosition, (position) => {
       overlay.classList.toggle('lyrics-overlay--top', position === 'top');
@@ -472,11 +648,13 @@ export function createLyricsOverlay(
       applyGlide();
       if (scroll !== 'glide' && lastTick !== null) updateActiveSyllable(lastTick);
       applyVisibility();
+      sizeLineStrip();
       centerActiveSyllable();
     }),
     onChange(measureMarkersPreference, (markers) => {
       measureMarkers = markers;
       applyVisibility();
+      sizeLineStrip();
       // Markers change the track's widths, and an empty bar centers on its
       // marker only while markers are shown.
       centerActiveSyllable();
@@ -485,11 +663,13 @@ export function createLyricsOverlay(
 
   return {
     destroy() {
+      destroyed = true;
       for (const unsubscribe of unsubscribers) unsubscribe();
       glideBand?.destroy();
       api.playerPositionChanged.off(handler);
       window.removeEventListener('resize', resizeHandler);
-      reserveObserver.disconnect();
+      cancelAnimationFrame(resizeFrame);
+      stripObserver.disconnect();
       container.style.height = '';
       container.parentElement?.style.removeProperty('--lyrics-strip-bottom-reserve');
       if (api.settings) api.settings.player.scrollOffsetY = 0;
