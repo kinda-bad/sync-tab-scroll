@@ -25,7 +25,7 @@ or datamodel change.
 ## Phase 2: Bar-of-beat rule and the pick controller
 
 - [x] T002 [parallel] Create `barOfBeat(beat)` in `client/src/playback/bar-tick.ts`, a small pure exported function (`beat.voice.bar.masterBar.index + 1`), shared with `progress-strip-times-and-seek`. Test first in `bar-tick.test.ts`: bar 1 for a beat in the first master bar; the written number (not the pass) for a beat in a repeated bar.
-- [ ] T003 [parallel] Create `client/src/playback/measure-pick.ts`: a narrow single-writer store `measurePick` (readable, `{ target: 'start-marker' | 'early-stop' | 'lobby-cursor' } | null`), `startMeasurePick(target): Promise<number | null>`, `resolveMeasurePick(bar)`, `cancelMeasurePick()`. Test first in `measure-pick.test.ts`: start sets the store and resolves with the resolved bar; cancel resolves `null` and clears the store; a second start resolves the first with `null`; resolve or cancel with no pick active is a no-op.
+- [x] T003 [parallel] Create `client/src/playback/measure-pick.ts`: a narrow single-writer store `measurePick` (readable, `{ target: 'start-marker' | 'early-stop' | 'lobby-cursor' } | null`), `startMeasurePick(target): Promise<number | null>`, `resolveMeasurePick(bar)`, `cancelMeasurePick()`. Test first in `measure-pick.test.ts`: start sets the store and resolves with the resolved bar; cancel resolves `null` and clears the store; a second start resolves the first with `null`; resolve or cancel with no pick active is a no-op.
 
 ## Phase 3: Picking in the engine binding
 
