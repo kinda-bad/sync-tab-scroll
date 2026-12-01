@@ -1212,9 +1212,21 @@ identically regardless of which one they're on:
     replaces it when its first syllable starts, or earlier, on entering
     an empty bar, so the words after a break show during the break. A
     line too long for one row **wraps** onto more rows (the strip grows;
-    the top position's reserved space follows its real height). Before
-    the first syllable it shows the placeholder followed by the first
-    line.
+    the top position's reserved space follows its real height). The
+    **next line** shows too, starting on its own row below the current
+    one, dimmed and at 70% size, so the singer can read what's coming
+    (owner request 2026-11-30); its measure markers show with it, dimmed.
+    The last line has none below it. A line wraps only between words,
+    never inside one (a word's syllables stay on one row). **Steady
+    height**: the strip keeps one height for the whole song, the tallest
+    current-and-next pair's, so the tab beneath a top strip doesn't move
+    as lines change; it is recomputed only on a width, viewport-height,
+    font-size, marker or scroll-style change (and once the web font
+    loads). That height is capped at a third of the viewport: a pair that
+    would exceed it shows its wider line smaller (down to half size,
+    then the other line of the pair), the other lines unchanged. In this
+    mode each row carries its own bar-number rail, sized with its text. Before the first syllable it shows the
+    placeholder followed by the first line, with the second below.
   - **Unchanged in every mode**: bar-line highlight clearing, the current
     bar's marker style, and the placeholder's one-way hiding. In line
     mode a measure marker shows with the line of the syllable it sits

@@ -135,6 +135,40 @@
 .lyrics-overlay--line.lyrics-overlay--anchor-left .lyrics-track {
   justify-content: flex-start;
 }
+/* Whole-line mode also shows the next line, starting on its own row below
+   the current one (a full-width break before it) and dimmed, so the singer
+   sees what's coming without mistaking it for the line being sung. */
+.lyrics-line-break {
+  flex-basis: 100%;
+  height: 0;
+}
+.lyric-syllable--next,
+.lyrics-measure-marker--next {
+  opacity: 0.45;
+}
+/* A word's syllables (lyrics-overlay.ts) stay on one row: the track wraps
+   between words only. Same gap as the track, so spacing is unchanged. */
+.lyrics-word {
+  display: inline-flex;
+  white-space: nowrap;
+  gap: 0 0.25em;
+}
+/* Whole-line mode holds one height for the whole song (lyrics-overlay.ts
+   sizeLineStrip sets the track's min-height to the tallest current-and-next
+   pair); rows stay packed at the top of it rather than spreading out. The
+   next line is at 70% size, and --line-scale shrinks a line too long to fit
+   under the strip's height cap. */
+.lyrics-overlay--line .lyrics-track {
+  align-content: flex-start;
+}
+.lyrics-overlay--line .lyric-syllable,
+.lyrics-overlay--line .lyrics-measure-marker {
+  font-size: calc(var(--line-scale, 1) * 1em);
+}
+.lyrics-overlay--line .lyric-syllable--next,
+.lyrics-overlay--line .lyrics-measure-marker--next {
+  font-size: calc(var(--line-scale, 1) * 0.7em);
+}
 .lyric-syllable.at-highlight {
   color: var(--lyric-active);
   font-weight: 700;
@@ -180,8 +214,15 @@
 .lyrics-overlay--bar-numbers {
   padding-top: calc(var(--space-2) + var(--bar-number-rail));
 }
-.lyrics-overlay--line.lyrics-overlay--bar-numbers .lyrics-track {
-  row-gap: var(--bar-number-rail);
+/* In whole-line mode each row carries its own rail, as a top margin on its
+   words and markers in their own font size, so a smaller (next or
+   shrunk) line's rail shrinks with it. */
+.lyrics-overlay--line.lyrics-overlay--bar-numbers {
+  padding-top: var(--space-2);
+}
+.lyrics-overlay--line.lyrics-overlay--bar-numbers .lyric-syllable,
+.lyrics-overlay--line.lyrics-overlay--bar-numbers .lyrics-measure-marker {
+  margin-top: var(--bar-number-rail);
 }
 .lyrics-measure-marker-number {
   position: absolute;

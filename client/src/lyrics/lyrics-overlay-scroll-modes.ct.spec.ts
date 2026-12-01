@@ -35,6 +35,12 @@ function trackShift(page: Page) {
   return page.locator('.lyrics-track').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41);
 }
 
+function nextWords(page: Page) {
+  return page
+    .locator('.lyric-syllable--next')
+    .evaluateAll((els) => els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.textContent!.trim()));
+}
+
 function visibleWords(page: Page) {
   return page
     .locator('.lyric-syllable:not(.lyrics-placeholder)')
@@ -127,19 +133,29 @@ test('edge scrolling still moves to an empty bar on entry, so the next words sho
   expect(Math.abs(offset)).toBeLessThanOrEqual(2);
 });
 
-test('line mode shows one lyric line at a time, switching when the next line starts', async ({ mount, page }) => {
+test('line mode shows the current lyric line with the next one below it, switching when the next line starts', async ({ mount, page }) => {
   await mount(LyricsOverlayHarness, { props: { scroll: 'line' } });
 
-  // Before singing: the placeholder, then the first line.
+  // Before singing: the placeholder, then the first line, with the second below.
   await expect(page.locator('.lyrics-placeholder')).toBeVisible();
-  expect(await visibleWords(page)).toEqual(['When', 'you', 'were']);
+  expect(await visibleWords(page)).toEqual(['When', 'you', 'were', 'here', 'before']);
 
   await drive(page, 150);
-  expect(await visibleWords(page)).toEqual(['When', 'you', 'were']);
+  expect(await visibleWords(page)).toEqual(['When', 'you', 'were', 'here', 'before']);
   await expect(page.locator('.lyric-syllable.at-highlight')).toHaveText('you ');
+  // The next line is dimmed and starts on its own row, below the current one.
+  expect(await nextWords(page)).toEqual(['here', 'before']);
+  const [currentTop, nextTop] = await page.evaluate(() => {
+    const top = (text: string) =>
+      [...document.querySelectorAll('.lyric-syllable')].find((e) => e.textContent === text)!.getBoundingClientRect().top;
+    return [top('were '), top('here ')];
+  });
+  expect(nextTop).toBeGreaterThan(currentTop);
 
+  // The last line has no next line.
   await drive(page, 400);
   expect(await visibleWords(page)).toEqual(['here', 'before']);
+  expect(await nextWords(page)).toEqual([]);
   await expect(page.locator('.lyric-syllable.at-highlight')).toHaveText('here ');
 });
 
@@ -158,7 +174,7 @@ test('line mode shows the next line on entering an empty bar', async ({ mount, p
   ];
   await mount(LyricsOverlayHarness, { props: { lines, measures, scroll: 'line' } });
   await drive(page, 100);
-  expect(await visibleWords(page)).toEqual(['a', 'b']);
+  expect(await visibleWords(page)).toEqual(['a', 'b', 'c']);
   await drive(page, 350);
   expect(await visibleWords(page)).toEqual(['c']);
   // Nothing is highlighted until "c" starts (bar-line clearing).
@@ -167,13 +183,13 @@ test('line mode shows the next line on entering an empty bar', async ({ mount, p
   await expect(page.locator('.lyric-syllable.at-highlight')).toHaveText('c ');
 });
 
-test('line mode: measure markers show only with their own line', async ({ mount, page }) => {
+test('line mode: measure markers show only with their own line or the next', async ({ mount, page }) => {
   await mount(LyricsOverlayHarness, { props: { scroll: 'line' } });
   await page.evaluate(() => (window as unknown as { __setMeasureMarkersVisible: (v: boolean) => void }).__setMeasureMarkersVisible(true));
   const shownMarkers = () =>
     page.locator('.lyrics-measure-marker').evaluateAll((els) => els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.textContent));
   // Marker 1 sits before "When" (line 1); marker 2 before "here" (line 2).
-  expect(await shownMarkers()).toEqual(['1']);
+  expect(await shownMarkers()).toEqual(['1', '2']);
   await drive(page, 400);
   expect(await shownMarkers()).toEqual(['2']);
 });
@@ -228,4 +244,71 @@ test('the placeholder stays hidden after a seek back to before the first word, e
   await page.evaluate(() => (window as unknown as { __setScroll: (s: string) => void }).__setScroll('line'));
   await page.evaluate(() => (window as unknown as { __setMeasureMarkersVisible: (v: boolean) => void }).__setMeasureMarkersVisible(true));
   await expect(page.locator('.lyrics-placeholder')).toBeHidden();
+});
+
+test('line mode: a wrapping line breaks between words, never inside one', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  // Every word is two syllables; the line is far wider than one row.
+  const lines = [
+    Array.from({ length: 12 }, (_, i) => [
+      { text: `sy${i}-`, tickPosition: i * 200 },
+      { text: `lab${i}`, tickPosition: i * 200 + 100 },
+    ]).flat(),
+  ];
+  await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'line' } });
+  await drive(page, 0);
+  const split = await page.evaluate(() =>
+    [...document.querySelectorAll('.lyrics-word')].filter((w) => {
+      const tops = [...w.querySelectorAll('.lyric-syllable')].map((s) => Math.round(s.getBoundingClientRect().top));
+      return new Set(tops).size > 1;
+    }).length,
+  );
+  const rows = await page
+    .locator('.lyric-syllable:not(.lyrics-placeholder)')
+    .evaluateAll((els) => new Set(els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => Math.round(e.getBoundingClientRect().top))).size);
+  expect(rows).toBeGreaterThan(1);
+  expect(split).toBe(0);
+});
+
+test('line mode: the strip keeps one height through the song, however many rows each line needs', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  // A one-word line, a long line, then one-word lines again.
+  const lines = [
+    [{ text: 'short', tickPosition: 0 }],
+    Array.from({ length: 10 }, (_, i) => ({ text: `long${i}`, tickPosition: 100 + i * 10 })),
+    [{ text: 'tiny', tickPosition: 300 }],
+    [{ text: 'end', tickPosition: 400 }],
+  ];
+  await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'line' } });
+  const height = () => page.locator('.lyrics-overlay').evaluate((el) => el.getBoundingClientRect().height);
+  const heights: number[] = [];
+  for (const tick of [0, 100, 300, 400]) {
+    await drive(page, tick);
+    heights.push(await height());
+  }
+  expect(new Set(heights).size).toBe(1);
+});
+
+test('line mode: a line too long for a third of the screen is shown smaller instead of growing the strip past it', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 360, height: 600 });
+  const lines = [
+    [{ text: 'short', tickPosition: 0 }],
+    Array.from({ length: 12 }, (_, i) => ({ text: `word${i}`, tickPosition: 100 + i * 10 })),
+    [{ text: 'end', tickPosition: 600 }],
+  ];
+  await page.evaluate(() => localStorage.setItem('sync-tab-scroll:lyrics-ticker-font-size', 'large'));
+  await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'line' } });
+  await drive(page, 100);
+  const trackHeight = await page.locator('.lyrics-track').evaluate((el) => el.getBoundingClientRect().height);
+  expect(trackHeight).toBeLessThanOrEqual(600 / 3 + 1);
+  // Only the long line shrank.
+  const scales = await page.evaluate(() =>
+    ['short ', 'word0 ', 'end '].map((t) => {
+      const s = [...document.querySelectorAll('.lyric-syllable')].find((e) => e.textContent === t) as HTMLElement;
+      return s.style.getPropertyValue('--line-scale');
+    }),
+  );
+  expect(Number(scales[0])).toBe(1);
+  expect(Number(scales[1])).toBeLessThan(1);
+  expect(Number(scales[2])).toBe(1);
 });
