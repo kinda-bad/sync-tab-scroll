@@ -18,7 +18,8 @@ describe('startPlaybackTickLoop', () => {
     running.playbackState.status = 'running';
     const stopped = ctx.sessionStore.create('host-2');
     const sent: { code: string; message: ServerMessage }[] = [];
-    ctx.connections.broadcast = (code, build) => void sent.push({ code, message: build('p') });
+    // A snapshot per broadcast: the message holds the live session object.
+    ctx.connections.broadcast = (code, build) => void sent.push({ code, message: structuredClone(build('p')) });
     return { ctx, running, stopped, sent };
   }
 

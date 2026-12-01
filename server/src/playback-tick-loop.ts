@@ -10,8 +10,9 @@ export const PLAYBACK_TICK_INTERVAL_MS = 1000;
  * being continuously driven by the server (infrastructure.md). Returns the
  * `dispose()` that stops it (constitution X).
  *
- * It relays the host's last-reported `tickPosition` with the
- * `serverTimestamp` it was reported at, unchanged. Clients project forward
+ * It relays the stored `tickPosition` with the `serverTimestamp` at which
+ * it was authoritative (a host report, or a start, resume or seek),
+ * unchanged. Clients project forward
  * by `Date.now() - serverTimestamp`, and the server has no tempo to advance
  * the tick itself, so restamping here would present a tick up to one
  * interval old as current and pull receivers backward.
