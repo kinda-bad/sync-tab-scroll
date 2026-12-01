@@ -1,7 +1,7 @@
 ---
 plan: plan-pick-measure-from-tab-2026-11-30-12fa.md
 generated: 2026-11-30
-status: ready
+status: in-progress
 ---
 
 # Tasks
