@@ -1,6 +1,6 @@
 ---
 slug: phone-playback-layout-fixes
-status: backlogged
+status: implemented
 logged: 2026-11-27
 ---
 
