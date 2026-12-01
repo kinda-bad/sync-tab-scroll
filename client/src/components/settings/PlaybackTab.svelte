@@ -54,11 +54,14 @@
   // A cancelled pick leaves the input, typing included, as it was. The
   // Menu is hidden until the pick ends, so focus waits for it to show.
   async function pickInto(target: MeasurePickTarget, inputId: string, assign: (bar: number) => void) {
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const bar = await startMeasurePick(target);
-    if (bar === null) return;
-    assign(bar);
+    if (bar !== null) assign(bar);
     await tick();
-    document.getElementById(inputId)?.focus();
+    // The input with its new bar, or the pick button again after a cancel
+    // (gone, with the Menu, if closing it was the cancel).
+    const focusTo = bar !== null ? document.getElementById(inputId) : trigger;
+    if (focusTo?.isConnected) focusTo.focus();
   }
 
   function setLobbyCursor() {

@@ -11,6 +11,8 @@
   import Playback from './views/Playback.svelte';
   import Toasts from './components/Toasts.svelte';
   import ConnectionBanner from './components/ConnectionBanner.svelte';
+  import MeasurePickBanner from './components/MeasurePickBanner.svelte';
+  import { measurePick } from './playback/measure-pick';
   import Bar from './components/Bar.svelte';
   import Button from './components/Button.svelte';
   import JoinCodeChip from './components/JoinCodeChip.svelte';
@@ -60,7 +62,8 @@
 
   let tabContainer: HTMLDivElement;
   let tabScrollEl: HTMLDivElement;
-  let engineContainersEl: HTMLDivElement;
+  // $state: the pick banner reads it once bound (MeasurePickBanner's tab area).
+  let engineContainersEl = $state<HTMLDivElement>() as HTMLDivElement;
   let overlayContainer: HTMLDivElement;
   let fullLyricsEl: HTMLDivElement;
 
@@ -178,7 +181,9 @@
       view,
       running: $isRunning,
       songSelected: !!session?.selectedSong,
-      dialogOpen: document.querySelector('dialog[open]') !== null,
+      // A pick from the tab counts as a dialog: the Menu is open beneath
+      // it, only hidden (pick-measure-from-tab).
+      dialogOpen: document.querySelector('dialog[open]') !== null || $measurePick !== null,
     });
     if (!action) return;
     event.preventDefault();
@@ -348,6 +353,7 @@
   onCloseParticipantModal={dismissHostStartPending}
 />
 
+<MeasurePickBanner tabArea={engineContainersEl} />
 <Toasts />
 <ConnectionBanner />
 
