@@ -1754,9 +1754,10 @@ every rule below assumes):
   rebuild (a song, audio source or view change, or a switch to or from the
   Lyrics part) cancel it, leaving the input as it was. On a phone, back
   during a pick cancels it and returns to the Menu's section list; it
-  doesn't close the Menu. After a cancel, focus goes back to the pick
-  button, unless the Menu closed with it. A click inside the tab that hits
-  no bar
+  doesn't close the Menu, and focus goes to that section's button in the
+  list. After Escape or the banner's Cancel, focus goes back to the pick
+  button; a click outside the tab leaves focus where that click put it. A
+  click inside the tab that hits no bar
   (between rows) is ignored, and the pick keeps waiting. A switch between
   instrument parts re-renders the same engine, so a pick carries on with
   the new part's tab. In phone portrait with the horizontal view, the
