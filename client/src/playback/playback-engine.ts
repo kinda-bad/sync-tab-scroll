@@ -6,7 +6,7 @@ import { get } from 'svelte/store';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 import { createTabRenderer, setTheme, switchTrack } from '../tab/tab-renderer';
 import { themePreference, type Theme } from '../preferences/theme';
-import { audibleMetronome, soundMuted, trackMute } from '../preferences/preferences';
+import { audibleMetronome, mutedByDefault, soundMuted, trackMute } from '../preferences/preferences';
 import { onChange } from '../preferences/persisted';
 import { createHeadlessPlayer } from './headless-player';
 import { reportAssetReadiness, warmUpAudioOutput } from './readiness';
@@ -281,11 +281,12 @@ export function ensurePlaybackEngine(
     // every later change. Deferred until here since changeTrackMute needs
     // real Track objects that don't exist before scoreLoaded fires. Every
     // participant's instance plays the full mix whichever part it renders,
-    // so this only silences a track locally.
+    // so this only silences a track locally. A part the band doesn't play
+    // (`CatalogPart.unused`) starts muted until this device sets it.
     if (!tracksMuteBound) {
       tracksMuteBound = true;
       for (const track of score.tracks) {
-        const muted = trackMute(song.id, track.index);
+        const muted = trackMute(song.id, track.index, mutedByDefault(song.parts, track.index));
         if (get(muted)) api.changeTrackMute([track], true);
         engineState.disposers.push(onChange(muted, (m) => api.changeTrackMute([track], m)));
       }

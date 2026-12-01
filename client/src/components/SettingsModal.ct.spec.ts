@@ -1200,3 +1200,29 @@ for (const { name, set } of [
     await expect(input).toHaveValue('1');
   });
 }
+
+// Parts the band doesn't play (CatalogPart.unused) are listed last in
+// Settings › Audio and start muted, until this device sets them.
+test('Audio: unused parts are listed last and start muted; a choice of your own wins', async ({ mount, page }) => {
+  await page.evaluate(() => localStorage.setItem('sync-tab-scroll:mute:low:2', 'off'));
+  const session = baseSession({
+    selectedSong: 'low',
+    availableParts: [
+      { trackIndex: 0, instrumentName: 'Original Lead', unused: true },
+      { trackIndex: 1, instrumentName: 'Bass' },
+      { trackIndex: 2, instrumentName: 'Original Solo', unused: true },
+    ],
+  });
+  const component = await mount(SettingsModalHarness, { props: { session, selfParticipantId: 'member-1' } });
+  await component.getByRole('button', { name: 'Audio' }).click();
+
+  const rows = component.locator('.track-row');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('Bass');
+  await expect(component.getByText('Not played by the band (muted at first):')).toBeVisible();
+  // Bass plays; Original Lead starts muted; Original Solo was unmuted on this device.
+  await expect(rows.nth(0).locator('svg.lucide-volume-off')).toHaveCount(0);
+  await expect(rows.nth(1)).toContainText('Lead');
+  await expect(rows.nth(1).locator('svg.lucide-volume-off')).toHaveCount(1);
+  await expect(rows.nth(2).locator('svg.lucide-volume-off')).toHaveCount(0);
+});

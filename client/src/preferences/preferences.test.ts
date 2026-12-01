@@ -14,6 +14,7 @@ import {
   measureBarLine,
   measureBarNumber,
   measureMarkers,
+  mutedByDefault,
   trackMute,
   trackMutes,
   visualMetronome,
@@ -129,6 +130,16 @@ describe('track mute', () => {
     trackMute('song-1', 0).set(true);
     expect(get(trackMute('song-2', 0))).toBe(false);
     expect(get(trackMute('song-1', 1))).toBe(false);
+  });
+
+  it('a part the band does not play starts muted until set', () => {
+    const parts = [{ trackIndex: 0 }, { trackIndex: 1, unused: true }];
+    expect(mutedByDefault(parts, 0)).toBe(false);
+    expect(mutedByDefault(parts, 1)).toBe(true);
+    expect(mutedByDefault(parts, 5)).toBe(false);
+    expect(get(trackMutes('song-4', [0, 1], parts))).toEqual({ 0: false, 1: true });
+    trackMute('song-4', 1, true).set(false);
+    expect(get(trackMutes('song-4', [0, 1], parts))).toEqual({ 0: false, 1: false });
   });
 
   it("trackMutes gathers a song's tracks by index", () => {

@@ -120,7 +120,21 @@ in:
 - `role`: `guitar`, `bass`, `vocals`, `drums` or `other`.
 
 If `meta.json` has a `trackNames` list, append the same name to it. Leave
-every other field alone. Don't add custom parts to this repo's
+every other field alone, except `unused` (below).
+
+**Mark the parts the band won't play** with `"unused": true` on their
+`parts` entries, for example the original parts a custom part replaces:
+
+```json
+{ "instrumentName": "Johnny Hickman (Lead Guitar)", "trackIndex": 0, "unused": true }
+```
+
+The picker then lists them in a collapsed "Not played by the band" section
+at the bottom, and Settings › Audio lists them last and starts them muted,
+so the synth sounds like the band's arrangement. Each player can still
+pick, mute or unmute any of them. Keep them in `parts` rather than deleting
+their entries: a track that isn't in `parts` still plays, and nobody can
+mute it. Don't add custom parts to this repo's
 `docs/catalog-part-names.json`: this repo is public, and that list is for
 original parts.
 

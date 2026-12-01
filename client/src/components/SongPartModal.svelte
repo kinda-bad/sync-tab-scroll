@@ -123,6 +123,15 @@
     showUnlock = false;
   }
 
+  // Parts the band doesn't play (`CatalogPart.unused`, owner request
+  // 2026-11-30) sit in a collapsed section below the rest, which starts open
+  // only when this participant's own part is one of them. Each keeps its
+  // index in availableParts, which $partNames follows.
+  const indexedParts = $derived((session?.availableParts ?? []).map((part, i) => ({ part, i })));
+  const playedParts = $derived(indexedParts.filter(({ part }) => !part.unused));
+  const unusedParts = $derived(indexedParts.filter(({ part }) => part.unused));
+  const ownPartUnused = $derived(unusedParts.some(({ part }) => part.trackIndex === $selfParticipant?.selectedPart));
+
   function selectPart(part: SelectedPart) {
     wsClient?.send({ type: 'part-select', part });
     handleClose();
@@ -240,7 +249,7 @@
 
       <span class="section-label">Your part</span>
       <ul class="list">
-        {#each session.availableParts as part, i (part.trackIndex)}
+        {#each playedParts as { part, i } (part.trackIndex)}
           <PickerRow
             label={$partNames[i]?.instrument ?? part.instrumentName}
             sublabel={$partNames[i]?.detail ?? undefined}
@@ -255,6 +264,26 @@
           onselect={() => selectPart('lyrics')}
         />
       </ul>
+      {#if unusedParts.length > 0}
+        {#key session.selectedSong}
+          <details class="unused-parts" data-testid="unused-parts" open={ownPartUnused}>
+            <summary class="section-label catalog-heading">
+              <ChevronRight size={14} aria-hidden="true" class="chevron" />
+              Not played by the band ({unusedParts.length})
+            </summary>
+            <ul class="list">
+              {#each unusedParts as { part, i } (part.trackIndex)}
+                <PickerRow
+                  label={$partNames[i]?.instrument ?? part.instrumentName}
+                  sublabel={$partNames[i]?.detail ?? undefined}
+                  current={$selfParticipant?.selectedPart === part.trackIndex}
+                  onselect={() => selectPart(part.trackIndex)}
+                />
+              {/each}
+            </ul>
+          </details>
+        {/key}
+      {/if}
     {/if}
   {/if}
 </Modal>
@@ -353,6 +382,14 @@
     summary.catalog-heading :global(.chevron) {
       transition: none;
     }
+  }
+
+  .unused-parts {
+    margin-top: var(--space-4);
+  }
+
+  .unused-parts .list {
+    opacity: 0.7;
   }
 
   .confirm-switch p {

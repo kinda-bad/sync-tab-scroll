@@ -111,14 +111,23 @@ export const soundMuted = persisted('sync-tab-scroll:sound-muted', onOffCodec, {
  * per (song, track): a mute of one song's "Bass" must not carry over to
  * another song's differently-indexed track.
  */
-export function trackMute(songId: string, trackIndex: number): Writable<boolean> {
-  return persisted(`sync-tab-scroll:mute:${songId}:${trackIndex}`, onOffCodec, { default: false });
+export function trackMute(songId: string, trackIndex: number, defaultMuted = false): Writable<boolean> {
+  return persisted(`sync-tab-scroll:mute:${songId}:${trackIndex}`, onOffCodec, { default: defaultMuted });
+}
+
+/**
+ * Whether a track starts muted when this device has no mute choice of its
+ * own for it: a part the band doesn't play (`CatalogPart.unused`) does.
+ * Pass it to every `trackMute` call for that track, so they agree.
+ */
+export function mutedByDefault(parts: readonly { trackIndex: number; unused?: boolean }[], trackIndex: number): boolean {
+  return parts.some((p) => p.trackIndex === trackIndex && p.unused === true);
 }
 
 /** Mute state of each of a song's tracks, by track index. */
-export function trackMutes(songId: string, trackIndexes: number[]): Readable<Record<number, boolean>> {
+export function trackMutes(songId: string, trackIndexes: number[], parts: readonly { trackIndex: number; unused?: boolean }[] = []): Readable<Record<number, boolean>> {
   return derived(
-    trackIndexes.map((i) => trackMute(songId, i)),
+    trackIndexes.map((i) => trackMute(songId, i, mutedByDefault(parts, i))),
     (values) => Object.fromEntries(trackIndexes.map((i, n) => [i, values[n]])),
   );
 }
