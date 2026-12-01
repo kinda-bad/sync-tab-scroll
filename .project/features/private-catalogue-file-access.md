@@ -1,6 +1,6 @@
 ---
 slug: private-catalogue-file-access
-status: tasked
+status: implemented
 logged: 2026-11-30
 plan: plan-private-catalogue-file-access-2026-11-30-1e43.md
 tasks: tasks-private-catalogue-file-access-5e8b.md
@@ -26,3 +26,7 @@ Decided (plan-private-catalogue-file-access, user approved 2026-11-30):
 signed links minted in each `catalog` message, lasting 24 to 25 hours and
 tied to the catalogue's key epoch; public catalogues stay unsigned. See
 infrastructure.md "Private catalogue files need a signed link".
+
+Verified live 2026-11-30: an unsigned private recording answers 404, and
+Tyler loaded and played a private catalogue's song (tab, lyrics and
+recording) through signed links.
