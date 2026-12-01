@@ -4,7 +4,7 @@ import { TICKS_PER_QUARTER_NOTE, localTempoAtTick } from './tempo-lookup';
 import { barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
 import { beatAtTick, beatDurationMs, countInAt } from './beat-clock';
 import { positionLabel } from './strip-position';
-import { PICKUP_AND_REPEAT_TEX, engineCountIn, scoreFromTex } from './test-score';
+import { PICKUP_AND_REPEAT_TEX, engineCountIn, metronomeClicks, scoreFromTex } from './test-score';
 
 /**
  * Fixture masterbars carry only the fields bar-tick.ts and tempo-lookup.ts
@@ -140,12 +140,106 @@ describe('a real score with a pickup and a repeat', () => {
     expect(beatDurationMs(played, score, 11520 + 2 * Q)).toBeCloseTo(500, 5);
   });
 
-  it('gives the bar and beat the position strip gives, at every tick step', () => {
+});
+
+describe('repeats beyond the simple case', () => {
+  const FOUR = '0.4.4 2.4.4 3.4.4 5.4.4';
+  const BAR = 4 * Q;
+
+  // Bar 1, then a first ending (bars 2–3) and a second ending (bar 4), then bar 5.
+  // Playback: 1 @0, 2 @3840, 3 @7680, 1 @11520, 4 @15360, 5 @19200 (ends 23040).
+  const ALTERNATE_ENDINGS_TEX = `\\tempo 120 . \\ro ${FOUR} | \\ae 1 ${FOUR} | \\rc 2 \\ae 1 ${FOUR} | \\ae 2 ${FOUR} | ${FOUR}`;
+  // Bar 1 three times: with bars 2–3 as the ending of passes 1 and 2, and bar 4 as the third's.
+  // Playback: 1 @0, 2, 3, 1 @11520, 2, 3, 1 @23040, 4 @26880, 5 @30720 (ends 34560).
+  const THREE_PASS_ENDINGS_TEX = `\\tempo 120 . \\ro ${FOUR} | \\ae (1 2) ${FOUR} | \\rc 3 \\ae (1 2) ${FOUR} | \\ae 3 ${FOUR} | ${FOUR}`;
+  // Bars 2–3 played three times between bars 1 and 4.
+  // Playback: 1 @0, 2 @3840, 3 @7680, 2 @11520, 3 @15360, 2 @19200, 3 @23040, 4 @26880 (ends 30720).
+  const THREE_TIMES_TEX = `\\tempo 120 . ${FOUR} | \\ro ${FOUR} | \\rc 3 ${FOUR} | ${FOUR}`;
+  // A one-beat pickup in 4/4, then 6/8, 2/4 and 5/4 bars played twice, then a 4/4 bar.
+  // Playback: 1 @0, 2 @960, 3 @3840, 4 @5760, 2 @10560, 3 @13440, 4 @15360, 5 @20160 (ends 24000).
+  const MIXED_METER_REPEAT_TEX = `\\tempo 120 . \\ac 0.4.8 0.4.8 | \\ro \\ts 6 8 0.4.8 0.4.8 0.4.8 0.4.8 0.4.8 0.4.8 | \\ts 2 4 0.4.4 2.4.4 | \\rc 2 \\ts 5 4 0.4.4 2.4.4 3.4.4 5.4.4 0.4.4 | \\ts 4 4 ${FOUR}`;
+
+  /** The widget's and the strip's reading of a tick, side by side. */
+  const read = (tex: string, tick: number) => {
+    const map = barTickMapFromLookup(scoreFromTex(tex).lookup);
+    return { widget: beatAtTick(map, tick), strip: positionLabel(map, tick) };
+  };
+
+  it('plays a first ending on pass 1 and the second ending on pass 2', () => {
+    const { lookup } = scoreFromTex(ALTERNATE_ENDINGS_TEX);
+    expect(lookup.masterBars.map((m) => [m.masterBar.index + 1, m.start])).toEqual([[1, 0], [2, BAR], [3, 2 * BAR], [1, 3 * BAR], [4, 4 * BAR], [5, 5 * BAR]]);
+    // First ending, bar 3 beat 2: played once.
+    expect(read(ALTERNATE_ENDINGS_TEX, 2 * BAR + Q)).toEqual({ widget: { barNumber: 3, beatInBar: 2, beatCount: 4 }, strip: { bar: 3, beat: 2, pass: 1, passes: 1 } });
+    // Back to bar 1 for its second pass, beat 3.
+    expect(read(ALTERNATE_ENDINGS_TEX, 3 * BAR + 2 * Q)).toEqual({ widget: { barNumber: 1, beatInBar: 3, beatCount: 4 }, strip: { bar: 1, beat: 3, pass: 2, passes: 2 } });
+    // The second pass skips bars 2–3 and lands on the second ending, bar 4.
+    expect(read(ALTERNATE_ENDINGS_TEX, 4 * BAR)).toEqual({ widget: { barNumber: 4, beatInBar: 1, beatCount: 4 }, strip: { bar: 4, beat: 1, pass: 1, passes: 1 } });
+    expect(read(ALTERNATE_ENDINGS_TEX, 5 * BAR + 3 * Q)).toEqual({ widget: { barNumber: 5, beatInBar: 4, beatCount: 4 }, strip: { bar: 5, beat: 4, pass: 1, passes: 1 } });
+  });
+
+  it('plays an ending shared by passes 1 and 2, then the third pass’s ending', () => {
+    const { lookup } = scoreFromTex(THREE_PASS_ENDINGS_TEX);
+    expect(lookup.masterBars.map((m) => m.masterBar.index + 1)).toEqual([1, 2, 3, 1, 2, 3, 1, 4, 5]);
+    expect(read(THREE_PASS_ENDINGS_TEX, 4 * BAR + Q)).toEqual({ widget: { barNumber: 2, beatInBar: 2, beatCount: 4 }, strip: { bar: 2, beat: 2, pass: 2, passes: 2 } });
+    expect(read(THREE_PASS_ENDINGS_TEX, 6 * BAR + 3 * Q)).toEqual({ widget: { barNumber: 1, beatInBar: 4, beatCount: 4 }, strip: { bar: 1, beat: 4, pass: 3, passes: 3 } });
+    expect(read(THREE_PASS_ENDINGS_TEX, 7 * BAR)).toEqual({ widget: { barNumber: 4, beatInBar: 1, beatCount: 4 }, strip: { bar: 4, beat: 1, pass: 1, passes: 1 } });
+  });
+
+  it('names each of three passes of a repeat', () => {
+    const { lookup } = scoreFromTex(THREE_TIMES_TEX);
+    expect(lookup.masterBars.map((m) => [m.masterBar.index + 1, m.start])).toEqual([[1, 0], [2, BAR], [3, 2 * BAR], [2, 3 * BAR], [3, 4 * BAR], [2, 5 * BAR], [3, 6 * BAR], [4, 7 * BAR]]);
+    expect(read(THREE_TIMES_TEX, BAR + Q)).toEqual({ widget: { barNumber: 2, beatInBar: 2, beatCount: 4 }, strip: { bar: 2, beat: 2, pass: 1, passes: 3 } });
+    expect(read(THREE_TIMES_TEX, 3 * BAR + Q)).toEqual({ widget: { barNumber: 2, beatInBar: 2, beatCount: 4 }, strip: { bar: 2, beat: 2, pass: 2, passes: 3 } });
+    expect(read(THREE_TIMES_TEX, 6 * BAR + 3 * Q)).toEqual({ widget: { barNumber: 3, beatInBar: 4, beatCount: 4 }, strip: { bar: 3, beat: 4, pass: 3, passes: 3 } });
+    expect(read(THREE_TIMES_TEX, 7 * BAR)).toEqual({ widget: { barNumber: 4, beatInBar: 1, beatCount: 4 }, strip: { bar: 4, beat: 1, pass: 1, passes: 1 } });
+  });
+
+  it('counts each bar of a repeat by its own meter on both passes', () => {
+    const { score, lookup } = scoreFromTex(MIXED_METER_REPEAT_TEX);
+    const map = barTickMapFromLookup(lookup);
+    expect(lookup.masterBars.map((m) => [m.masterBar.index + 1, m.start])).toEqual([[1, 0], [2, 960], [3, 3840], [4, 5760], [2, 10560], [3, 13440], [4, 15360], [5, 20160]]);
+    expect(read(MIXED_METER_REPEAT_TEX, 0)).toEqual({ widget: { barNumber: 1, beatInBar: 4, beatCount: 4 }, strip: { bar: 1, beat: 4, pass: 1, passes: 1 } });
+    // 6/8: six eighth-note beats, 250ms each at 120 bpm.
+    expect(read(MIXED_METER_REPEAT_TEX, 960 + 5 * 480)).toEqual({ widget: { barNumber: 2, beatInBar: 6, beatCount: 6 }, strip: { bar: 2, beat: 6, pass: 1, passes: 2 } });
+    expect(read(MIXED_METER_REPEAT_TEX, 3840 + Q)).toEqual({ widget: { barNumber: 3, beatInBar: 2, beatCount: 2 }, strip: { bar: 3, beat: 2, pass: 1, passes: 2 } });
+    expect(read(MIXED_METER_REPEAT_TEX, 5760 + 4 * Q)).toEqual({ widget: { barNumber: 4, beatInBar: 5, beatCount: 5 }, strip: { bar: 4, beat: 5, pass: 1, passes: 2 } });
+    // Second pass.
+    expect(read(MIXED_METER_REPEAT_TEX, 10560 + 3 * 480)).toEqual({ widget: { barNumber: 2, beatInBar: 4, beatCount: 6 }, strip: { bar: 2, beat: 4, pass: 2, passes: 2 } });
+    expect(beatDurationMs(map, score, 10560 + 3 * 480)).toBeCloseTo(250, 5);
+    expect(read(MIXED_METER_REPEAT_TEX, 13440)).toEqual({ widget: { barNumber: 3, beatInBar: 1, beatCount: 2 }, strip: { bar: 3, beat: 1, pass: 2, passes: 2 } });
+    expect(beatDurationMs(map, score, 13440)).toBeCloseTo(500, 5);
+    expect(read(MIXED_METER_REPEAT_TEX, 15360 + 4 * Q + 1)).toEqual({ widget: { barNumber: 4, beatInBar: 5, beatCount: 5 }, strip: { bar: 4, beat: 5, pass: 2, passes: 2 } });
+    expect(read(MIXED_METER_REPEAT_TEX, 20160)).toEqual({ widget: { barNumber: 5, beatInBar: 1, beatCount: 4 }, strip: { bar: 5, beat: 1, pass: 1, passes: 1 } });
+  });
+
+  const scores: [string, string][] = [
+    ['a pickup and a repeat', PICKUP_AND_REPEAT_TEX],
+    ['first and second endings', ALTERNATE_ENDINGS_TEX],
+    ['an ending shared by two of three passes', THREE_PASS_ENDINGS_TEX],
+    ['a repeat played three times', THREE_TIMES_TEX],
+    ['a repeat of bars in different meters', MIXED_METER_REPEAT_TEX],
+  ];
+
+  it.each(scores)('gives the bar and beat the position strip gives, at every tick step, with %s', (_what, tex) => {
+    const played = barTickMapFromLookup(scoreFromTex(tex).lookup);
     const end = played.plays[played.plays.length - 1].end;
     for (let tick = -Q; tick <= end + Q; tick += 120) {
       const strip = positionLabel(played, tick)!;
       const widget = beatAtTick(played, tick);
       expect({ tick, bar: widget.barNumber, beat: widget.beatInBar }).toEqual({ tick, bar: strip.bar, beat: strip.beat });
+    }
+  });
+
+  it.each(scores)('puts a beat on every metronome click alphaTab generates, with the click’s number, with %s', (_what, tex) => {
+    const { lookup, midi } = scoreFromTex(tex);
+    const played = barTickMapFromLookup(lookup);
+    const clicks = metronomeClicks(midi);
+    // The map's beats, in playback order, are exactly the engine's clicks.
+    expect(played.plays.flatMap((p) => (p.beats ?? []).map((tick, k) => ({ tick, beat: (p.firstBeat ?? 1) + k })))).toEqual(clicks);
+    for (const click of clicks) {
+      const bar = lookup.masterBars.find((m) => click.tick >= m.start && click.tick < m.end)!.masterBar.index + 1;
+      expect({ tick: click.tick, ...beatAtTick(played, click.tick) }).toMatchObject({ tick: click.tick, barNumber: bar, beatInBar: click.beat });
+      expect(positionLabel(played, click.tick)).toMatchObject({ bar, beat: click.beat });
     }
   });
 });

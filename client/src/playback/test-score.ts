@@ -3,16 +3,32 @@ import * as at from '@coderline/alphatab';
 /**
  * Test-only: a real score from alphaTex with the playback-order tick lookup
  * alphaTab's MIDI generator builds for it (what `api.tickCache` holds once
- * the MIDI has loaded), so unit tests read real pickups and repeats.
+ * the MIDI has loaded), so unit tests read real pickups and repeats, and
+ * the generated MIDI file itself.
  */
-export function scoreFromTex(tex: string): { score: at.model.Score; lookup: at.midi.MidiTickLookup } {
+export function scoreFromTex(tex: string): { score: at.model.Score; lookup: at.midi.MidiTickLookup; midi: at.midi.MidiFile } {
   const settings = new at.Settings();
   const importer = new at.importer.AlphaTexImporter();
   importer.initFromString(tex, settings);
   const score = importer.readScore();
-  const generator = new at.midi.MidiFileGenerator(score, settings, new at.midi.AlphaSynthMidiFileHandler(new at.midi.MidiFile()));
+  const midi = new at.midi.MidiFile();
+  const generator = new at.midi.MidiFileGenerator(score, settings, new at.midi.AlphaSynthMidiFileHandler(midi));
   generator.generate();
-  return { score, lookup: generator.tickLookup };
+  return { score, lookup: generator.tickLookup, midi };
+}
+
+/** A metronome click alphaTab generated for a score: its tick and its 1-based beat in the bar. */
+export interface MetronomeClick {
+  tick: number;
+  beat: number;
+}
+
+/** Test-only: the metronome clicks in the MIDI alphaTab generated, in playback order (the clicks the audible metronome plays). */
+export function metronomeClicks(midi: at.midi.MidiFile): MetronomeClick[] {
+  return midi.events
+    .filter((e): e is at.midi.AlphaTabMetronomeEvent => e instanceof at.midi.AlphaTabMetronomeEvent)
+    .map((e) => ({ tick: e.tick, beat: e.metronomeNumerator + 1 }))
+    .sort((a, b) => a.tick - b.tick);
 }
 
 /** What alphaTab's own player did for a count-in started at a tick. */
@@ -30,11 +46,7 @@ export interface EngineCountIn {
  * before the song's first position update. Public API only.
  */
 export function engineCountIn(tex: string, startTick: number): EngineCountIn {
-  const settings = new at.Settings();
-  const importer = new at.importer.AlphaTexImporter();
-  importer.initFromString(tex, settings);
-  const file = new at.midi.MidiFile();
-  new at.midi.MidiFileGenerator(importer.readScore(), settings, new at.midi.AlphaSynthMidiFileHandler(file)).generate();
+  const { midi } = scoreFromTex(tex);
 
   const sampleRate = 44100;
   const listeners = () => {
@@ -62,7 +74,7 @@ export function engineCountIn(tex: string, startTick: number): EngineCountIn {
   };
   const synth = new at.synth.AlphaSynth(output as unknown as ConstructorParameters<typeof at.synth.AlphaSynth>[0], 500);
   synth.midiEventsPlayedFilter = [at.midi.MidiEventType.AlphaTabMetronome];
-  synth.loadMidiFile(file);
+  synth.loadMidiFile(midi);
   synth.tickPosition = startTick;
   synth.countInVolume = 1;
 
