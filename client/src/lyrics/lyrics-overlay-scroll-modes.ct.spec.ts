@@ -376,3 +376,99 @@ test('line mode: a line too long for a third of the screen is shown smaller inst
   expect(Number(scales[1])).toBeLessThan(1);
   expect(Number(scales[2])).toBe(1);
 });
+
+test('line mode: a word wider than a whole row breaks between its syllables instead of being clipped', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  // One word of twelve syllables, far wider than the strip at the Huge size.
+  const lines = [
+    Array.from({ length: 12 }, (_, i) => ({ text: i < 11 ? `syl${i}-` : `end${i}`, tickPosition: i * 100 })),
+    [{ text: 'next', tickPosition: 2000 }],
+  ];
+  await page.evaluate(() => localStorage.setItem('sync-tab-scroll:lyrics-ticker-font-size', 'huge'));
+  await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'line' } });
+  await drive(page, 0);
+  const outside = await page.evaluate(() => {
+    const strip = document.querySelector('.lyrics-overlay')!.getBoundingClientRect();
+    return [...document.querySelectorAll('.lyric-syllable:not(.lyrics-placeholder)')]
+      .filter((e) => getComputedStyle(e).display !== 'none')
+      .filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.left < strip.left - 0.5 || r.right > strip.right + 0.5;
+      }).length;
+  });
+  expect(await page.locator('.lyrics-word').count()).toBe(2);
+  expect(outside).toBe(0);
+  expect(await visibleRows(page)).toBeGreaterThan(2);
+});
+
+test('line mode: a bar line on a word\'s second syllable sits inside the word, and each wrapped row has its own bar-number rail', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  // Two-syllable words; every bar starts on a word's second syllable.
+  const lines = [
+    Array.from({ length: 8 }, (_, i) => [
+      { text: `sy${i}-`, tickPosition: i * 200 },
+      { text: `lab${i}`, tickPosition: i * 200 + 100 },
+    ]).flat(),
+    [{ text: 'end', tickPosition: 4000 }],
+  ];
+  const measures = Array.from({ length: 8 }, (_, i) => ({ tick: i * 200 + 100, number: i + 1 }));
+  await mount(LyricsOverlayHarness, { props: { lines, measures, scroll: 'line' } });
+  await page.evaluate(() => (window as unknown as { __setMeasureMarkersVisible: (v: boolean) => void }).__setMeasureMarkersVisible(true));
+  await drive(page, 0);
+  // The first bar's marker is inside "sy0- lab0", between its syllables.
+  const placement = await page.evaluate(() => {
+    const marker = document.querySelector('.lyrics-measure-marker')!;
+    return {
+      inWord: marker.parentElement!.classList.contains('lyrics-word'),
+      before: marker.previousElementSibling?.textContent?.trim(),
+      after: marker.nextElementSibling?.textContent?.trim(),
+    };
+  });
+  expect(placement).toEqual({ inWord: true, before: 'sy0-', after: 'lab0' });
+  expect(await visibleRows(page)).toBeGreaterThan(1);
+  // No bar number overlaps a syllable, on any row.
+  const overlaps = await page.evaluate(() => {
+    const shown = (sel: string) =>
+      [...document.querySelectorAll(sel)].filter((e) => getComputedStyle(e).display !== 'none' && (e as HTMLElement).offsetParent !== null);
+    const numbers = shown('.lyrics-measure-marker-number').map((e) => e.getBoundingClientRect());
+    const syllables = shown('.lyric-syllable:not(.lyrics-placeholder)').map((e) => e.getBoundingClientRect());
+    return numbers.filter((n) => syllables.some((s) => n.left < s.right && n.right > s.left && n.top < s.bottom - 0.5 && n.bottom > s.top + 0.5)).length;
+  });
+  expect(overlaps).toBe(0);
+});
+
+test('a destroyed overlay stops writing to the page', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  const lines = [
+    Array.from({ length: 10 }, (_, i) => ({ text: `long${i}`, tickPosition: i * 100 })),
+    [{ text: 'end', tickPosition: 2000 }],
+  ];
+  await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'line' } });
+  await drive(page, 0);
+  await page.evaluate(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__track = document.querySelector('.lyrics-track');
+    (w.__destroy as () => void)();
+    (w.__track as HTMLElement).style.minHeight = '1234px';
+  });
+  await expect(page.locator('.lyrics-overlay')).toHaveCount(0);
+  // Everything that used to re-size or re-reserve: preferences, a resize,
+  // a tick, the web font.
+  await page.evaluate(async () => {
+    const w = window as unknown as Record<string, (v: unknown) => void>;
+    w.__setFontSize('small');
+    w.__setPosition('top');
+    w.__setMeasureMarkersVisible(true);
+    w.__setScroll('constant');
+    w.__drive(500);
+    window.dispatchEvent(new Event('resize'));
+    await document.fonts.ready;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+  const after = await page.evaluate(() => ({
+    minHeight: ((window as unknown as { __track: HTMLElement }).__track).style.minHeight,
+    containerHeight: (document.querySelector('[data-testid="overlay-container"]') as HTMLElement).style.height,
+    reserve: (document.querySelector('[data-testid="engine-containers-stub"]') as HTMLElement).style.getPropertyValue('--lyrics-strip-bottom-reserve'),
+  }));
+  expect(after).toEqual({ minHeight: '1234px', containerHeight: '', reserve: '' });
+});
