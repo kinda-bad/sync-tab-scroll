@@ -1,5 +1,6 @@
 import type * as at from '@coderline/alphatab';
 import { writable } from 'svelte/store';
+import { synthClock, type SongClock } from './song-clock';
 
 /**
  * One played pass of a bar on the playback timeline: a 1-based bar number
@@ -9,11 +10,27 @@ export interface BarPlay {
   bar: number;
   start: number;
   end: number;
+  /**
+   * Start tick of each metric beat in this pass (progress-strip-times-and-seek):
+   * the bar's notated length split by its time signature's numerator, the
+   * beat widget's definition (6/8 has six). Optional so hand-built maps
+   * without beats still type; a consumer treats a missing list as one beat
+   * at `start`.
+   */
+  beats?: number[];
+  /** The 1-based beat number of `beats[0]`: 1, except in a pickup bar, whose beats are aligned to its end (a one-beat pickup in 4/4 is beat 4). */
+  firstBeat?: number;
 }
 
 /** The loaded song's bars in playback order — what the Settings modal needs to show and take bars instead of raw ticks. */
 export interface BarTickMap {
   plays: BarPlay[];
+  /**
+   * The song's time axis (song-clock.ts), for the position strip's times: the
+   * synth's once the MIDI has loaded, the recording's in recording mode once
+   * its length is known. Absent or null before the MIDI exists.
+   */
+  clock?: SongClock | null;
 }
 
 /**
@@ -27,12 +44,39 @@ export const barTickMap = writable<BarTickMap | null>(null);
 
 /** Reads alphaTab's own playback-order lookup (`api.tickCache.masterBars`, repeats already expanded — Principle V). */
 export function barTickMapFromLookup(lookup: at.midi.MidiTickLookup): BarTickMap {
-  return { plays: lookup.masterBars.map((m) => ({ bar: m.masterBar.index + 1, start: m.start, end: m.end })) };
+  return { plays: lookup.masterBars.map((m) => barPlay(m.masterBar, m.start, m.end)), clock: synthClock(lookup) };
 }
 
 /** Fallback before the MIDI (and so the tick lookup) exists: written bar starts, no repeats expanded. */
 export function barTickMapFromScore(score: at.model.Score): BarTickMap {
-  return { plays: score.masterBars.map((mb) => ({ bar: mb.index + 1, start: mb.start, end: mb.start + mb.calculateDuration() })) };
+  return { plays: score.masterBars.map((mb) => barPlay(mb, mb.start, mb.start + mb.calculateDuration())), clock: null };
+}
+
+/** Ticks in a whole note at alphaTab's 960 per quarter. */
+const WHOLE_NOTE_TICKS = 3840;
+
+type BarMeter = Pick<at.model.MasterBar, 'index' | 'timeSignatureNumerator' | 'timeSignatureDenominator' | 'isAnacrusis'>;
+
+/** One pass of a bar with its metric beats: the notated bar split by the numerator, from the start, or aligned to the end in a pickup. */
+function barPlay(mb: BarMeter, start: number, end: number): BarPlay {
+  const count = Math.max(1, mb.timeSignatureNumerator);
+  const beatTicks = WHOLE_NOTE_TICKS / Math.max(1, mb.timeSignatureDenominator);
+  const fullBar = count * beatTicks;
+  const origin = mb.isAnacrusis && end - start < fullBar ? end - fullBar : start;
+  const beats: number[] = [];
+  let firstBeat = 1;
+  for (let k = 0; k < count; k++) {
+    const tick = origin + k * beatTicks;
+    if (tick >= end) break;
+    if (tick < start) {
+      firstBeat = k + 2;
+      continue;
+    }
+    beats.push(tick);
+  }
+  // A pickup shorter than one beat still gets a beat to land on: its last.
+  if (beats.length === 0) return { bar: mb.index + 1, start, end, beats: [start], firstBeat: count };
+  return { bar: mb.index + 1, start, end, beats, firstBeat };
 }
 
 function firstPass(map: BarTickMap, bar: number): BarPlay | null {
