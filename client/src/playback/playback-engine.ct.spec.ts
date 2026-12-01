@@ -221,7 +221,7 @@ test('does not report tickPosition when not host', async ({ mount, page }) => {
  * Hazard-bar real playback progress (plan-hazard-bar-progress): a third,
  * narrowly-scoped `playerPositionChanged` subscription (distinct from the
  * lrc-line-matching and seek-broadcast ones already covered above) writes
- * `currentTime / endTime` to `playbackProgress` (playback-progress.ts) on every real
+ * the current tick to `playbackPosition` (playback-position.ts) on every real
  * alphaTab instance, unconditionally (no host/session gating).
  *
  * DRIVING NOTE: this test injects a known `currentTime`/`endTime` pair via
@@ -233,9 +233,9 @@ test('does not report tickPosition when not host', async ({ mount, page }) => {
  * "never happen under browser automation"; that was the dead-synth-worker
  * config bug described in the SCOPE NOTE above, not a real limitation.)
  */
-async function readPlaybackProgress(page: import('@playwright/test').Page) {
+async function readPlaybackPosition(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
-    const store = (window as unknown as { __playbackProgress: { subscribe: (fn: (p: number) => void) => () => void } }).__playbackProgress;
+    const store = (window as unknown as { __playbackPosition: { subscribe: (fn: (p: number) => void) => () => void } }).__playbackPosition;
     let value: unknown;
     const unsub = store.subscribe((p) => {
       value = p;
@@ -245,21 +245,21 @@ async function readPlaybackProgress(page: import('@playwright/test').Page) {
   });
 }
 
-test('tracks real playbackProgress from playerPositionChanged', async ({ mount, page }) => {
+test('tracks the current tick in playbackPosition from playerPositionChanged', async ({ mount, page }) => {
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
   await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
 
-  expect(await readPlaybackProgress(page)).toBe(0);
+  expect(await readPlaybackPosition(page)).toBe(0);
 
   await page.evaluate(() => {
     const api = (window as unknown as {
       __getApi: () => { playerPositionChanged: { trigger: (e: unknown) => void } };
     }).__getApi();
-    api.playerPositionChanged.trigger({ currentTime: 5, endTime: 10, currentTick: 0, endTick: 0, isSeek: false, originalTempo: 120, modifiedTempo: 120 });
+    api.playerPositionChanged.trigger({ currentTime: 5, endTime: 10, currentTick: 1234, endTick: 3840, isSeek: false, originalTempo: 120, modifiedTempo: 120 });
   });
 
-  await expect.poll(() => readPlaybackProgress(page), { timeout: 5_000 }).toBeGreaterThan(0);
-  expect(await readPlaybackProgress(page)).toBe(0.5);
+  await expect.poll(() => readPlaybackPosition(page), { timeout: 5_000 }).toBeGreaterThan(0);
+  expect(await readPlaybackPosition(page)).toBe(1234);
 });
 
 /**
@@ -272,7 +272,7 @@ test('tracks real playbackProgress from playerPositionChanged', async ({ mount, 
  * that fakes or defaults tempo instead of reading it from the score
  * fails the `originalTempo === 87` assertion.
  */
-test('real playback emits real tempo and drives playbackProgress', async ({ mount, page }) => {
+test('real playback emits real tempo and drives playbackPosition', async ({ mount, page }) => {
   await page.route('**/fixture-87.gp', (route) => route.fulfill({ body: gp87Buffer, contentType: 'application/octet-stream' }));
 
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture-87.gp', trackIndex: 0 } });
@@ -298,13 +298,14 @@ test('real playback emits real tempo and drives playbackProgress', async ({ moun
 
   await page.evaluate(() => (window as unknown as { __getApi: () => { play: () => boolean } }).__getApi().play());
 
-  await expect.poll(() => readPlaybackProgress(page), { timeout: 10_000 }).toBeGreaterThan(0);
-
   // Skip the stale all-zero events alphaTab re-fires before the loop ticks.
-  const realEvents = await page.evaluate(
-    () => ((window as unknown as { __posEvents: { currentTime: number; endTime: number; originalTempo: number }[] }).__posEvents ?? []).filter((e) => e.currentTime > 0),
-  );
-  expect(realEvents.length).toBeGreaterThan(0);
+  const readRealEvents = () =>
+    page.evaluate(() =>
+      ((window as unknown as { __posEvents: { currentTime: number; endTime: number; originalTempo: number }[] }).__posEvents ?? []).filter((e) => e.currentTime > 0),
+    );
+  await expect.poll(async () => (await readRealEvents()).length, { timeout: 10_000 }).toBeGreaterThan(0);
+  await expect.poll(() => readPlaybackPosition(page), { timeout: 10_000 }).toBeGreaterThan(0);
+  const realEvents = await readRealEvents();
   expect(realEvents[0].originalTempo).toBe(87);
   expect(realEvents[0].endTime).toBeGreaterThan(0);
 

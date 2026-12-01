@@ -13,7 +13,7 @@ import { reportAssetReadiness, warmUpAudioOutput } from './readiness';
 import { applySoundMuted } from './sound-mute';
 import { installCountInCursorGuard } from './playback-sync';
 import { clientStore } from '../session/store';
-import { playbackProgress } from './playback-progress';
+import { playbackPosition } from './playback-position';
 import type { WsClient } from '../session/ws-client';
 import { barTickMap, barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
 import { driveBeatWidget } from './beat-widget-driver';
@@ -300,13 +300,14 @@ export function ensurePlaybackEngine(
     bindSessionSync(api, wsClient, song),
   );
 
-  // Hazard-bar real playback progress (plan-hazard-bar-progress): a purely
-  // local "how far along is my own view" readout, not gated on host/session
-  // role — each participant's own instance advances independently,
-  // consistent with how the cursor itself works.
+  // The position strip's current tick (playback-position.ts): a purely
+  // local "where is my own view" readout, not gated on host/session role —
+  // each participant's own instance advances independently, consistent with
+  // how the cursor itself works. In recording mode alphaTab reports synth
+  // time here, so the strip derives times from the tick through the song
+  // clock, never from `e.currentTime`.
   api.playerPositionChanged.on((e) => {
-    const ratio = e.endTime > 0 ? e.currentTime / e.endTime : 0;
-    playbackProgress.set(ratio);
+    playbackPosition.set(e.currentTick);
   });
 }
 

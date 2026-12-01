@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import SongPartModal from '../components/SongPartModal.svelte';
   import { clientStore, initialClientState } from '../session/store';
-  import { playbackProgress } from '../playback/playback-progress';
+  import { playbackPosition } from '../playback/playback-position';
   import type { WsClient } from '../session/ws-client';
   import type { CatalogSong, Catalogue, Session } from '@sync-tab-scroll/shared';
 
@@ -16,7 +16,7 @@
     const wsClient: WsClient = { send: (m) => sent.push(m), close: () => {} };
     (window as unknown as { __sentMessages: unknown[] }).__sentMessages = sent;
     (window as unknown as { __clientStore: typeof clientStore }).__clientStore = clientStore;
-    (window as unknown as { __playbackProgress: typeof playbackProgress }).__playbackProgress = playbackProgress;
+    (window as unknown as { __playbackPosition: typeof playbackPosition }).__playbackPosition = playbackPosition;
 
     clientStore.set({ ...initialClientState(), view: 'lobby', session, selfParticipantId, catalog, catalogues, wsClient, connectionStatus: 'connected' });
   });

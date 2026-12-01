@@ -166,16 +166,16 @@ test('host confirming a different song during playback sends song-select', async
   await component.getByRole('button', { name: 'Change song' }).click();
   await component.getByRole('button', { name: 'bonus' }).click();
   await page.evaluate(() => {
-    (window as unknown as { __playbackProgress: { set: (p: number) => void } }).__playbackProgress.set(0.6);
+    (window as unknown as { __playbackPosition: { set: (p: number) => void } }).__playbackPosition.set(1920);
   });
   await component.getByRole('button', { name: 'Stop and switch' }).click();
 
   expect(await sentSongSelects(page)).toEqual([{ type: 'song-select', songId: 'bonus' }]);
-  // Same reset as the bar's Stop: the hazard strip's progress goes back to 0.
+  // Same reset as the bar's Stop: the playback position goes back to 0.
   expect(
     await page.evaluate(() => {
       let p = -1;
-      (window as unknown as { __playbackProgress: { subscribe: (fn: (v: number) => void) => () => void } }).__playbackProgress.subscribe((v) => (p = v))();
+      (window as unknown as { __playbackPosition: { subscribe: (fn: (v: number) => void) => () => void } }).__playbackPosition.subscribe((v) => (p = v))();
       return p;
     }),
   ).toBe(0);

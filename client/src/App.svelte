@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './session/store';
-  import { playbackProgress } from './playback/playback-progress';
+  import { playbackPosition } from './playback/playback-position';
   import { beatWidgetState } from './playback/beat-widget-driver';
   import { horizontalView, lyricsVisible, soundMuted, visualMetronome } from './preferences/preferences';
   import { bindPlaybackEngine } from './playback/engine-binding';
@@ -92,9 +92,19 @@
   // Connected participants only (lobby-status.ts readyCount, F004).
   const readiness = $derived(session ? readyCount(session) : { ready: 0, total: 0 });
   // Aggregate readiness in the Lobby; once actually playing the hazard
-  // strip tracks real song position via playbackProgress (playback-progress.ts)
-  // (written by playback-engine.ts on each playerPositionChanged).
-  const barProgress = $derived(view === 'playback' ? $playbackProgress : readiness.total > 0 ? readiness.ready / readiness.total : 0);
+  // strip tracks real song position: the current tick (playback-position.ts,
+  // written by playback-engine.ts on each playerPositionChanged) through the
+  // loaded song's clock (bar-tick.ts).
+  const songClock = $derived($barTickMap?.clock ?? null);
+  const barProgress = $derived(
+    view === 'playback'
+      ? songClock && songClock.lengthMs > 0
+        ? songClock.tickToMs($playbackPosition) / songClock.lengthMs
+        : 0
+      : readiness.total > 0
+        ? readiness.ready / readiness.total
+        : 0,
+  );
 
   // The Lobby's status line beside the join code (feedback-lobby-info-
   // placement-8e47 F002): replaces the old Lobby heading and hint, which a

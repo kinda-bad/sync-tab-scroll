@@ -191,7 +191,7 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   // and only the stopped park here puts it back on the session's tick.
   // This used to happen as a side effect of the engine writing the
   // playback progress into clientStore on every event; that store is now
-  // separate (playback-progress.ts), so the binding asks for it itself.
+  // separate (playback-position.ts), so the binding asks for it itself.
   // Registered ahead of the seek-broadcast listener, so a park this makes
   // is already recorded as programmatic when that listener sees its echo.
   const onPosition = reconcileLatest;

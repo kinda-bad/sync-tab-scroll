@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import type { Session } from '@sync-tab-scroll/shared';
 import { clientStore, initialClientState } from './store';
-import { playbackProgress } from '../playback/playback-progress';
+import { playbackPosition } from '../playback/playback-position';
 import {
   answerStartConfirmation,
   dismissHostStartPending,
@@ -53,11 +53,11 @@ describe('session actions (the Bar and start-negotiation sends)', () => {
     ]);
   });
 
-  it('stop also resets the hazard strip progress', () => {
-    playbackProgress.set(0.5);
+  it('stop also resets the playback position', () => {
+    playbackPosition.set(3840);
     stopPlayback();
     expect(sent).toEqual([{ type: 'playback-control', action: 'stop' }]);
-    expect(get(playbackProgress)).toBe(0);
+    expect(get(playbackPosition)).toBe(0);
   });
 
   it('sends ready-set', () => {

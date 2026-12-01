@@ -2,7 +2,7 @@ import { derived, writable, type Readable } from 'svelte/store';
 import type { CatalogSong, Catalogue, Participant, Session } from '@sync-tab-scroll/shared';
 import { partDisplayNames, type PartDisplayName } from '../catalog/part-display-name';
 import type { WsClient, ConnectionStatus } from './ws-client';
-import { resetPlaybackProgress } from '../playback/playback-progress';
+import { resetPlaybackPosition } from '../playback/playback-position';
 
 export type ViewState = 'landing' | 'lobby' | 'playback';
 
@@ -72,7 +72,7 @@ export const clientStore = writable<ClientState>(initialClientState());
  * their own way.
  */
 export function resetToLanding(): void {
-  resetPlaybackProgress();
+  resetPlaybackPosition();
   clientStore.set(initialClientState());
 }
 

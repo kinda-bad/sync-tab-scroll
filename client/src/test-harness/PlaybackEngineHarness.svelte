@@ -3,7 +3,7 @@
   import { ensurePlaybackEngine, renderNowVisible, setEngineEarlyStop, setEngineBarsPerRow, __getEngineStateForTesting } from '../playback/playback-engine';
   import { lyricsTickerScroll, trackMute } from '../preferences/preferences';
   import { clientStore } from '../session/store';
-  import { playbackProgress } from '../playback/playback-progress';
+  import { playbackPosition } from '../playback/playback-position';
   import { barTickMap } from '../playback/bar-tick';
   import { get } from 'svelte/store';
   import type { CatalogSong } from '@sync-tab-scroll/shared';
@@ -47,7 +47,7 @@
     // isHost/playbackState.status without a real WS server — the reporter
     // timer under test (session-sync-binding.ts) reads this store directly.
     (window as unknown as { __clientStore: typeof clientStore }).__clientStore = clientStore;
-    (window as unknown as { __playbackProgress: typeof playbackProgress }).__playbackProgress = playbackProgress;
+    (window as unknown as { __playbackPosition: typeof playbackPosition }).__playbackPosition = playbackPosition;
     // Test-only hook for T007's render-race repro (tasks-session-lifecycle-836f.md):
     // lets the test call the exact production function at a controlled instant,
     // and separately lets the test flip visibility independent of any Svelte
