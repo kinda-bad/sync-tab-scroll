@@ -17,6 +17,15 @@ export interface CatalogPart {
   instrumentName: string;
   /** Index into the track list of CatalogSong.gpFilePath's parsed score — also the stable identifier Participant.selectedPart references for instrument parts (no separate id field; a track's index is already stable per song). */
   trackIndex: number;
+  /**
+   * Set in the song's `meta.json` on a part the band doesn't play (owner
+   * request 2026-11-30), e.g. an original guitar part a band member's own
+   * part replaces. The Song & part picker lists it in a collapsed section at
+   * the bottom, Settings › Audio lists it last, and its synth track starts
+   * muted for anyone who hasn't muted or unmuted it themselves. Absent means
+   * played.
+   */
+  unused?: boolean;
 }
 
 export interface Catalogue {

@@ -9,6 +9,7 @@
   import SettingSection from './SettingSection.svelte';
   import ToggleButton from './ToggleButton.svelte';
   import { audibleMetronome, trackMute, trackMutes, visualMetronome } from '../../preferences/preferences';
+  import { splitUnusedParts } from '../../catalog/unused-parts';
   import { readable } from 'svelte/store';
   import { isRecordingCapable, type PlaybackSource } from '@sync-tab-scroll/shared';
 
@@ -37,11 +38,16 @@
   const songId = $derived(session?.selectedSong ?? null);
   const parts = $derived(session?.availableParts ?? []);
   const NO_MUTES = readable<Record<number, boolean>>({});
-  const mutesStore = $derived(songId ? trackMutes(songId, parts.map((p) => p.trackIndex)) : NO_MUTES);
+  const mutesStore = $derived(songId ? trackMutes(songId, parts) : NO_MUTES);
+  // Parts the band doesn't play (`CatalogPart.unused`) are listed last, under
+  // their own heading; they start muted (preferences.ts mutedByDefault).
+  const split = $derived(splitUnusedParts(parts));
+  const playedParts = $derived(split.played);
+  const unusedParts = $derived(split.unused);
   const mutes = $derived($mutesStore);
 
   function setMuted(trackIndex: number, muted: boolean) {
-    if (songId) trackMute(songId, trackIndex).set(muted);
+    if (songId) trackMute(songId, trackIndex, parts).set(muted);
   }
 
   // Two personal, this-device-only settings (feedback-settings-playback-and-
@@ -141,7 +147,7 @@
       <div class="control-row">
         <Button variant="ghost" label={allMuted ? 'Unmute all' : 'Mute all'} onclick={toggleMuteAll} testId="mute-all-parts-button" />
       </div>
-      {#each session.availableParts as part, i (part.trackIndex)}
+      {#each playedParts as { part, i } (part.trackIndex)}
         <TrackRow
           display={$partNames[i] ?? { instrument: part.instrumentName, detail: null }}
           muted={!!mutes[part.trackIndex]}
@@ -149,6 +155,17 @@
           onSolo={() => soloTrack(part.trackIndex)}
         />
       {/each}
+      {#if unusedParts.length > 0}
+        <p class="hint unused-heading">Not played by the band (muted at first):</p>
+        {#each unusedParts as { part, i } (part.trackIndex)}
+          <TrackRow
+            display={$partNames[i] ?? { instrument: part.instrumentName, detail: null }}
+            muted={!!mutes[part.trackIndex]}
+            onToggleMute={() => toggleTrackMute(part.trackIndex)}
+            onSolo={() => soloTrack(part.trackIndex)}
+          />
+        {/each}
+      {/if}
       <p class="hint">Only you don't hear muted parts — everyone else still does.</p>
     {/if}
   {/if}

@@ -136,6 +136,12 @@ export const onOffCodec: Codec<boolean> = {
   encode: (value) => (value ? 'on' : 'off'),
 };
 
+/** `onOffCodec`, with `null` for no choice made: writing `null` removes the key. */
+export const nullableOnOffCodec: Codec<boolean | null> = {
+  decode: (raw) => onOffCodec.decode(raw),
+  encode: (value) => (value === null ? null : onOffCodec.encode(value)),
+};
+
 /** One of a fixed set of strings, stored as itself. */
 export function enumCodec<T extends string>(values: readonly T[]): Codec<T> {
   return {

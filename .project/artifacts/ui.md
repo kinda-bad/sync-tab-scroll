@@ -327,6 +327,13 @@ the whole row (plus a check mark, so color isn't the only cue), is marked
 includes the Lyrics row; when the song has no `.lrc`, it is a disabled
 button.
 
+**Parts the band doesn't play** (`CatalogPart.unused`, owner request
+2026-11-30): the "Your part" list shows the parts the band plays, then
+Lyrics. Unused parts follow in a collapsed section, "Not played by the
+band (n)" (a native `<details>`, dimmed rows, same chevron toggle as a
+catalogue heading), which starts open only when your own selected part is
+one of them. A song with no unused part shows no such section.
+
 **Catalog list layout** (feedback song-catalog-picker-unwieldy-7c3e
 F001–F003):
 - **Even spacing (F001).** The search box, each catalogue section and the
@@ -937,8 +944,13 @@ The tabs in detail:
     changing either retires the old key, first writing the other
     setting's migrated value into its own key.
   - **Tracks**: personal per-part mute controls, visible to **every**
-    participant (not host-gated), each part on its own row rather than
-    sharing one flex-wrapped row of buttons. **Each part row is exactly one
+    participant (not host-gated). Parts the band doesn't play
+    (`CatalogPart.unused`) are listed last, under a "Not played by the
+    band (muted at first)" note, and **start muted**: a part's mute
+    preference defaults to on when it is unused, so it applies only until
+    this device mutes or unmutes it (preferences.ts `mutedByDefault`; the
+    engine applies the same default to its synth track). Each part is on
+    its own row rather than sharing one flex-wrapped row of buttons. **Each part row is exactly one
     line** (`TrackRow.svelte`; feedback settings-tracks-rows F001/F002),
     listing every part in `Session.availableParts` rendered through the
     part-name display rule (Lobby View, above — instrument prominent,
