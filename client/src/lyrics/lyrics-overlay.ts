@@ -122,8 +122,11 @@ export function createLyricsOverlay(
   // Each word's line (all its syllables share one).
   const wordLine: number[] = [];
   let word: HTMLElement | null = null;
-  // Whether syllable `i` continues into the next syllable, as one word.
-  const continuesWord = (i: number): boolean => i >= 0 && flat[i].text.endsWith('-') && lineOf[i + 1] === lineOf[i];
+  // Whether syllable `i` continues into the next syllable, as one word:
+  // it carries a continuation `-` (one syllableDisplayText drops, so not a
+  // standalone `-`) and the next syllable is on the same line.
+  const continuesWord = (i: number): boolean =>
+    i >= 0 && syllableDisplayText(flat[i].text) !== flat[i].text && lineOf[i + 1] === lineOf[i];
   const spans: HTMLSpanElement[] = flat.map((syllable, i) => {
     if (!word || !continuesWord(i - 1)) {
       word = document.createElement('span');

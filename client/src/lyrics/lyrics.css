@@ -158,8 +158,9 @@
 }
 /* A bar line that falls inside a word (on its second or later syllable)
    keeps the track's spacing on both sides, so the line doesn't touch the
-   letters. */
-.lyrics-word > .lyrics-measure-marker {
+   letters. On the line itself, not the marker: with only bar numbers
+   shown (the line hidden) the word stays flush. */
+.lyrics-word > .lyrics-measure-marker > .lyrics-measure-marker-line {
   margin-inline: 0.25em;
 }
 /* ...unless, in whole-line mode, a word is wider than a whole row by

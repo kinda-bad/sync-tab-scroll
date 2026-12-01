@@ -377,7 +377,7 @@ test('line mode: a line too long for a third of the screen is shown smaller inst
   expect(Number(scales[2])).toBe(1);
 });
 
-for (const scroll of ['constant', 'line'] as const) {
+for (const scroll of ['constant', 'edge', 'line'] as const) {
   test(`${scroll} mode: a split word shows whole, its syllables flush and without the hyphen`, async ({ mount, page }) => {
     const lines = [[
       { text: 'dir-', tickPosition: 0 },
@@ -414,7 +414,7 @@ test('glide mode: the band shows a split word\'s syllables without the hyphen', 
   expect(items).toEqual(['dir', 'ty', 'se', 'cret']);
 });
 
-for (const scroll of ['constant', 'line'] as const) {
+for (const scroll of ['constant', 'edge', 'line'] as const) {
   test(`${scroll} mode: a syllable ending in a hyphen at the end of its line, or of the song, still ends its word`, async ({ mount, page }) => {
     // "oh-" ends the first line and "la-" ends the song: neither has a
     // next syllable on its own line to continue into.
@@ -554,4 +554,17 @@ test('a destroyed overlay stops writing to the page', async ({ mount, page }) =>
     reserve: (document.querySelector('[data-testid="engine-containers-stub"]') as HTMLElement).style.getPropertyValue('--lyrics-strip-bottom-reserve'),
   }));
   expect(after).toEqual({ minHeight: '1234px', containerHeight: '', reserve: '' });
+});
+
+test('a standalone hyphen syllable is its own word, not joined to the next one', async ({ mount, page }) => {
+  const lines = [[
+    { text: 'oh', tickPosition: 0 },
+    { text: '-', tickPosition: 100 },
+    { text: 'love', tickPosition: 200 },
+  ]];
+  await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'constant' } });
+  const words = await page
+    .locator('.lyrics-word')
+    .evaluateAll((els) => els.map((w) => [...w.querySelectorAll('.lyric-syllable')].map((s) => s.textContent)));
+  expect(words).toEqual([['oh '], ['- '], ['love ']]);
 });
