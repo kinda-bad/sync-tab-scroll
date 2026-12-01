@@ -1,5 +1,5 @@
 ---
-status: open
+status: planned      # done directly (#67–#70), no plan file
 created: 2026-11-28
 plan: null
 ---
@@ -90,3 +90,16 @@ Playback, audio and sign-in were not exercised. No console errors were seen.
 - A second tab in the same browser rejoins as the same participant, and both
   tabs stay live and in step. Noted only as a known quirk.
 - Leave session returns to Landing and clears the saved session.
+
+## Closed 2026-11-30
+
+Every item above was fixed and merged in #67–#70, so this file is closed
+without a plan file of its own. Small leftover, still open:
+
+- Name errors on the Landing view (F001) appear only on blur, and the input
+  still has no `maxlength`.
+
+User decision still open:
+
+- **Undo for Remove** (F005): set aside because the server forgets a
+  removed participant at once, so undo needs server support.
