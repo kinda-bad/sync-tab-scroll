@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrowSeekAction } from './arrow-seek';
+import { arrowSeekAction, arrowStepOrigin } from './arrow-seek';
 
 const key = (k: string, over: Partial<{ shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean; repeat: boolean; target: EventTarget | null }> = {}) => ({
   key: k,
@@ -51,5 +51,26 @@ describe('arrowSeekAction', () => {
   });
   it('works with the position strip focused', () => {
     expect(arrowSeekAction(key('ArrowRight', { target: strip }), ready)).toEqual({ direction: 'right', wholeSong: false });
+  });
+});
+
+describe('arrowStepOrigin', () => {
+  const BAR = 3840;
+  // A chain of quick presses from tick 0: targets bar 2, 3, 4.
+  const chain = { startedAt: 0, targets: [BAR, 2 * BAR, 3 * BAR] };
+
+  it('starts a fresh press from the position', () => {
+    expect(arrowStepOrigin(null, 5 * BAR)).toBe(5 * BAR);
+  });
+  it('steps on from the last target while the position hasn’t caught up', () => {
+    expect(arrowStepOrigin(chain, 0)).toBe(3 * BAR);
+    expect(arrowStepOrigin(chain, 3 * BAR + 1)).toBe(3 * BAR);
+  });
+  it('steps on from the last target while the position shows an earlier target in the chain (alphaTab reports late)', () => {
+    expect(arrowStepOrigin(chain, BAR + 1)).toBe(3 * BAR);
+    expect(arrowStepOrigin(chain, 2 * BAR)).toBe(3 * BAR);
+  });
+  it('starts from the position once it is anywhere else (a tab click, say)', () => {
+    expect(arrowStepOrigin(chain, 7 * BAR + 960)).toBe(7 * BAR + 960);
   });
 });

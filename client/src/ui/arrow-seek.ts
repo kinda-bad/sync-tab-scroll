@@ -1,3 +1,4 @@
+import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from '../playback/seek-tolerance';
 import { ownsKey } from './owns-key';
 
 /** What an arrow press asks the strip to do (ui.md Host controls, Arrow keys). */
@@ -40,4 +41,31 @@ export function arrowSeekAction(
   if (!isHost || running || !hasMap || modalOpen || phoneMenuOpen || picking) return null;
   if (ownsKey(event.target, event.key)) return null;
   return { direction: event.key === 'ArrowLeft' ? 'left' : 'right', wholeSong: event.shiftKey };
+}
+
+/** The arrow presses in a row: where the position was before the first, and each press's target, oldest first. */
+export interface ArrowChain {
+  startedAt: number;
+  targets: number[];
+}
+
+/**
+ * The chain the next arrow step belongs to (ui.md Arrow keys: a held key walks bar
+ * by bar). alphaTab reports an assigned position late, so during quick
+ * presses the position can still read where the chain started, or any
+ * earlier target in it; then the step continues the chain from its last
+ * target. Any other position (a tab click, say) starts a new chain there.
+ */
+export function arrowChainFor(chain: ArrowChain | null, position: number): ArrowChain {
+  const stale =
+    chain !== null &&
+    chain.targets.length > 0 &&
+    (position === chain.startedAt || chain.targets.some((t) => Math.abs(position - t) <= PROGRAMMATIC_SEEK_TOLERANCE_TICKS));
+  return stale && chain ? chain : { startedAt: position, targets: [] };
+}
+
+/** The tick the next step starts from, given the chain `arrowChainFor` returns. */
+export function arrowStepOrigin(chain: ArrowChain | null, position: number): number {
+  const c = arrowChainFor(chain, position);
+  return c.targets.length > 0 ? c.targets[c.targets.length - 1] : c.startedAt;
 }

@@ -37,9 +37,8 @@
   } from './session/session-actions';
   import { menuMustClose, songPartAutoOpens, songPartOpenPauses } from './ui/overlay-rules';
   import { spaceAction } from './ui/space-toggle';
-  import { arrowSeekAction } from './ui/arrow-seek';
+  import { arrowChainFor, arrowSeekAction, arrowStepOrigin, type ArrowChain } from './ui/arrow-seek';
   import { arrowSeekTarget } from './playback/arrow-seek-target';
-  import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from './playback/seek-tolerance';
   import { lobbyStatus, readyCount } from './session/lobby-status';
   import { createSessionToaster } from './session/session-toasts';
   import { toastStore } from './ui/toast-store';
@@ -202,9 +201,14 @@
   // The arrow keys step by bar for the host while paused or stopped
   // (ui/arrow-seek.ts has the rules, playback/arrow-seek-target.ts the
   // targets). A held key repeats: each step starts from the target the last
-  // one set, since the position store may not have caught up with it yet,
-  // and seekAsHost's debounce sends one seek when the key is let go.
-  let lastArrowTarget: { tick: number; positionThen: number } | null = null;
+  // one set while the position store still shows the chain's start or an
+  // earlier target (arrowStepOrigin), and seekAsHost's debounce sends one
+  // seek when the key is let go. A seek from the strip ends the chain.
+  let arrowChain: ArrowChain | null = null;
+  function seekFromStrip(tick: number) {
+    arrowChain = null;
+    seekAsHost(tick);
+  }
   function arrowSeek(event: KeyboardEvent): boolean {
     const action = arrowSeekAction(event, {
       isHost: $isHost,
@@ -217,17 +221,16 @@
     if (!action || !stripMap || !session) return false;
     event.preventDefault();
     const position = $playbackPosition;
-    const stale =
-      lastArrowTarget !== null &&
-      (position === lastArrowTarget.positionThen || Math.abs(position - lastArrowTarget.tick) <= PROGRAMMATIC_SEEK_TOLERANCE_TICKS);
-    const from = stale && lastArrowTarget ? lastArrowTarget.tick : position;
+    const chain = arrowChainFor(arrowChain, position);
+    arrowChain = chain;
+    const from = arrowStepOrigin(chain, position);
     const target = arrowSeekTarget(stripMap, from, {
       ...action,
       startMarkerBar: session.startMarkerBar ?? null,
       earlyStopTick: session.earlyStopTick ?? null,
     });
     if (target === null) return true;
-    lastArrowTarget = { tick: target, positionThen: position };
+    chain.targets.push(target);
     seekAsHost(target);
     return true;
   }
@@ -309,7 +312,7 @@
       running={$isRunning}
       startMarkerBar={session.startMarkerBar ?? null}
       earlyStopTick={session.earlyStopTick ?? null}
-      onSeek={seekAsHost}
+      onSeek={seekFromStrip}
     />
   {/if}
 {/snippet}
