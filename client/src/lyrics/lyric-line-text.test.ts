@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanRawLyricLine, lyricLineDisplayText } from './lyric-line-text';
+import { cleanRawLyricLine, lyricLineDisplayText, syllableDisplayText } from './lyric-line-text';
 
 describe('cleanRawLyricLine', () => {
   it('drops standalone + holds, including a long run of them', () => {
@@ -35,5 +35,13 @@ describe('lyricLineDisplayText', () => {
     // Single-line raw lyrics: the pipeline took line text from lrclib instead.
     expect(lyricLineDisplayText({ lyricsTrackIndex: 0, lyricsRawLine: 'one two three' }, 'ex-girlfriend')).toBe('ex-girlfriend');
     expect(lyricLineDisplayText({ lyricsTrackIndex: 0, lyricsRawLine: undefined }, 'ex-girlfriend')).toBe('ex-girlfriend');
+  });
+});
+
+describe('syllableDisplayText', () => {
+  it('drops the hyphen that continues a word', () => {
+    expect(syllableDisplayText('se-')).toBe('se');
+    expect(syllableDisplayText('cret')).toBe('cret');
+    expect(syllableDisplayText('oh-')).toBe('oh');
   });
 });

@@ -147,11 +147,12 @@
   opacity: 0.45;
 }
 /* A word's syllables (lyrics-overlay.ts) stay on one row: the track wraps
-   between words only. Same gap as the track, so spacing is unchanged. */
+   between words only. Its syllables sit flush, so a split word reads whole
+   (the `-` is left off, lyric-line-text.ts syllableDisplayText). */
 .lyrics-word {
   display: inline-flex;
   white-space: nowrap;
-  gap: inherit;
+  gap: 0;
 }
 /* Whole-line mode holds one height for the whole song (lyrics-overlay.ts
    sizeLineStrip sets the track's min-height to the tallest current-and-next

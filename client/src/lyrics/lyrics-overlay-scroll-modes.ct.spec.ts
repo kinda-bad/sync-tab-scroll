@@ -376,3 +376,28 @@ test('line mode: a line too long for a third of the screen is shown smaller inst
   expect(Number(scales[1])).toBeLessThan(1);
   expect(Number(scales[2])).toBe(1);
 });
+
+for (const scroll of ['constant', 'line'] as const) {
+  test(`${scroll} mode: a split word shows whole, its syllables flush and without the hyphen`, async ({ mount, page }) => {
+    const lines = [[
+      { text: 'dir-', tickPosition: 0 },
+      { text: 'ty', tickPosition: 100 },
+      { text: 'se-', tickPosition: 200 },
+      { text: 'cret', tickPosition: 300 },
+    ]];
+    await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll } });
+    await noTransitions(page);
+    await drive(page, 0);
+    expect(await visibleWords(page)).toEqual(['dir', 'ty', 'se', 'cret']);
+    const gaps = await page.evaluate(() =>
+      [...document.querySelectorAll('.lyrics-word')].map((w) => {
+        const [a, b] = [...w.querySelectorAll('.lyric-syllable')].map((s) => s.getBoundingClientRect());
+        return b.left - a.right;
+      }),
+    );
+    // Flush within a word: no gap and no visible space between syllables.
+    for (const gap of gaps) expect(Math.abs(gap)).toBeLessThanOrEqual(0.5);
+    const words = await page.locator('.lyrics-word').evaluateAll((els) => els.map((e) => e.textContent!.trim()));
+    expect(words).toEqual(['dirty', 'secret']);
+  });
+}

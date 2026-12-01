@@ -13,6 +13,17 @@ export function cleanRawLyricLine(text: string): string {
 }
 
 /**
+ * A tab syllable as shown: without the `-` that marks it as continuing into
+ * the next syllable of the same word (`se-` `cret` reads `se` `cret`), so a
+ * split word reads whole once its syllables sit together (owner request
+ * 2026-11-30). Only for the tab's own syllables; lrclib text keeps its
+ * hyphens.
+ */
+export function syllableDisplayText(text: string): string {
+  return text.replace(/-/g, '');
+}
+
+/**
  * Whether this song's `.lrc` line text is the raw GP lyric line. The
  * pipeline (extract-lyrics) uses the GP line's own text when the raw lyrics
  * have more than one line; otherwise a tab-sourced song's line text comes

@@ -5,6 +5,7 @@ import type { MeasureBoundary } from './lyrics-gap-timing';
 import { get } from 'svelte/store';
 import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
 import { lastIndexAtOrBefore } from './last-index-at-or-before';
+import { syllableDisplayText } from './lyric-line-text';
 import { onChange } from '../preferences/persisted';
 import {
   anyMeasureMarker,
@@ -113,8 +114,8 @@ export function createLyricsOverlay(
   // A word's syllables share a `.lyrics-word` wrapper, so a wrapping line
   // breaks between words, never inside one ("se-" / "cret" on two rows,
   // owner report 2026-11-30). A syllable ending in `-` continues into the
-  // next one on the same line. The wrapper lays its children out with the
-  // track's own gap, so the scrolling modes look the same.
+  // next one on the same line. Its syllables sit flush, with the `-` left
+  // off, so the word reads whole (owner request 2026-11-30).
   const wordOf: HTMLElement[] = [];
   const words: HTMLElement[] = [];
   // Each word's line (all its syllables share one).
@@ -130,7 +131,10 @@ export function createLyricsOverlay(
     }
     const span = document.createElement('span');
     span.className = 'lyric-syllable';
-    span.textContent = syllable.text + ' ';
+    // The space goes after a word's last syllable only, so the word's
+    // text is whole too.
+    const continues = syllable.text.endsWith('-') && lineOf[i + 1] === lineOf[i];
+    span.textContent = syllableDisplayText(syllable.text) + (continues ? '' : ' ');
     word.appendChild(span);
     wordOf.push(word);
     return span;
@@ -239,7 +243,7 @@ export function createLyricsOverlay(
     if (want && !glideBand) {
       glideBand = createHorizontalLyricsBand(
         api,
-        flat.map((syllable) => ({ text: syllable.text, at: syllable.tickPosition })),
+        flat.map((syllable) => ({ text: syllableDisplayText(syllable.text), at: syllable.tickPosition })),
         overlay,
         { unit: 'tick', measures, compressWordlessBars: true },
       );
