@@ -112,10 +112,11 @@ export function createLyricsOverlay(
   track.appendChild(placeholder);
 
   // A word's syllables share a `.lyrics-word` wrapper, so a wrapping line
-  // breaks between words, never inside one ("se-" / "cret" on two rows,
-  // owner report 2026-11-30). A syllable ending in `-` continues into the
-  // next one on the same line. Its syllables sit flush, with the `-` left
-  // off, so the word reads whole (owner request 2026-11-30).
+  // breaks between words, not inside one ("se-" / "cret" on two rows,
+  // owner report 2026-11-30), unless in line mode a word is wider than a
+  // whole row by itself (lyrics.css). A syllable ending in `-` continues
+  // into the next one on the same line. Its syllables sit flush, with the
+  // `-` left off, so the word reads whole (owner request 2026-11-30).
   const wordOf: HTMLElement[] = [];
   const words: HTMLElement[] = [];
   // Each word's line (all its syllables share one).
@@ -305,8 +306,9 @@ export function createLyricsOverlay(
   // moved the tab up and down mid-song. Instead every current-and-next pair
   // is laid out once, and the strip keeps the tallest pair's height for the
   // whole song, so the tab only moves on a resize or a settings change. The
-  // height is capped at a third of the viewport: a line whose pair would go
-  // past it is shown at a smaller size (down to half), the rest unchanged.
+  // height, padding included, is capped at a third of the viewport: a pair
+  // that would go past it has its lines shown smaller, a step at a time,
+  // whichever is wider at the moment (neither below half), the rest unchanged.
   // Measured with the current line all bold, as wide as it gets: the sung
   // syllable is bold, and its extra width must not add a row mid-song.
   const lineScale = new Map<number, number>();
@@ -323,12 +325,19 @@ export function createLyricsOverlay(
   function laidOutWidth(line: number): number {
     return spans.reduce((sum, span, i) => (lineOf[i] === line ? sum + span.getBoundingClientRect().width : sum), 0);
   }
+  // The strip width the last sizing ran at, so the resize handler and
+  // stripObserver (below) don't both size the strip for one width change.
+  let sizedWidth = 0;
   function sizeLineStrip(): void {
+    sizedWidth = overlay.getBoundingClientRect().width;
     track.style.minHeight = '';
     if (scroll !== 'line' || songLines.length === 0 || overlay.style.display === 'none') return;
-    if (overlay.getBoundingClientRect().width === 0) return;
-    // The cap is on the whole strip: the track plus the strip's own padding.
-    const chrome = overlay.getBoundingClientRect().height - track.getBoundingClientRect().height;
+    if (sizedWidth === 0) return;
+    // The cap is on the whole strip: the track plus the strip's own padding
+    // (read from its style: the strip's min-height can add empty space too).
+    const style = getComputedStyle(overlay);
+    const chrome =
+      parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
     const cap = document.documentElement.clientHeight * MAX_STRIP_FRACTION - chrome;
     overlay.classList.add('lyrics-overlay--measuring');
     // The track's height with `line` current (and the placeholder before it,
@@ -366,7 +375,6 @@ export function createLyricsOverlay(
   // Re-sized when the strip's width changes (a rotation, the desktop
   // breakpoint; stripObserver, below) and once the web font has loaded,
   // since either rewraps.
-  let sizedWidth = overlay.getBoundingClientRect().width;
   let destroyed = false;
   void document.fonts?.ready.then(() => {
     if (!destroyed) sizeLineStrip();
@@ -602,10 +610,7 @@ export function createLyricsOverlay(
   // re-sizes line mode's strip, then the reserve follows the strip's height.
   const stripObserver = new ResizeObserver(() => {
     const width = overlay.getBoundingClientRect().width;
-    if (width !== sizedWidth) {
-      sizedWidth = width;
-      sizeLineStrip();
-    }
+    if (width !== sizedWidth) sizeLineStrip();
     applyReserve();
   });
   stripObserver.observe(overlay);

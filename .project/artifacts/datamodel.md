@@ -167,6 +167,7 @@ every `Catalogue`'s metadata is always sent, but a private one's
 |-------|------|-------|
 | instrumentName | string | e.g. "Lead Guitar", "Bass" |
 | trackIndex | number | Index into the track list of `CatalogSong.gpFilePath`'s parsed score — selects which track alphaTab renders/plays for this part. Also the stable identifier `Participant.selectedPart` references for instrument parts; no separate `id` field, since a track's index is already stable per song and a prior `id: String(trackIndex)` field only duplicated it under a different type. No per-density asset variant to store; bars-per-row density is a live alphaTab display setting applied at render time, not baked into the file. Percussion status (`staveProfile` selection, infrastructure.md) is read from the track's own parsed data (alphaTab exposes this natively — `track.isPercussion`) rather than stored here, per constitution Principle V |
+| unused | boolean (optional) | Set by hand in the song's `meta.json` on a part the band doesn't play (owner request 2026-11-30), such as an original guitar part a band member's part replaces. The Song & part picker lists it in a collapsed section at the bottom, Settings › Audio lists it last, and its synth track starts muted until a participant sets its mute themselves (ui.md). Absent means played. Passed through as-is from `meta.json` |
 
 ### PlaybackState
 

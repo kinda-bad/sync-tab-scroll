@@ -281,11 +281,16 @@ export function ensurePlaybackEngine(
     // every later change. Deferred until here since changeTrackMute needs
     // real Track objects that don't exist before scoreLoaded fires. Every
     // participant's instance plays the full mix whichever part it renders,
-    // so this only silences a track locally.
+    // so this only silences a track locally. A part the band doesn't play
+    // (`CatalogPart.unused`) starts muted until this device sets it, read
+    // from the session's parts, the ones Settings › Audio lists, so the two
+    // agree even if `meta.json` changed after the song was picked.
     if (!tracksMuteBound) {
       tracksMuteBound = true;
+      const session = get(clientStore).session;
+      const parts = session?.selectedSong === song.id ? session.availableParts : song.parts;
       for (const track of score.tracks) {
-        const muted = trackMute(song.id, track.index);
+        const muted = trackMute(song.id, track.index, parts);
         if (get(muted)) api.changeTrackMute([track], true);
         engineState.disposers.push(onChange(muted, (m) => api.changeTrackMute([track], m)));
       }
