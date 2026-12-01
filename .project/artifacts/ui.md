@@ -237,7 +237,7 @@ status sits beside the join code, always visible: it's part of the Bar,
 so a top lyrics strip can't hide it (F001) and it never scrolls away.
 There is no "Lobby" heading and no hint above the tab any more: the Lobby
 view body is empty, and the tab (once a part is picked) starts right
-under the hazard strip. Checked in this order:
+under the position strip. Checked in this order:
 
 1. No session loaded yet: "Connecting…"
 2. No song selected: "Pick a song" for the host, "Waiting for a song" for
@@ -441,7 +441,7 @@ width where a side panel still leaves some tab beside it; the
 alternative was the 500px phone threshold `tab-scale.ts` uses):
 
 - **Desktop (≥640px): a side panel** on the right, from just under the
-  hazard strip down to the Bar's real top (`--bar-height-live`), about
+  position strip down to the Bar's real top (`--bar-height-live`), about
   38rem wide, with the section list as a sidebar and the section beside
   it. It leaves the tab visible, since many settings are tuned by
   watching the result (lyrics size, position and scrolling, theme, bars
@@ -1293,7 +1293,7 @@ line a quarter of the way in from the left, across both bands; the sheet
 moves under it smoothly and never jumps (except back to a repeat's start,
 below). infrastructure.md Tab Rendering has the alphaTab settings.
 
-- **Bands**: the view fills the screen between the hazard strip and the
+- **Bands**: the view fills the screen between the position strip and the
   Bar, sized by the Bar's real height (it's taller than its 3.5rem
   minimum), with the same space kept free below the view so the page can
   always scroll it fully into place. Everything else pinned above the Bar
@@ -1418,14 +1418,77 @@ whether or not the participant's alphaTab instance has a visible staff.
 Host controls start/pause/resume/seek via the persistent bar's icon-only
 tape-recorder-style transport controls (play/pause/square — see above); a
 count-in countdown can precede playback start. The host's view exposes
-seek (click-to-position) when paused or stopped (in the Lobby, before
-Start); participants' views don't. While stopped, every participant's
+seek when paused or stopped (in the Lobby, before Start): by clicking
+the tab, by clicking or tapping the position strip (below), or with the
+arrow keys. Participants' views don't. While stopped, every participant's
 cursor parks at the host's chosen position (Default start point, above).
+
+**Arrow keys** (`progress-strip-times-and-seek`, user 2026-11-30;
+`client/src/ui/arrow-seek.ts`, `client/src/playback/arrow-seek-target.ts`).
+For the host, while paused or stopped, Left and Right step by bar, in
+playback order (a repeated bar is stepped through once per pass):
+
+- **Left**, mid-bar: to the start of the current bar. Already at a bar's
+  start: to the start of the previous bar. At the start: wraps to the
+  start of the last bar.
+- **Right**: to the start of the next bar. At the last bar: wraps back to
+  the start.
+- **The markers are the ends.** "The start" is the start marker's bar when
+  one is set, otherwise bar 1; "the last bar" is the bar the early-stop
+  point falls in (the bar before it, when it falls exactly on a bar line),
+  otherwise the song's last bar. The arrows never leave this region. From
+  outside it (after a click there, or once a marker is cleared), Right
+  goes to the start and Left to the last bar.
+- **Shift+Left and Shift+Right** do the same, ignoring both markers.
+- Alt, Ctrl and Meta with an arrow are left to the browser.
+- Holding an arrow repeats: the cursor walks bar by bar and one `seek` goes
+  out when the key is let go (the same 150ms debounce as clicks).
+- The arrows work anywhere on the page, except where they already do
+  something: text and number fields, sliders (but not the position strip,
+  which follows these same rules), selects, lists, menus, radio groups, tab
+  lists and the horizontal view's scrolling band keep their own behavior.
+  They do nothing while a modal or the phone Menu page is open. The desktop
+  Menu panel is not modal, so the arrows still seek with it open.
 
 The Menu control (Lobby View, above) remains in the persistent Bar here
 too, so the View section's theme toggle stays reachable without stopping
 playback — the app's theme control isn't gated to any one view. Leave
 session (in the Menu) is likewise always reachable.
+
+### Position strip
+
+`progress-strip-times-and-seek` (user 2026-11-30;
+`client/src/components/PlaybackStrip.svelte`). The strip pinned to the top
+of the screen (`--strip-height`, brand.md Signature element) shows where the
+song is, once this device has loaded a song: in the Lobby and in Playback
+alike, so the stopped position and the markers show before Start. Before a
+song is loaded (no part picked yet) it shows the readiness fill instead; the
+Lobby status line keeps the "2/3 ready" count either way.
+
+- **Labels**: the current time (`m:ss`) on a chip at the fill's leading
+  edge, moving with it, and the whole song's length at the right edge. The
+  start marker (a tick in the "live" color) and the early-stop point (a
+  tick in the "riot" color), when set, are drawn at their positions with
+  their times. Every time counts from the start of the song, never from a
+  marker.
+- **Times** follow the recording in recording mode (its length, its clock),
+  so the strip matches what is heard; otherwise the synth's. 0:00 is the
+  score's first beat: a recording's lead-in before it isn't counted.
+- **Collisions**: the current time always wins; any other chip it overlaps
+  is hidden while they overlap. Two marker chips that overlap show only the
+  early stop's.
+- **Seeking (host only, paused or stopped)**: hovering shows a ghost line at
+  the nearest beat and a preview chip, "1:23 · bar 12 beat 3", adding
+  "(pass 2)" only for a bar that plays more than once. A click or tap seeks
+  there; a drag shows the preview and seeks on release. A beat is the time
+  signature's bottom note, as the beat widget counts (6/8 has six). The
+  nearest beat is the nearest in time.
+- **Accessibility**: named "Song position". For the host it's a `slider`
+  (focusable, value in seconds, spoken as "1:23 of 4:05, bar 12 beat 1"),
+  marked disabled while playing so its role doesn't change mid-song; the
+  arrow keys above work on it. For everyone else it's a `progressbar` with
+  the same spoken value.
+- Markers are display only here; they're set in Settings › Playback.
 
 ### Explicit Readiness & Start Negotiation
 

@@ -1,7 +1,7 @@
 ---
 name: brand
 status: stable
-last_updated: 2026-11-28
+last_updated: 2026-11-30
 ---
 
 # Brand & Theming
@@ -161,6 +161,24 @@ originally shared a container with. The combined effect — a torn strip of
 caution tape stuck across the top of the screen, with the bottom-pinned nav bar
 as its own separate torn-edge element — is `riot`'s single most
 recognizable, unmistakable pairing.
+
+**Two components, one fill (`progress-strip-times-and-seek`, 2026-11-30).**
+The top strip's two jobs are now two components that share the fill
+classes (`.hazard-stripes led-marquee plain-fill`, `--hazard-fill`), so
+every theme's device below carries over unchanged: `PlaybackStrip.svelte`
+shows song position once this device has loaded a song (Lobby and
+Playback alike, ui.md Position strip), and `HazardBar.svelte` shows
+readiness before that. `Bar.svelte` mounts one or the other in
+`.hazard-wrap`. The strip is `--strip-height` tall (`1.25rem`, tokens.css),
+the one value everything that sits under it (the page's top padding, the
+top lyrics ticker, the Menu side panel, the horizontal view's bands)
+reads. Its labels are monospace `--text-2xs` chips with a solid `--surface`
+background, `--ink` text and a `--border` edge, rather than text blended
+over the stripes, so they read the same on riot's tape, cyberpunk's
+marquee and mono's flat fill. Marker ticks are 2px lines: the start
+marker in `--live`, the early-stop point in `--riot`, each with a 1px
+`--surface` outline so it stays visible over a fill of its own color
+(mono's fill is `--live`).
 
 ### Motion: diverges by theme, not just palette
 
@@ -369,7 +387,8 @@ surface).** Text needs 4.5:1; the accent as a non-text indicator 3:1.
 
 "Ticker" is the lyrics strip's `color-mix(--surface-raised 85%,
 transparent)` over the canvas. `--border` (about 1.8–2.2:1) is decorative
-and not relied on to convey state. The beat cursor runs at full strength
+and not relied on to convey state. The position strip's label chips are `--ink` on
+`--surface` (the first row), in every theme. The beat cursor runs at full strength
 in `mono` (`--cursor-beat-opacity: 1`): at the other themes' 0.6 the light
 mode's green line would drop to 2.6:1 on white. The current-bar wash is deliberately
 faint (well under 3:1): it is supplementary, and a stronger wash muddied
