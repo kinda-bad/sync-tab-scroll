@@ -1216,7 +1216,10 @@ identically regardless of which one they're on:
     one, dimmed and at 70% size, so the singer can read what's coming
     (owner request 2026-11-30); its measure markers show with it, dimmed.
     The last line has none below it. A line wraps only between words,
-    never inside one (a word's syllables stay on one row). **Steady
+    never inside one (a word's syllables stay on one row). A word the tab splits
+    into syllables (`se-` `cret`) shows whole, in every mode and in the
+    horizontal view's band: the syllables sit flush, without the `-`, and
+    the highlight still moves syllable by syllable. **Steady
     height**: the strip keeps one height for the whole song, the tallest
     current-and-next pair's, so the tab beneath a top strip doesn't move
     as lines change; it is recomputed only on a width, viewport-height,
