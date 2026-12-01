@@ -235,3 +235,76 @@ test('in the horizontal view, a click on a bar scrolled into view picks it', asy
   await expect.poll(() => pickResult(page)).toBe(20);
   expect(await seeks(page)).toEqual([]);
 });
+
+// --- Hover highlight (Phase 5): the bar a click would pick, outlined ------
+
+/** Where bar N's highlight should sit on the page: its master bar's visual bounds. */
+function barBox(page: Page, bar: number) {
+  return page.evaluate((index) => {
+    const api = (window as unknown as { __getApi: () => { boundsLookup: { findMasterBarByIndex: (i: number) => { visualBounds: { x: number; y: number; w: number; h: number } } } } }).__getApi();
+    const vb = api.boundsLookup.findMasterBarByIndex(index).visualBounds;
+    const r = document.querySelector('.at-surface')!.getBoundingClientRect();
+    return { x: r.left + vb.x, y: r.top + vb.y, width: vb.w, height: vb.h };
+  }, bar - 1);
+}
+
+async function expectHighlightOn(page: Page, bar: number) {
+  const want = await barBox(page, bar);
+  await expect(page.locator('.pick-hover')).toBeVisible();
+  const got = (await page.locator('.pick-hover').boundingBox())!;
+  expect(Math.abs(got.x - want.x)).toBeLessThan(2);
+  expect(Math.abs(got.y - want.y)).toBeLessThan(2);
+  expect(Math.abs(got.width - want.width)).toBeLessThan(2);
+  expect(Math.abs(got.height - want.height)).toBeLessThan(2);
+}
+
+test('during a pick the bar under the mouse is outlined, following the pointer, and gone when the pick ends', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await pushSession(page, 'host-1', makeSession('host-1'));
+  // No highlight outside a pick.
+  const p2 = await beatPoint(page, 2);
+  await page.mouse.move(p2.x, p2.y);
+  await expect(page.locator('.pick-hover')).toHaveCount(0);
+
+  await page.evaluate(() => (window as unknown as Win).__startMeasurePick('early-stop'));
+  await page.mouse.move(p2.x + 1, p2.y);
+  await expectHighlightOn(page, 2);
+  const p3 = await beatPoint(page, 3);
+  await page.mouse.move(p3.x, p3.y);
+  await expectHighlightOn(page, 3);
+
+  await page.evaluate(() => (window as unknown as Win).__cancelMeasurePick());
+  await expect(page.locator('.pick-hover')).toHaveCount(0);
+  // The listener went with the pick: moving again draws nothing.
+  await page.mouse.move(p2.x, p2.y);
+  await page.waitForTimeout(100);
+  await expect(page.locator('.pick-hover')).toHaveCount(0);
+});
+
+test('touch input gets no hover highlight', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await page.evaluate(() => (window as unknown as Win).__startMeasurePick('early-stop'));
+  const p = await beatPoint(page, 2);
+  await page.evaluate(({ x, y }) => {
+    document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+  }, p);
+  await page.waitForTimeout(100);
+  await expect(page.locator('.pick-hover')).toHaveCount(0);
+});
+
+test('in the horizontal view the highlight follows the scrolled sheet', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await mountReady(mount, page, { gpFilePath: '/long.gp', horizontal: true });
+  await page.waitForSelector('.at-surface svg', { timeout: 20_000 });
+  await page.evaluate(() => {
+    const api = (window as unknown as Win).__getApi();
+    const beat = api.score.tracks[0].staves[0].bars[19].voices[0].beats[0];
+    const b = api.boundsLookup.findBeat(beat)!.visualBounds;
+    const scroller = document.querySelector('.tab-scroll') as HTMLElement;
+    scroller.scrollLeft = b.x - scroller.clientWidth / 2;
+  });
+  await page.evaluate(() => (window as unknown as Win).__startMeasurePick('lobby-cursor'));
+  const p = await beatPoint(page, 20);
+  await page.mouse.move(p.x, p.y);
+  await expectHighlightOn(page, 20);
+});
