@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanRawLyricLine, lyricLineDisplayText } from './lyric-line-text';
+import { cleanRawLyricLine, lyricLineDisplayText, syllableBandItem, syllableDisplayText } from './lyric-line-text';
 
 describe('cleanRawLyricLine', () => {
   it('drops standalone + holds, including a long run of them', () => {
@@ -35,5 +35,43 @@ describe('lyricLineDisplayText', () => {
     // Single-line raw lyrics: the pipeline took line text from lrclib instead.
     expect(lyricLineDisplayText({ lyricsTrackIndex: 0, lyricsRawLine: 'one two three' }, 'ex-girlfriend')).toBe('ex-girlfriend');
     expect(lyricLineDisplayText({ lyricsTrackIndex: 0, lyricsRawLine: undefined }, 'ex-girlfriend')).toBe('ex-girlfriend');
+  });
+});
+
+describe('syllableDisplayText', () => {
+  it('drops the hyphen that continues a word', () => {
+    expect(syllableDisplayText('se-')).toBe('se');
+    expect(syllableDisplayText('cret')).toBe('cret');
+    expect(syllableDisplayText('oh-')).toBe('oh');
+  });
+
+  it('removes only the trailing hyphen, keeping one inside the syllable', () => {
+    expect(syllableDisplayText('uh-oh-')).toBe('uh-oh');
+    expect(syllableDisplayText('uh-oh')).toBe('uh-oh');
+    expect(syllableDisplayText('-cret')).toBe('-cret');
+  });
+
+  it('shows a syllable that is only hyphens as it is, never as nothing', () => {
+    expect(syllableDisplayText('-')).toBe('-');
+    expect(syllableDisplayText('--')).toBe('--');
+  });
+});
+
+describe('syllableBandItem', () => {
+  it('is the syllable\'s shown text at its own tick', () => {
+    expect(syllableBandItem({ text: 'se-', tickPosition: 480 })).toEqual({ text: 'se', at: 480 });
+    expect(syllableBandItem({ text: 'cret', tickPosition: 960 })).toEqual({ text: 'cret', at: 960 });
+    expect(syllableBandItem({ text: '-', tickPosition: 0 })).toEqual({ text: '-', at: 0 });
+  });
+
+  it('works as a map callback', () => {
+    const placed = [
+      { text: 'dir-', tickPosition: 0, pass: 1 },
+      { text: 'ty', tickPosition: 100, pass: 1 },
+    ];
+    expect(placed.map(syllableBandItem)).toEqual([
+      { text: 'dir', at: 0 },
+      { text: 'ty', at: 100 },
+    ]);
   });
 });

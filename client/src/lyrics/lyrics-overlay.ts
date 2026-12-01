@@ -5,6 +5,7 @@ import type { MeasureBoundary } from './lyrics-gap-timing';
 import { get } from 'svelte/store';
 import { createHorizontalLyricsBand } from './horizontal-lyrics-band';
 import { lastIndexAtOrBefore } from './last-index-at-or-before';
+import { syllableBandItem, syllableDisplayText } from './lyric-line-text';
 import { onChange } from '../preferences/persisted';
 import {
   anyMeasureMarker,
@@ -114,15 +115,20 @@ export function createLyricsOverlay(
   // breaks between words, not inside one ("se-" / "cret" on two rows,
   // owner report 2026-11-30), unless in line mode a word is wider than a
   // whole row by itself (lyrics.css). A syllable ending in `-` continues
-  // into the next one on the same line. The wrapper lays its children out
-  // with the track's own gap, so the scrolling modes look the same.
+  // into the next one on the same line. Its syllables sit flush, with the
+  // `-` left off, so the word reads whole (owner request 2026-11-30).
   const wordOf: HTMLElement[] = [];
   const words: HTMLElement[] = [];
   // Each word's line (all its syllables share one).
   const wordLine: number[] = [];
   let word: HTMLElement | null = null;
+  // Whether syllable `i` continues into the next syllable, as one word:
+  // it carries a continuation `-` (one syllableDisplayText drops, so not a
+  // standalone `-`) and the next syllable is on the same line.
+  const continuesWord = (i: number): boolean =>
+    i >= 0 && syllableDisplayText(flat[i].text) !== flat[i].text && lineOf[i + 1] === lineOf[i];
   const spans: HTMLSpanElement[] = flat.map((syllable, i) => {
-    if (!word || lineOf[i] !== lineOf[i - 1] || !flat[i - 1].text.endsWith('-')) {
+    if (!word || !continuesWord(i - 1)) {
       word = document.createElement('span');
       word.className = 'lyrics-word';
       track.appendChild(word);
@@ -131,7 +137,9 @@ export function createLyricsOverlay(
     }
     const span = document.createElement('span');
     span.className = 'lyric-syllable';
-    span.textContent = syllable.text + ' ';
+    // The space goes after a word's last syllable only, so the word's
+    // text is whole too.
+    span.textContent = syllableDisplayText(syllable.text) + (continuesWord(i) ? '' : ' ');
     word.appendChild(span);
     wordOf.push(word);
     return span;
@@ -240,7 +248,7 @@ export function createLyricsOverlay(
     if (want && !glideBand) {
       glideBand = createHorizontalLyricsBand(
         api,
-        flat.map((syllable) => ({ text: syllable.text, at: syllable.tickPosition })),
+        flat.map(syllableBandItem),
         overlay,
         { unit: 'tick', measures, compressWordlessBars: true },
       );

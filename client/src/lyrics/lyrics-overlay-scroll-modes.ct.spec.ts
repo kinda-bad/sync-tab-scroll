@@ -377,6 +377,68 @@ test('line mode: a line too long for a third of the screen is shown smaller inst
   expect(Number(scales[2])).toBe(1);
 });
 
+for (const scroll of ['constant', 'edge', 'line'] as const) {
+  test(`${scroll} mode: a split word shows whole, its syllables flush and without the hyphen`, async ({ mount, page }) => {
+    const lines = [[
+      { text: 'dir-', tickPosition: 0 },
+      { text: 'ty', tickPosition: 100 },
+      { text: 'se-', tickPosition: 200 },
+      { text: 'cret', tickPosition: 300 },
+    ]];
+    await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll } });
+    await noTransitions(page);
+    await drive(page, 0);
+    expect(await visibleWords(page)).toEqual(['dir', 'ty', 'se', 'cret']);
+    const gaps = await page.evaluate(() =>
+      [...document.querySelectorAll('.lyrics-word')].map((w) => {
+        const [a, b] = [...w.querySelectorAll('.lyric-syllable')].map((s) => s.getBoundingClientRect());
+        return b.left - a.right;
+      }),
+    );
+    // Flush within a word: no gap and no visible space between syllables.
+    for (const gap of gaps) expect(Math.abs(gap)).toBeLessThanOrEqual(0.5);
+    const words = await page.locator('.lyrics-word').evaluateAll((els) => els.map((e) => e.textContent!.trim()));
+    expect(words).toEqual(['dirty', 'secret']);
+  });
+}
+
+test('glide mode: the band shows a split word\'s syllables without the hyphen', async ({ mount, page }) => {
+  const lines = [[
+    { text: 'dir-', tickPosition: 0 },
+    { text: 'ty', tickPosition: 100 },
+    { text: 'se-', tickPosition: 200 },
+    { text: 'cret', tickPosition: 300 },
+  ]];
+  await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'glide' } });
+  const items = await page.locator('.hview-lyrics-item').evaluateAll((els) => els.map((e) => e.textContent));
+  expect(items).toEqual(['dir', 'ty', 'se', 'cret']);
+});
+
+for (const scroll of ['constant', 'edge', 'line'] as const) {
+  test(`${scroll} mode: a syllable ending in a hyphen at the end of its line, or of the song, still ends its word`, async ({ mount, page }) => {
+    // "oh-" ends the first line and "la-" ends the song: neither has a
+    // next syllable on its own line to continue into.
+    const lines = [
+      [
+        { text: 'se-', tickPosition: 0 },
+        { text: 'cret', tickPosition: 100 },
+        { text: 'oh-', tickPosition: 200 },
+      ],
+      [
+        { text: 'la', tickPosition: 300 },
+        { text: 'la-', tickPosition: 400 },
+      ],
+    ];
+    await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll } });
+    const words = await page
+      .locator('.lyrics-word')
+      .evaluateAll((els) => els.map((w) => [...w.querySelectorAll('.lyric-syllable')].map((s) => s.textContent)));
+    // The hyphen is left off, the trailing space kept, and the next line's
+    // first syllable starts a word of its own.
+    expect(words).toEqual([['se', 'cret '], ['oh '], ['la '], ['la ']]);
+  });
+}
+
 test('line mode: a word wider than a whole row breaks between its syllables instead of being clipped', async ({ mount, page }) => {
   await page.setViewportSize({ width: 360, height: 700 });
   // One word of twelve syllables, far wider than the strip at the Huge size.
@@ -415,7 +477,7 @@ test('line mode: a bar line on a word\'s second syllable sits inside the word, a
   await mount(LyricsOverlayHarness, { props: { lines, measures, scroll: 'line' } });
   await page.evaluate(() => (window as unknown as { __setMeasureMarkersVisible: (v: boolean) => void }).__setMeasureMarkersVisible(true));
   await drive(page, 0);
-  // The first bar's marker is inside "sy0- lab0", between its syllables.
+  // The first bar's marker is inside "sy0lab0", between its syllables.
   const placement = await page.evaluate(() => {
     const marker = document.querySelector('.lyrics-measure-marker')!;
     return {
@@ -424,7 +486,19 @@ test('line mode: a bar line on a word\'s second syllable sits inside the word, a
       after: marker.nextElementSibling?.textContent?.trim(),
     };
   });
-  expect(placement).toEqual({ inWord: true, before: 'sy0-', after: 'lab0' });
+  expect(placement).toEqual({ inWord: true, before: 'sy0', after: 'lab0' });
+  // The bar line keeps clear of the letters on both sides.
+  const clearance = await page.evaluate(() => {
+    const marker = document.querySelector('.lyrics-word > .lyrics-measure-marker')!;
+    const line = marker.querySelector('.lyrics-measure-marker-line')!.getBoundingClientRect();
+    const fontPx = parseFloat(getComputedStyle(marker).fontSize);
+    return {
+      before: (line.left - marker.previousElementSibling!.getBoundingClientRect().right) / fontPx,
+      after: (marker.nextElementSibling!.getBoundingClientRect().left - line.right) / fontPx,
+    };
+  });
+  expect(clearance.before).toBeGreaterThanOrEqual(0.2);
+  expect(clearance.after).toBeGreaterThanOrEqual(0.2);
   expect(await visibleRows(page)).toBeGreaterThan(1);
   // No bar number overlaps a syllable, on any row.
   const overlaps = await page.evaluate(() => {
@@ -480,4 +554,17 @@ test('a destroyed overlay stops writing to the page', async ({ mount, page }) =>
     reserve: (document.querySelector('[data-testid="engine-containers-stub"]') as HTMLElement).style.getPropertyValue('--lyrics-strip-bottom-reserve'),
   }));
   expect(after).toEqual({ minHeight: '1234px', containerHeight: '', reserve: '' });
+});
+
+test('a standalone hyphen syllable is its own word, not joined to the next one', async ({ mount, page }) => {
+  const lines = [[
+    { text: 'oh', tickPosition: 0 },
+    { text: '-', tickPosition: 100 },
+    { text: 'love', tickPosition: 200 },
+  ]];
+  await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'constant' } });
+  const words = await page
+    .locator('.lyrics-word')
+    .evaluateAll((els) => els.map((w) => [...w.querySelectorAll('.lyric-syllable')].map((s) => s.textContent)));
+  expect(words).toEqual([['oh '], ['- '], ['love ']]);
 });

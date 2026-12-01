@@ -1289,7 +1289,14 @@ identically regardless of which one they're on:
     The last line has none below it. A line wraps only between words,
     never inside one (a word's syllables stay on one row), unless a word
     is wider than a whole row by itself: then it breaks between its
-    syllables rather than being cut off at the strip's edges. **Steady
+    syllables rather than being cut off at the strip's edges. A word the
+    tab splits into syllables (`se-` `cret`) shows without the `-`, in
+    every mode and in the horizontal view's band, and the highlight still
+    moves syllable by syllable. In the step-by-step modes (`constant`,
+    `edge`, `line`) the syllables also sit flush, so the word reads
+    whole. In Smooth and the horizontal view's band each syllable keeps
+    its own sung position, so a split word can show with gaps between
+    its pieces. **Steady
     height**: the strip keeps one height for the whole song, the tallest
     current-and-next pair's, so the tab beneath a top strip doesn't move
     as lines change; it is recomputed only on a width, viewport-height,

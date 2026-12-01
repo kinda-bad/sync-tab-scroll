@@ -149,11 +149,25 @@
   opacity: 0.45;
 }
 /* A word's syllables (lyrics-overlay.ts) stay on one row: the track wraps
-   between words only. Same gap as the track, so spacing is unchanged. */
+   between words only. Its syllables sit flush, so a split word reads whole
+   (the `-` is left off, lyric-line-text.ts syllableDisplayText). */
 .lyrics-word {
   display: inline-flex;
   white-space: nowrap;
-  gap: inherit;
+  gap: 0;
+}
+/* A bar line that falls inside a word (on its second or later syllable)
+   keeps the track's spacing on both sides, so the line doesn't touch the
+   letters. On the line itself, not the marker: with only bar numbers
+   shown (the line hidden) the word stays flush. */
+.lyrics-word > .lyrics-measure-marker > .lyrics-measure-marker-line {
+  margin-inline: 0.25em;
+}
+/* ...and its number moves with the line (0.25em of the marker's font
+   size, in the number's own 0.55em), so it starts just right of the line
+   as it does outside a word. */
+.lyrics-word > .lyrics-measure-marker > .lyrics-measure-marker-number {
+  margin-left: calc(0.25em / 0.55);
 }
 /* ...unless, in whole-line mode, a word is wider than a whole row by
    itself (a long word at the Huge size on a phone): then it breaks between
