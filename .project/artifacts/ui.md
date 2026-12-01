@@ -1220,7 +1220,7 @@ identically regardless of which one they're on:
     strip, as above — a break is when the reader's eyes are free. A
     resize, a font-size, position, marker or anchor change re-anchors
     the current syllable at once. **One line at a time** (`line`): the
-    strip shows only the current lyric line, using the song's own line
+    strip shows the current lyric line and the next one below it, using the song's own line
     breaks (`CatalogSong.lyricLineBreaks`, regrouped after repeats are
     unrolled, so a repeated line is shown again on each pass; a per-pass
     lyric line's words form their own lines, split at that line's own
@@ -1229,10 +1229,26 @@ identically regardless of which one they're on:
     Left anchor — and the highlight moves through it. The next line
     replaces it when its first syllable starts, or earlier, on entering
     an empty bar, so the words after a break show during the break. A
-    line too long for one row **wraps** onto more rows (the strip grows;
-    the top position's reserved space follows its real height). Before
-    the first syllable it shows the placeholder followed by the first
-    line.
+    line too long for one row **wraps** onto more rows. The
+    **next line** shows too, starting on its own row below the current
+    one, dimmed and at 70% size, so the singer can read what's coming
+    (owner request 2026-11-30); its measure markers show with it, dimmed.
+    The last line has none below it. A line wraps only between words,
+    never inside one (a word's syllables stay on one row), unless a word
+    is wider than a whole row by itself: then it breaks between its
+    syllables rather than being cut off at the strip's edges. **Steady
+    height**: the strip keeps one height for the whole song, the tallest
+    current-and-next pair's, so the tab beneath a top strip doesn't move
+    as lines change; it is recomputed only on a width, viewport-height,
+    font-size, marker or scroll-style change (and once the web font
+    loads). That height, padding included, is capped at a third of the
+    viewport: a pair that would exceed it shows its lines smaller, a step
+    at a time, each step shrinking whichever line of the pair is wider at
+    that moment (neither below half size), the other lines unchanged. It
+    is measured with the current line all bold, so the sung (bold)
+    syllable never adds a row. Each row carries its own bar-number rail,
+    sized with its text. Before the first syllable the strip shows the placeholder followed by
+    the first line, with the second below.
   - **Unchanged in every mode**: bar-line highlight clearing, the current
     bar's marker style, and the placeholder's one-way hiding. In line
     mode a measure marker shows with the line of the syllable it sits
