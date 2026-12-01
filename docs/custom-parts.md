@@ -9,10 +9,11 @@ This page is the procedure for adding and editing one, written so a person
 or a coding agent can follow it. Agents are expected to do the editing,
 directly in the tab's XML, from the player's description of what they play.
 
-The app doesn't do anything special with custom parts yet: they show up in
-the Song & part picker as an ordinary part. Grouping them, the **Custom**
-badge, collapsing the original parts and muting them by default are planned
-in `.project/features/custom-parts-and-part-grouping.md`.
+A custom part shows up in the Song & part picker as an ordinary part. The
+original parts it replaces can be marked `unused` (step 4), which collapses
+them in the picker and mutes them by default. Grouping custom parts and the
+**Custom** badge are planned in
+`.project/features/custom-parts-and-part-grouping.md`.
 
 ## The rules
 
@@ -120,7 +121,21 @@ in:
 - `role`: `guitar`, `bass`, `vocals`, `drums` or `other`.
 
 If `meta.json` has a `trackNames` list, append the same name to it. Leave
-every other field alone. Don't add custom parts to this repo's
+every other field alone, except `unused` (below).
+
+**Mark the parts the band won't play** with `"unused": true` on their
+`parts` entries, for example the original parts a custom part replaces:
+
+```json
+{ "instrumentName": "Johnny Hickman (Lead Guitar)", "trackIndex": 0, "unused": true }
+```
+
+The picker then lists them in a collapsed "Not played by the band" section
+at the bottom, and Settings › Audio lists them last and starts them muted,
+so the synth sounds like the band's arrangement. Each player can still
+pick, mute or unmute any of them. Keep them in `parts` rather than deleting
+their entries: a track that isn't in `parts` still plays, and nobody can
+mute it. Don't add custom parts to this repo's
 `docs/catalog-part-names.json`: this repo is public, and that list is for
 original parts.
 
@@ -210,8 +225,8 @@ part changed:
 ## Things that undo a custom part
 
 - **Re-running `extract-lyrics` on the song.** The pipeline rebuilds
-  `parts` from the `.gp` and today keeps only each part's name, so `custom`
-  and `role` are dropped, and in a `meta.json` with no `trackNames`, the
+  `parts` from the `.gp` and today keeps only each part's name, so `custom`,
+  `role` and `unused` are dropped, and in a `meta.json` with no `trackNames`, the
   changed track count also resets hand-set part names. Until the pipeline
   keeps these fields (planned), don't re-run it on a song with custom parts;
   if it has to be re-run, restore the dropped fields from git afterwards.

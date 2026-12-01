@@ -89,7 +89,7 @@
     {:else if $lyricsTickerScroll === 'edge'}
       The strip holds still and turns a page when the words reach its edge.
     {:else}
-      Shows one lyric line at a time, and switches when the next line starts.
+      Shows the current lyric line with the next one below it, and switches when the next line starts.
     {/if}
   </p>
 

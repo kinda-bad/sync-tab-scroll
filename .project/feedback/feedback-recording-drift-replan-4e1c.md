@@ -1,6 +1,7 @@
 ---
 status: planned
 created: 2026-07-19
+plan: plan-recording-drift-foundation-2026-07-20-9ca3.md   # F002–F007; F001 via plan-tempo-stable-drift-threshold-2026-07-20-5d9f.md
 ---
 
 # Feedback

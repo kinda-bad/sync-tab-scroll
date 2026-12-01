@@ -44,6 +44,10 @@ the current 12 songs.
 
 ## Options
 
+These were written before the decisions above. Option 2's "back up the old
+file" and "(add a backup)" predate the no-backup decision: a replaced
+recording is not kept.
+
 1. **Git LFS in the catalog repo.** Members push `recording.mp3` like any
    other file; the catalog sync follows LFS pointers and downloads the
    audio with the same read-only token (GitHub's LFS batch API). One
@@ -64,8 +68,9 @@ the current 12 songs.
 
 ## To decide
 
-Settled in the plan: refuse a variable-bitrate file with the command to fix
-it (no ffmpeg in the image), and owners only (user, 2026-11-30).
+Nothing open. Settled in the plan: refuse a variable-bitrate file with the
+command to fix it (no ffmpeg in the image), and owners only, not members
+too (user, 2026-11-30); the slug's "for members" predates that.
 
 Related: `catalog-sync-from-github`, `docs/adding-songs.md` (steps 7 and
 10), `sync-tabs-to-real-audio`.

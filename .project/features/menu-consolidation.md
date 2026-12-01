@@ -2,8 +2,9 @@
 slug: menu-consolidation
 status: implemented
 logged: 2026-11-28
-plan: null      # built directly 2026-11-28 on feat/menu-consolidation, no plan file
 ---
+
+Built directly 2026-11-28 on `feat/menu-consolidation`, with no plan file.
 
 Fewer buttons in the Bar (user, 2026-11-28: "i wanna try to have fewer
 buttons in the main menu overlay"). Today the Bar holds Song & part, the

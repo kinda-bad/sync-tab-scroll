@@ -1,6 +1,7 @@
 ---
 status: planned
 created: 2026-07-20
+plan: plan-c75f-2026-07-23-5638.md
 ---
 
 # Feedback

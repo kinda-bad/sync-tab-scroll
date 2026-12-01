@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { menuMustClose, songPartAutoOpens, songPartOpenPauses } from './overlay-rules';
+import { menuMustClose, songPartAutoOpens, songPartDismissalScope, songPartOpenPauses } from './overlay-rules';
 
 describe('songPartAutoOpens', () => {
   it('opens in the Lobby while the song or this participant part is missing', () => {
@@ -29,5 +29,19 @@ describe('menuMustClose', () => {
     expect(menuMustClose({ showBar: true, startConfirmationOpen: true, hostStartPendingOpen: false })).toBe(true);
     expect(menuMustClose({ showBar: true, startConfirmationOpen: false, hostStartPendingOpen: true })).toBe(true);
     expect(menuMustClose({ showBar: true, startConfirmationOpen: false, hostStartPendingOpen: false })).toBe(false);
+  });
+});
+
+describe('songPartDismissalScope', () => {
+  it('ties a dismissal to the current song in the current session', () => {
+    const a = songPartDismissalScope({ sessionCode: 'ABCD', selectedSong: 'song-a' });
+    expect(songPartDismissalScope({ sessionCode: 'ABCD', selectedSong: 'song-a' })).toBe(a);
+    expect(songPartDismissalScope({ sessionCode: 'ABCD', selectedSong: 'song-b' })).not.toBe(a);
+    expect(songPartDismissalScope({ sessionCode: 'ABCD', selectedSong: null })).not.toBe(a);
+    expect(songPartDismissalScope({ sessionCode: 'WXYZ', selectedSong: 'song-a' })).not.toBe(a);
+  });
+
+  it('has no scope without a session', () => {
+    expect(songPartDismissalScope({ sessionCode: null, selectedSong: null })).toBeNull();
   });
 });

@@ -10,12 +10,25 @@ import type { ViewState } from '../session/store';
  * Song & part selection lives in a modal (ui.md Lobby View), auto-opened
  * whenever the song or this participant's part is missing — in the Lobby
  * only: once playback starts every participant necessarily has a part.
- * App.svelte opens it once per song while this holds, and never again
- * after the user dismisses it until they reopen it from the Bar, so no
+ * App.svelte opens it once per song while this holds; once the user
+ * dismisses it, it stays closed until they reopen it from the Bar, so no
  * modal permanently traps the user (a Bar control must stay reachable).
+ * A dismissal holds only for the song it was made on
+ * (songPartDismissalScope below).
  */
 export function songPartAutoOpens({ view, selectedSong, hasPart }: { view: ViewState; selectedSong: string | null; hasPart: boolean }): boolean {
   return view === 'lobby' && (!selectedSong || !hasPart);
+}
+
+/**
+ * What a Song & part dismissal applies to: the current song in the current
+ * session. When the host changes song (which clears everyone's part) or the
+ * participant ends up in another session, the scope changes and the picker
+ * may open by itself again. `null` with no session (Landing), where App.svelte
+ * forgets the dismissal, so rejoining even the same code starts fresh.
+ */
+export function songPartDismissalScope({ sessionCode, selectedSong }: { sessionCode: string | null; selectedSong: string | null }): string | null {
+  return sessionCode === null ? null : `${sessionCode}/${selectedSong ?? ''}`;
 }
 
 /**

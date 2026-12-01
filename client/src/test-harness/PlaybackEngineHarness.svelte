@@ -7,7 +7,7 @@
   import { barTickMap } from '../playback/bar-tick';
   import { cancelMeasurePick, measurePick, startMeasurePick, type MeasurePickTarget } from '../playback/measure-pick';
   import { get } from 'svelte/store';
-  import type { CatalogSong } from '@sync-tab-scroll/shared';
+  import type { CatalogPart, CatalogSong, Session } from '@sync-tab-scroll/shared';
   import type { WsClient } from '../session/ws-client';
 
   export let gpFilePath: string;
@@ -31,6 +31,10 @@
   // the one-line layout inside the same band structure App.svelte uses.
   export let horizontal = false;
   export let barsPerRow: number | null = null;
+  // Lets a CT test put the harness's song in a session whose parts differ
+  // from the song's own (the engine reads the default mute from the
+  // session's parts when the session has this song selected).
+  export let sessionParts: CatalogPart[] | null = null;
 
   let tabContainer: HTMLDivElement;
   let overlayContainer: HTMLDivElement;
@@ -80,7 +84,7 @@
     // real "mute this part" preference for the harness's song, which the
     // engine follows.
     (window as unknown as { __setTrackMute: (trackIndex: number, muted: boolean) => void }).__setTrackMute = (trackIndex, muted) =>
-      trackMute('creep', trackIndex).set(muted);
+      trackMute('creep', trackIndex, []).set(muted);
 
     const song: CatalogSong = {
       id: 'creep',
@@ -100,6 +104,27 @@
       syncPoints: null,
       ...songOverrides,
     };
+
+    if (sessionParts) {
+      const session: Session = {
+        code: 'ABCD',
+        selectedSong: song.id,
+        availableParts: sessionParts,
+        participants: [],
+        hostId: 'host-1',
+        playbackState: { status: 'paused', tickPosition: 0, bpm: 120, serverTimestamp: Date.now() },
+        countInEnabled: false,
+        lobbyCursorTick: null,
+        spotlightMode: false,
+        playbackSource: 'synth',
+        pendingHostRequest: null,
+        unlockedCatalogueIds: [],
+        hostBarsPerRow: null,
+        earlyStopTick: null,
+        startMarkerBar: null,
+      };
+      clientStore.update((s) => ({ ...s, session }));
+    }
 
     ensurePlaybackEngine({ tabContainer, overlayContainer, fullLyricsEl, tabScrollEl }, wsClient, song, trackIndex, isLyricsPart, 'synth', barsPerRow, horizontal);
 

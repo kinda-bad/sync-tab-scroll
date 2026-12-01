@@ -1,5 +1,5 @@
 ---
-status: open
+status: planned      # done directly (#72–#83 and audit/* branches), no plan file
 created: 2026-11-28
 plan: null
 ---
@@ -312,3 +312,21 @@ Ordering (owner direction, 2026-11-28): land the constitution amendments
   Done (branch fix/validate-catalogue-json): `parseCatalogueRecord` in the
   pipeline validates the record. The loader and key rotation both use it, and
   the loader skips and logs a bad record. Both prod records pass (checked).
+
+## Closed 2026-11-30
+
+Every item above was fixed and merged, mostly in #72–#83, so this file is
+closed without a plan file of its own. Small leftovers, still open:
+
+- `catalog-static.ts` and `client-static.ts` call `existsSync`/`statSync`
+  synchronously on every request.
+- The `extract-lyrics` CLI still parses the artist from the filename
+  (F038 fixed only the upload route).
+
+User decisions still open:
+
+- **Song-id 409 leak** (F036): the upload's 409 reveals that a slug exists,
+  even in a locked catalogue. Catalogue-scoped ids would avoid it.
+- **Modal focus trap** (F005): `Modal.svelte` opens with `show()` and has
+  no focus trap and no `aria-modal`.
+- **Legacy Svelte syntax** (F040): whether to convert what's left to runes.

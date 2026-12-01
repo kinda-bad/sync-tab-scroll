@@ -1,7 +1,7 @@
 ---
 name: ui
 status: stable
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 diagram_type: graph TD
 render_section: UI
 diagram_status: stale
@@ -270,11 +270,15 @@ state for something this low-stakes.
 
 Song and part selection happens in a modal, not inline in the Lobby body
 — opened via a "Song & part" control in the persistent nav bar, and
-opened **automatically once** whenever the current participant has no song
+opened **automatically** whenever the current participant has no song
 selected for the session or no part selected for themselves. The modal is
 always **dismissible** (× / backdrop click / Escape); once dismissed it
 stays closed until reopened via the "Song & part" nav control, even while
-song or part is still unset. Rationale: a persistent Bar control (Sign out,
+song or part is still unset — but only for the current song in the current
+session. It opens by itself again after the host changes the song (or
+picks the first one, if it was dismissed before any song was chosen), and
+after Leave or being removed and then joining a session again, the same
+one included. Rationale: a persistent Bar control (Sign out,
 Leave) must stay reachable, so no modal may permanently trap the user —
 dismissing the picker always reveals the Bar beneath it. Inside it: host
 picks a song from the catalog (name + artist per entry, delivered once
@@ -326,6 +330,13 @@ the whole row (plus a check mark, so color isn't the only cue), is marked
 2026-11-27: "highlight the whole row and make it not clickable"). This
 includes the Lyrics row; when the song has no `.lrc`, it is a disabled
 button.
+
+**Parts the band doesn't play** (`CatalogPart.unused`, owner request
+2026-11-30): the "Your part" list shows the parts the band plays, then
+Lyrics. Unused parts follow in a collapsed section, "Not played by the
+band (n)" (a native `<details>`, dimmed rows, same chevron toggle as a
+catalogue heading), which starts open only when your own selected part is
+one of them. A song with no unused part shows no such section.
 
 **Catalog list layout** (feedback song-catalog-picker-unwieldy-7c3e
 F001–F003):
@@ -974,8 +985,13 @@ The tabs in detail:
     changing either retires the old key, first writing the other
     setting's migrated value into its own key.
   - **Tracks**: personal per-part mute controls, visible to **every**
-    participant (not host-gated), each part on its own row rather than
-    sharing one flex-wrapped row of buttons. **Each part row is exactly one
+    participant (not host-gated). Parts the band doesn't play
+    (`CatalogPart.unused`) are listed last, under a "Not played by the
+    band (muted at first)" note, and **start muted**: a part's mute
+    preference defaults to on when it is unused, so it applies only until
+    this device mutes or unmutes it (preferences.ts `mutedByDefault`; the
+    engine applies the same default to its synth track). Each part is on
+    its own row rather than sharing one flex-wrapped row of buttons. **Each part row is exactly one
     line** (`TrackRow.svelte`; feedback settings-tracks-rows F001/F002),
     listing every part in `Session.availableParts` rendered through the
     part-name display rule (Lobby View, above — instrument prominent,
@@ -1257,7 +1273,7 @@ identically regardless of which one they're on:
     strip, as above — a break is when the reader's eyes are free. A
     resize, a font-size, position, marker or anchor change re-anchors
     the current syllable at once. **One line at a time** (`line`): the
-    strip shows only the current lyric line, using the song's own line
+    strip shows the current lyric line and the next one below it, using the song's own line
     breaks (`CatalogSong.lyricLineBreaks`, regrouped after repeats are
     unrolled, so a repeated line is shown again on each pass; a per-pass
     lyric line's words form their own lines, split at that line's own
@@ -1266,10 +1282,26 @@ identically regardless of which one they're on:
     Left anchor — and the highlight moves through it. The next line
     replaces it when its first syllable starts, or earlier, on entering
     an empty bar, so the words after a break show during the break. A
-    line too long for one row **wraps** onto more rows (the strip grows;
-    the top position's reserved space follows its real height). Before
-    the first syllable it shows the placeholder followed by the first
-    line.
+    line too long for one row **wraps** onto more rows. The
+    **next line** shows too, starting on its own row below the current
+    one, dimmed and at 70% size, so the singer can read what's coming
+    (owner request 2026-11-30); its measure markers show with it, dimmed.
+    The last line has none below it. A line wraps only between words,
+    never inside one (a word's syllables stay on one row), unless a word
+    is wider than a whole row by itself: then it breaks between its
+    syllables rather than being cut off at the strip's edges. **Steady
+    height**: the strip keeps one height for the whole song, the tallest
+    current-and-next pair's, so the tab beneath a top strip doesn't move
+    as lines change; it is recomputed only on a width, viewport-height,
+    font-size, marker or scroll-style change (and once the web font
+    loads). That height, padding included, is capped at a third of the
+    viewport: a pair that would exceed it shows its lines smaller, a step
+    at a time, each step shrinking whichever line of the pair is wider at
+    that moment (neither below half size), the other lines unchanged. It
+    is measured with the current line all bold, so the sung (bold)
+    syllable never adds a row. Each row carries its own bar-number rail,
+    sized with its text. Before the first syllable the strip shows the placeholder followed by
+    the first line, with the second below.
   - **Unchanged in every mode**: bar-line highlight clearing, the current
     bar's marker style, and the placeholder's one-way hiding. In line
     mode a measure marker shows with the line of the syllable it sits

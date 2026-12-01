@@ -2166,3 +2166,44 @@ sha256 after:
     435cfd95df42df2940852cde599b1fa4e47bde39e2777784025b911165ed423d  My Chemical Romance-Teenagers-06-02-2026.gp
     c01437b851724be812011e38155e4a3932d122049216aa9e98b1ad77ab46dea9  meta.json
     bed6749f1a595b3812a072b9b481d336a0b2778177a0f84006bc8cd751876880  lyrics.lrc
+
+## Line breaks on sentence starts — 1979 and Time Is Running Out `meta.json` `lyricLineBreaks` and `lyrics.lrc` (2026-11-30)
+
+**Report.** Line mode showed lines breaking at odd places: a line ended on the
+first word of the next sentence, so that word showed (and highlighted) on the
+wrong line.
+
+**Cause.** Both songs' raw lyric lines are single lines, so `extract-lyrics`
+maps lrclib's line boundaries onto the syllables by nearest tick
+(`alignLinesByTimestamp`), as for Brain Stew above. Where a sentence's first
+word is sung right after the last word of the one before, it landed on the
+earlier line.
+
+**Fix.** Each line now starts on the first word of its lrclib line. The line
+count and the syllable total stay the same, so `rebuild-lrc.ts` rebuilt
+`lyrics.lrc` from the current line texts; only the times of the moved lines
+change. **The `.gp` is untouched.**
+
+- `kinda-bad-ii/smashing-pumpkins-1979` (on top of the bars-45 patch above):
+  `lyricLineBreaks` becomes
+  `[7,7,9,5,7,9,12,12,10,15,9,9,10,12,12,4,7,7,6,5,6,7,7,9,11,12,10,15,9,8]`
+  (was `[8,7,10,4,7,9,12,12,9,15,…]`, the rest unchanged; sum 268). Lines
+  2–9 each started one word late (line 4 two words).
+- `kinda-bad/muse-time-is-running-out`: `lyricLineBreaks` becomes
+  `[10,11,11,11,7,8,3,7,7,7,7,7,7,7,10,11,11,11,8,3,7,7,7,6,7,7,7,6,8,8,9,9,3,7,7,7,6,7,7,7,6,8,8,8]`
+  (was `[11,10,11,11,7,8,3,7,8,6,7,7,7,8,9,11,11,11,8,4,7,6,7,6,7,7,7,6,8,9,8,9,3,7,7,7,6,7,7,7,6,8,7,9]`;
+  sum 333). Lines 2, 10, 15, 21, 22 and 31 each started one word late, and line 44 one word early.
+
+*Reapplying*, from the repo root, for each song with `d=catalog/<its path above>`
+(e.g. `d=catalog/kinda-bad-ii/smashing-pumpkins-1979`) and `B` set to its breaks:
+
+```sh
+jq --argjson b "$B" '.lyricLineBreaks = $b' "$d/meta.json" > "$d/meta.json.tmp" && mv "$d/meta.json.tmp" "$d/meta.json"
+(cd packages/pipeline && npx tsx ../../tools/catalog-patches/rebuild-lrc.ts "$PWD/../../$d" - "$PWD/../../$d/lyrics.lrc.new") \
+  && mv "$d/lyrics.lrc.new" "$d/lyrics.lrc"
+```
+
+*Check.* Rebuilding each song's displayed lines from the raw line and the new
+breaks: every line starts on its lrclib line's first word. `rebuild-lrc.ts`
+wrote 30 lines / 268 syllables (1979) and 44 lines / 333 syllables (Time Is
+Running Out), matching the dispatched counts.

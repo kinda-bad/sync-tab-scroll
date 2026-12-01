@@ -484,3 +484,53 @@ for (const width of [360, 390]) {
     });
   });
 }
+
+// Parts the band doesn't play (CatalogPart.unused, owner request 2026-11-30)
+// sit in a collapsed section below the rest and Lyrics.
+function unusedSession(selectedPart: number | null = null): Session {
+  const session = baseSession({
+    selectedSong: 'creep',
+    availableParts: [
+      { trackIndex: 0, instrumentName: 'Original Lead', unused: true },
+      { trackIndex: 1, instrumentName: 'Bass' },
+      { trackIndex: 2, instrumentName: 'Original Rhythm', unused: true },
+      { trackIndex: 3, instrumentName: 'Bill (Guitar)' },
+    ],
+  });
+  session.participants[1].selectedPart = selectedPart;
+  return session;
+}
+
+test('unused parts are listed last, in a collapsed "Not played by the band" section', async ({ mount }) => {
+  const component = await mount(SongPartModalHarness, {
+    props: { session: unusedSession(), selfParticipantId: 'member-1', catalog: twoSongs, catalogues },
+  });
+
+  const section = component.getByTestId('unused-parts');
+  await expect(section.locator('summary')).toHaveText(/Not played by the band \(2\)/);
+  await expect(section).not.toHaveAttribute('open');
+  await expect(component.getByRole('button', { name: 'Original Lead' })).toBeHidden();
+
+  // The parts the band plays, then Lyrics, come first, in their own order.
+  const firstList = component.locator('ul.list').first().getByRole('listitem');
+  await expect(firstList).toHaveText([/Bass/, /Bill/, /Lyrics/]);
+
+  await section.locator('summary').click();
+  await expect(component.getByRole('button', { name: 'Original Lead' })).toBeVisible();
+  await expect(section.getByRole('listitem')).toHaveText([/Original Lead/, /Original Rhythm/]);
+});
+
+test('the unused section starts open when your own part is in it', async ({ mount }) => {
+  const component = await mount(SongPartModalHarness, {
+    props: { session: unusedSession(2), selfParticipantId: 'member-1', catalog: twoSongs, catalogues },
+  });
+  await expect(component.getByTestId('unused-parts')).toHaveAttribute('open');
+  await expect(component.getByRole('listitem').filter({ hasText: 'Original Rhythm' })).toHaveAttribute('aria-current', 'true');
+});
+
+test('a song with no unused parts has no unused section', async ({ mount }) => {
+  const component = await mount(SongPartModalHarness, {
+    props: { session: partSession(), selfParticipantId: 'member-1', catalog: twoSongs, catalogues },
+  });
+  await expect(component.getByTestId('unused-parts')).toHaveCount(0);
+});
