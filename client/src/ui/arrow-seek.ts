@@ -1,12 +1,9 @@
+import type { ArrowSeekRequest } from '../playback/arrow-seek-target';
 import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from '../playback/seek-tolerance';
 import { ownsKey } from './owns-key';
 
-/** What an arrow press asks the strip to do (ui.md Host controls, Arrow keys). */
-export interface ArrowSeekAction {
-  direction: 'left' | 'right';
-  /** Shift: ignore the markers. */
-  wholeSong: boolean;
-}
+/** What an arrow press asks for (ui.md Host controls, Arrow keys): the key's half of an `ArrowSeekRequest`. */
+export type ArrowSeekAction = Pick<ArrowSeekRequest, 'direction' | 'wholeSong'>;
 
 /** When the arrows may seek: the host, not running, a loaded song, and nothing modal over the page. */
 export interface ArrowSeekContext {
@@ -55,6 +52,9 @@ export interface ArrowChain {
  * presses the position can still read where the chain started, or any
  * earlier target in it; then the step continues the chain from its last
  * target. Any other position (a tab click, say) starts a new chain there.
+ * The position alone can't tell a late report from a cursor that was put
+ * back where the chain began, so the owner (App.svelte) also drops the chain
+ * on a strip seek and on a change of playback status, song or bar map.
  */
 export function arrowChainFor(chain: ArrowChain | null, position: number): ArrowChain {
   const stale =

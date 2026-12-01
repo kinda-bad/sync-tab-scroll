@@ -224,10 +224,10 @@ test('does not report tickPosition when not host', async ({ mount, page }) => {
  * the current tick to `playbackPosition` (playback-position.ts) on every real
  * alphaTab instance, unconditionally (no host/session gating).
  *
- * DRIVING NOTE: this test injects a known `currentTime`/`endTime` pair via
+ * DRIVING NOTE: this test injects a known `currentTick` via
  * `api.playerPositionChanged.trigger(...)` (the same public method
  * alphaTab's worker-message handler uses internally) so the expected
- * ratio is exact and deterministic. It is *not* because real emission is
+ * tick is exact and deterministic. It is *not* because real emission is
  * impossible — the real-playback test below drives the genuine synth
  * loop. (A previous version of this note claimed real position broadcasts
  * "never happen under browser automation"; that was the dead-synth-worker
@@ -887,7 +887,12 @@ test('a rebuilt engine stops the old instance writing the position or the bar ma
       __playbackPosition: { subscribe: (fn: (v: number) => void) => () => void };
     };
     const old = w.__getApi();
+    const oldLookup = old.tickCache;
     w.__switchSong('rebuild-1', '/fixture.gp', 0);
+    // destroy() drops the old instance's tick cache, and without one the
+    // bar map's publisher returns early: put it back, so only the removed
+    // listener keeps the old instance from writing the map.
+    Object.defineProperty(old, 'tickCache', { get: () => oldLookup });
     // The teardown cleared the map; the old instance's events must not write.
     old.playerPositionChanged.trigger({ currentTime: 1, endTime: 2, currentTick: 4321, endTick: 9999, isSeek: false, originalTempo: 120, modifiedTempo: 120 });
     old.midiLoad.trigger({});

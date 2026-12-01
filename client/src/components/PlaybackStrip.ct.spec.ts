@@ -49,6 +49,8 @@ test('a non-host click, or a host click while running, does nothing', async ({ m
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await expect(member.getByTestId('strip-preview')).toHaveCount(0);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // Checked before the unmount: each mount starts a new list of seeks.
+  expect(await seeks(page)).toEqual([]);
   await member.unmount();
 
   const running = await mount(PlaybackStripHarness, { props: { seekable: true, running: true } });

@@ -53,16 +53,17 @@ test('the current time follows the recording when the host seeks, and while it p
   await expect.poll(() => audioSeconds(page)).toBeGreaterThan(27);
   expect(Math.floor(await audioSeconds(page))).toBe(27);
 
-  // Back to bar 2 and play: the label stays within a second of the audio.
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await expect(strip).toHaveAttribute('aria-valuenow', '1');
-  await setStore(page, 'playback', session('playback', { playbackSource: 'recording', playbackState: { status: 'running', tickPosition: 3840, bpm: 120, serverTimestamp: Date.now() } }), 'p1', [recordingSong]);
-  await expect.poll(() => audioSeconds(page), { timeout: 10_000 }).toBeGreaterThan(3);
+  // Back one bar, to bar 15, and play. This late the two clocks are over 2 s
+  // apart (25.85 s in the recording, 28 s in the synth), so a label within a
+  // second of the audio is on the recording's clock.
+  await page.keyboard.press('ArrowLeft');
+  await expect(strip).toHaveAttribute('aria-valuenow', '25');
+  await setStore(page, 'playback', session('playback', { playbackSource: 'recording', playbackState: { status: 'running', tickPosition: 14 * 3840, bpm: 120, serverTimestamp: Date.now() } }), 'p1', [recordingSong]);
+  await expect.poll(() => audioSeconds(page), { timeout: 10_000 }).toBeGreaterThan(26.2);
   for (let i = 0; i < 3; i++) {
     const shown = Number(await page.getByRole('slider', { name: 'Song position' }).getAttribute('aria-valuenow'));
     const heard = await audioSeconds(page);
-    expect(Math.abs(shown - heard)).toBeLessThan(1.2);
+    expect(Math.abs(shown - Math.floor(heard))).toBeLessThanOrEqual(1);
     await page.waitForTimeout(400);
   }
 });

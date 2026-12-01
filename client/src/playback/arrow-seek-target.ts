@@ -1,4 +1,4 @@
-import type { BarTickMap } from './bar-tick';
+import { passIndexAt, type BarTickMap } from './bar-tick';
 import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from './seek-tolerance';
 
 /** What an arrow press asks for (ui.md Host controls, Arrow keys). */
@@ -8,14 +8,6 @@ export interface ArrowSeekRequest {
   wholeSong: boolean;
   startMarkerBar: number | null;
   earlyStopTick: number | null;
-}
-
-/** Index of the pass playing at a tick, clamped to the first/last pass. */
-function passIndexAt(map: BarTickMap, tick: number): number {
-  const { plays } = map;
-  const i = plays.findIndex((p) => tick >= p.start && tick < p.end);
-  if (i !== -1) return i;
-  return tick < plays[0].start ? 0 : plays.length - 1;
 }
 
 /**

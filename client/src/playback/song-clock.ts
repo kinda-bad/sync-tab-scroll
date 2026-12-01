@@ -1,4 +1,4 @@
-import { TICKS_PER_QUARTER_NOTE } from './tempo-lookup';
+import { TICKS_PER_QUARTER_NOTE, ticksToMs } from './tempo-lookup';
 
 /**
  * One time axis for the loaded song (progress-strip-times-and-seek, ui.md
@@ -52,19 +52,17 @@ function clamp(x: number, lo: number, hi: number): number {
  */
 export function synthClock(lookup: TempoLookup): SongClock {
   const endTick = lookup.masterBars.length > 0 ? lookup.masterBars[lookup.masterBars.length - 1].end : 0;
-  // Ticks to ms at a tempo, dividing last to keep round values exact.
-  const span = (ticks: number, bpm: number) => (ticks * 60000) / (bpm * TICKS_PER_QUARTER_NOTE);
   // One segment per tempo change: where it starts (tick and ms) and its bpm.
   const segs: { tick: number; ms: number; bpm: number }[] = [{ tick: 0, ms: 0, bpm: 120 }];
   for (const c of lookup.masterBars.flatMap((m) => m.tempoChanges)) {
     if (c.tempo <= 0 || c.tick >= endTick) continue;
     const prev = segs[segs.length - 1];
-    const seg = { tick: c.tick, ms: prev.ms + span(c.tick - prev.tick, prev.bpm), bpm: c.tempo };
+    const seg = { tick: c.tick, ms: prev.ms + ticksToMs(c.tick - prev.tick, prev.bpm), bpm: c.tempo };
     if (c.tick <= prev.tick) segs[segs.length - 1] = { ...seg, tick: prev.tick, ms: prev.ms };
     else segs.push(seg);
   }
   const lastSeg = segs[segs.length - 1];
-  const lengthMs = lastSeg.ms + span(endTick - lastSeg.tick, lastSeg.bpm);
+  const lengthMs = lastSeg.ms + ticksToMs(endTick - lastSeg.tick, lastSeg.bpm);
   const segAt = (key: 'tick' | 'ms', x: number) => {
     let s = segs[0];
     for (const seg of segs) {
@@ -78,7 +76,7 @@ export function synthClock(lookup: TempoLookup): SongClock {
     tickToMs: (tick) => {
       const t = clamp(tick, 0, endTick);
       const s = segAt('tick', t);
-      return s.ms + span(t - s.tick, s.bpm);
+      return s.ms + ticksToMs(t - s.tick, s.bpm);
     },
     msToTick: (ms) => {
       const m = clamp(ms, 0, lengthMs);

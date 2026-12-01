@@ -24,7 +24,7 @@ type Win = {
   __getApi: () => { isReadyForPlayback: boolean; tickPosition: number; score: { masterBars: unknown[] }; tickCache: { getMasterBarStart: (bar: unknown) => number } };
   __sentMessages: { type: string; action?: string; tickPosition?: number }[];
   __clientStore: { update: (fn: (s: unknown) => unknown) => void };
-  __seekAsHost: (tick: number) => void;
+  __seekAsHost: (tick: number) => boolean;
   __startMeasurePick: (target: string) => void;
 };
 
@@ -75,7 +75,7 @@ test('a host seek while stopped moves the cursor, sends one seek, and holds unti
   await pushSession(page, 'host-1', makeSession('host-1', 'stopped'));
   const bar3 = await barStart(page, 3);
 
-  await seekAsHost(page, bar3);
+  expect(await seekAsHost(page, bar3)).toBe(true);
   await expect.poll(() => seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: bar3 }]);
   // Before the echo, another store update doesn't snap the cursor back to 0.
   await pushSession(page, 'host-1', makeSession('host-1', 'stopped'));
@@ -97,13 +97,13 @@ test('a host seek while paused sends one seek', async ({ mount, page }) => {
   expect(Math.abs((await tickNow(page)) - bar2)).toBeLessThanOrEqual(10);
 });
 
-test('a non-host, or a host while running, sends nothing', async ({ mount, page }) => {
+test('a non-host, or a host while running, sends nothing and reports no seek', async ({ mount, page }) => {
   await mountReady(mount, page);
   const bar2 = await barStart(page, 2);
   await pushSession(page, 'member-1', makeSession('host-1', 'stopped'));
-  await seekAsHost(page, bar2);
+  expect(await seekAsHost(page, bar2)).toBe(false);
   await pushSession(page, 'host-1', makeSession('host-1', 'running'));
-  await seekAsHost(page, bar2);
+  expect(await seekAsHost(page, bar2)).toBe(false);
   await page.waitForTimeout(500);
   expect(await seeks(page)).toEqual([]);
 });
@@ -133,4 +133,29 @@ test('a host seek during a pick from the tab sends nothing and leaves the pick a
   expect(await seeks(page)).toEqual([]);
   expect(await tickNow(page)).toBe(before);
   expect(await page.evaluate(() => (window as unknown as { __measurePick: () => unknown }).__measurePick())).not.toBeNull();
+});
+
+test('a host seek before the player is ready moves nothing and reports no seek', async ({ mount, page }) => {
+  // Hold the SoundFont back: the MIDI exists, but the player isn't ready.
+  let releaseSoundFont!: () => void;
+  const held = new Promise<void>((resolve) => (releaseSoundFont = resolve));
+  await page.route('**/soundfont/**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __getApi: () => { tickCache: unknown } }).__getApi().tickCache != null), { timeout: 15_000 }).toBe(true);
+  await pushSession(page, 'host-1', makeSession('host-1', 'stopped'));
+  const before = await tickNow(page);
+  const notReady = !(await page.evaluate(() => (window as unknown as Win).__getApi().isReadyForPlayback));
+  const seeked = await seekAsHost(page, await barStart(page, 2));
+  await page.waitForTimeout(300);
+  const [sent, after] = [await seeks(page), await tickNow(page)];
+  releaseSoundFont();
+  expect(notReady).toBe(true);
+  expect(seeked).toBe(false);
+  expect(sent).toEqual([]);
+  // alphaTab settles a tick or so off on its own; nowhere near bar 2.
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(10);
 });

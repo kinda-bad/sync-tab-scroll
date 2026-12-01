@@ -867,10 +867,13 @@ with the song's `recording.mp3` supplied as the score's backing track and
 its `syncPoints` applied at `scoreLoaded` via
 `Score.applyFlatSyncPoints()` (datamodel.md `FlatSyncPoint`). alphaTab
 then drives an `HTMLAudioElement` itself and keeps `api.tickPosition` and
-every position event working exactly as before — which is why no position
-consumer (cursor, lyrics ticker, lyrics sheet, beat widget, hazard-bar
-progress, the host's tick report) needs to change: they are all clock-
-source agnostic already.
+every position event working exactly as before — which is why the tick
+consumers (cursor, lyrics ticker, lyrics sheet, beat widget, the host's
+tick report) don't change: they are clock-source agnostic. The position
+strip is the exception, on purpose: its fill and times are in the
+recording's time, so `song-clock-binding.ts` publishes the bar map with
+`recordingClock` (`song-clock.ts`) in place of the synth's clock in
+recording mode (ui.md Position strip).
 
 Player mode is fixed at construction, so **switching source tears down
 and rebuilds the engine**, the same trigger shape as a song change —

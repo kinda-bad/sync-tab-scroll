@@ -1,6 +1,7 @@
 import type * as at from '@coderline/alphatab';
 import { writable } from 'svelte/store';
 import { synthClock, type SongClock } from './song-clock';
+import { TICKS_PER_QUARTER_NOTE } from './tempo-lookup';
 
 /**
  * One played pass of a bar on the playback timeline: a 1-based bar number
@@ -52,8 +53,8 @@ export function barTickMapFromScore(score: at.model.Score): BarTickMap {
   return { plays: score.masterBars.map((mb) => barPlay(mb, mb.start, mb.start + mb.calculateDuration())), clock: null };
 }
 
-/** Ticks in a whole note at alphaTab's 960 per quarter. */
-const WHOLE_NOTE_TICKS = 3840;
+/** Ticks in a whole note. */
+const WHOLE_NOTE_TICKS = 4 * TICKS_PER_QUARTER_NOTE;
 
 type BarMeter = Pick<at.model.MasterBar, 'index' | 'timeSignatureNumerator' | 'timeSignatureDenominator' | 'isAnacrusis'>;
 
@@ -94,12 +95,18 @@ export function barEndTick(map: BarTickMap, bar: number): number | null {
   return firstPass(map, bar)?.end ?? null;
 }
 
+/** Index in `plays` of the pass playing at a tick, clamped to the first/last pass outside the song; -1 when there are no bars. */
+export function passIndexAt(map: BarTickMap, tick: number): number {
+  const { plays } = map;
+  if (plays.length === 0) return -1;
+  const i = plays.findIndex((p) => tick >= p.start && tick < p.end);
+  if (i !== -1) return i;
+  return tick < plays[0].start ? 0 : plays.length - 1;
+}
+
 /** The 1-based bar playing at a tick; clamped to the first/last bar outside the song, null when there are no bars. */
 export function barAtTick(map: BarTickMap, tick: number): number | null {
-  const { plays } = map;
-  if (plays.length === 0) return null;
-  for (const p of plays) if (tick >= p.start && tick < p.end) return p.bar;
-  return tick < plays[0].start ? plays[0].bar : plays[plays.length - 1].bar;
+  return map.plays[passIndexAt(map, tick)]?.bar ?? null;
 }
 
 /** Highest bar number in the song (for the bar inputs' max), or 0 with no bars. */

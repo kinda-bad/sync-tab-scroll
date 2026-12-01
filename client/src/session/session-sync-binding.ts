@@ -19,9 +19,10 @@ export interface SessionSyncBinding {
    * ui.md Position strip and Arrow keys): moves the cursor now and broadcasts
    * one debounced `seek`, holding the tick while stopped until the echo. Does
    * nothing unless this client is host, the session isn't running, the
-   * engine is ready and no pick from the tab is active.
+   * engine is ready and no pick from the tab is active. Returns whether it
+   * seeked.
    */
-  seekAsHost: (tick: number) => void;
+  seekAsHost: (tick: number) => boolean;
 }
 
 /**
@@ -283,14 +284,15 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   // The position strip's and arrow keys' seek: no beatMouseDown precedes it,
   // so it holds and sends itself rather than going through onSeek, and
   // records the tick as programmatic so onSeek ignores its echo.
-  const seekAsHost = (tick: number) => {
-    if (disposed || !latestSession || latestSession.hostId !== latestSelfId) return;
-    if (latestSession.playbackState.status === 'running' || !api.isReadyForPlayback) return;
+  const seekAsHost = (tick: number): boolean => {
+    if (disposed || !latestSession || latestSession.hostId !== latestSelfId) return false;
+    if (latestSession.playbackState.status === 'running' || !api.isReadyForPlayback) return false;
     // During a pick from the tab nothing seeks (pick-measure-from-tab); the strip and arrows check too.
-    if (picking) return;
+    if (picking) return false;
     holdAndSend(tick);
     lastProgrammaticTick = tick;
     api.tickPosition = tick;
+    return true;
   };
 
   // Host-only periodic tick-report (infrastructure.md Session & Real-Time

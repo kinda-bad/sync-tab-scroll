@@ -1511,12 +1511,15 @@ Lobby status line keeps the "2/3 ready" count either way.
   tick in the "riot" color), when set, are drawn at their positions with
   their times. Every time counts from the start of the song, never from a
   marker.
-- **Times** follow the recording in recording mode (its length, its clock),
-  so the strip matches what is heard; otherwise the synth's. 0:00 is the
-  score's first beat: a recording's lead-in before it isn't counted.
-- **Collisions**: the current time always wins; any other chip it overlaps
-  is hidden while they overlap. Two marker chips that overlap show only the
-  early stop's.
+- **Times** follow the recording's clock in recording mode, so the strip
+  matches what is heard; otherwise the synth's. 0:00 is the score's first
+  beat and the length is the time at the song's last tick: in recording
+  mode neither a lead-in before the first beat nor audio after the last
+  bar is counted, so the length can be shorter than the recording file.
+- **Collisions**: the current time and the hover preview always show; the
+  length or a marker chip that either one overlaps is hidden while they
+  overlap. Two marker chips that overlap show only the early stop's. A
+  marker chip that still covers the length hides the length.
 - **Seeking (host only, paused or stopped)**: hovering shows a ghost line at
   the nearest beat and a preview chip, "1:23 · bar 12 beat 3", adding
   "(pass 2)" only for a bar that plays more than once. A click or tap seeks

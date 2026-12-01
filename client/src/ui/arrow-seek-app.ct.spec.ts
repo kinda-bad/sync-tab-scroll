@@ -130,3 +130,68 @@ test('a press on the position strip during a pick cancels the pick and doesn’t
   await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
   await expect.poll(() => seeks(page)).toHaveLength(1);
 });
+
+const longHost = async (page: Page, playbackState: { status: 'stopped' | 'paused' | 'running'; tickPosition: number }) =>
+  setStore(page, 'playback', session('playback', { playbackState: { ...playbackState, bpm: 120, serverTimestamp: Date.now() } }), 'p1', [longSong]);
+
+test('after Start and Stop park the cursor where a run of presses began, the next press steps from the cursor', async ({ mount, page }) => {
+  await page.route('**/long.gp', (route) => route.fulfill({ body: longGp, contentType: 'application/octet-stream' }));
+  await mount(AppHarness);
+  await longHost(page, { status: 'stopped', tickPosition: 0 });
+  const strip = page.getByRole('slider', { name: 'Song position' });
+  await expect(strip).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__getApi()?.isReadyForPlayback ?? false), { timeout: 15_000 }).toBe(true);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(() => seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: 3 * 3840 }]);
+  // The server's echo, then Start and Stop: the Stop parks everyone back on bar 1.
+  await longHost(page, { status: 'stopped', tickPosition: 3 * 3840 });
+  await longHost(page, { status: 'running', tickPosition: 3 * 3840 });
+  await expect(strip).toHaveAttribute('aria-disabled', 'true');
+  await longHost(page, { status: 'stopped', tickPosition: 0 });
+  await expect(strip).toHaveAttribute('aria-valuetext', '0:00 of 0:32, bar 1 beat 1');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await seeks(page)).at(-1)).toEqual({ type: 'playback-control', action: 'seek', tickPosition: 3840 });
+});
+
+test('presses before the player is ready move nothing, and the first press after steps one bar', async ({ mount, page }) => {
+  await page.route('**/long.gp', (route) => route.fulfill({ body: longGp, contentType: 'application/octet-stream' }));
+  // Hold the SoundFont back: the MIDI (and so the strip's clock) exists, but the player isn't ready.
+  let releaseSoundFont!: () => void;
+  const held = new Promise<void>((resolve) => (releaseSoundFont = resolve));
+  await page.route('**/soundfont/**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await mount(AppHarness);
+  // The session is stopped on bar 3; the cursor only gets there once the player is ready.
+  await longHost(page, { status: 'stopped', tickPosition: 2 * 3840 });
+  const strip = page.getByRole('slider', { name: 'Song position' });
+  await expect(strip).toBeVisible({ timeout: 20_000 });
+  expect(await page.evaluate(() => (window as unknown as Win).__getApi()?.isReadyForPlayback ?? false)).toBe(false);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  releaseSoundFont();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__getApi()?.isReadyForPlayback ?? false), { timeout: 15_000 }).toBe(true);
+  // The next session broadcast parks the cursor on the session's bar.
+  await longHost(page, { status: 'stopped', tickPosition: 2 * 3840 });
+  await expect(strip).toHaveAttribute('aria-valuetext', '0:04 of 0:32, bar 3 beat 1');
+  expect(await seeks(page)).toEqual([]);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: 3 * 3840 }]);
+});
+
+test('a seek from the position strip ends a run of arrow presses', async ({ mount, page }) => {
+  await page.route('**/long.gp', (route) => route.fulfill({ body: longGp, contentType: 'application/octet-stream' }));
+  await mount(AppHarness);
+  await longHost(page, { status: 'paused', tickPosition: 0 });
+  const strip = page.getByRole('slider', { name: 'Song position' });
+  await expect(strip).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__getApi()?.isReadyForPlayback ?? false), { timeout: 15_000 }).toBe(true);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect(strip).toHaveAttribute('aria-valuetext', '0:06 of 0:32, bar 4 beat 1');
+  // Back to where the run began, from the strip: the next press steps from there.
+  const box = (await strip.boundingBox())!;
+  await page.mouse.click(box.x + 1, box.y + box.height / 2);
+  await expect(strip).toHaveAttribute('aria-valuetext', '0:00 of 0:32, bar 1 beat 1');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await seeks(page)).at(-1)).toEqual({ type: 'playback-control', action: 'seek', tickPosition: 3840 });
+});

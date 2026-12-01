@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as at from '@coderline/alphatab';
-import { barAtTick, barEndTick, barOfBeat, barStartTick, barTickMapFromLookup, barTickMapFromScore, type BarTickMap } from './bar-tick';
+import { barAtTick, barEndTick, passIndexAt, barOfBeat, barStartTick, barTickMapFromLookup, barTickMapFromScore, type BarTickMap } from './bar-tick';
 
 const BAR = 3840; // one 4/4 bar at 960 ticks per quarter
 
@@ -27,6 +27,19 @@ describe('barStartTick / barEndTick', () => {
     expect(barStartTick(repeated, 0)).toBeNull();
     expect(barStartTick(repeated, 4)).toBeNull();
     expect(barEndTick(repeated, 2.5)).toBeNull();
+  });
+});
+
+describe('passIndexAt', () => {
+  it('finds the pass playing at a tick, telling a repeated bar’s passes apart', () => {
+    expect(passIndexAt(repeated, 5)).toBe(0);
+    expect(passIndexAt(repeated, 2 * BAR)).toBe(2);
+    expect(passIndexAt(repeated, 4 * BAR - 1)).toBe(3);
+  });
+  it('clamps outside the song to the first or last pass, and is -1 with no bars', () => {
+    expect(passIndexAt(repeated, -1)).toBe(0);
+    expect(passIndexAt(repeated, 99 * BAR)).toBe(4);
+    expect(passIndexAt({ plays: [] }, 0)).toBe(-1);
   });
 });
 

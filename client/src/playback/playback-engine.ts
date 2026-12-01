@@ -80,7 +80,7 @@ interface EngineState {
   isLyricsPart: boolean;
   trackIndex: number;
   /** The session binding's host seek (session-sync-binding.ts), for the position strip and arrow keys. */
-  seekAsHost?: (tick: number) => void;
+  seekAsHost?: (tick: number) => boolean;
   /** Only populated for the visible (non-lyrics-part) renderer, once its scoreLoaded fires — needed by switchTrack to re-render a different track without reloading the GP file. */
   score?: at.model.Score;
   theme: Theme;
@@ -412,10 +412,10 @@ export function __getPlaybackPositionForE2E(): { tickPosition: number; audioCurr
 /**
  * Seeks the live engine as the host (progress-strip-times-and-seek): the
  * position strip's click and the arrow keys. The binding checks host,
- * status and readiness; no-op without an engine.
+ * status and readiness; no-op without an engine. Returns whether it seeked.
  */
-export function seekAsHost(tick: number): void {
-  state?.seekAsHost?.(tick);
+export function seekAsHost(tick: number): boolean {
+  return state?.seekAsHost?.(tick) ?? false;
 }
 
 /**

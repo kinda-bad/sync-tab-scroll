@@ -89,7 +89,7 @@
   function beatAt(event: PointerEvent): StripBeat | null {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     if (rect.width <= 0) return null;
-    return nearestBeatTick(map, fraction(((event.clientX - rect.left) / rect.width) * lengthMs) * lengthMs);
+    return nearestBeatTick(map, Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * lengthMs);
   }
 
   function onpointerdown(event: PointerEvent) {

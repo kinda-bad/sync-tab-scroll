@@ -1,4 +1,4 @@
-import type { BarPlay, BarTickMap } from './bar-tick';
+import { passIndexAt, type BarPlay, type BarTickMap } from './bar-tick';
 
 /** Where a tick sits in the song, as the position strip names it (ui.md Position strip). */
 export interface StripPosition {
@@ -59,9 +59,8 @@ export function nearestBeatTick(map: BarTickMap, ms: number): StripBeat | null {
 /** The bar, beat and pass at a tick, clamped to the first/last beat outside the song; null with no bars. */
 export function positionLabel(map: BarTickMap, tick: number): StripPosition | null {
   const { plays } = map;
-  if (plays.length === 0) return null;
-  let index = plays.findIndex((p) => tick >= p.start && tick < p.end);
-  if (index === -1) index = tick < plays[0].start ? 0 : plays.length - 1;
+  const index = passIndexAt(map, tick);
+  if (index === -1) return null;
   const play = plays[index];
   const beats = beatsOf(play);
   let k = 0;

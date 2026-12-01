@@ -203,8 +203,17 @@
   // targets). A held key repeats: each step starts from the target the last
   // one set while the position store still shows the chain's start or an
   // earlier target (arrowStepOrigin), and seekAsHost's debounce sends one
-  // seek when the key is let go. A seek from the strip ends the chain.
+  // seek when the key is let go. A seek from the strip ends the chain, and
+  // so does a change of playback status (Start, Pause, Stop, song end), song
+  // or bar map: each can put the cursor back where the chain began.
   let arrowChain: ArrowChain | null = null;
+  const playbackStatus = $derived(session?.playbackState.status ?? null);
+  $effect(() => {
+    void playbackStatus;
+    void selectedSongId;
+    void stripMap;
+    arrowChain = null;
+  });
   function seekFromStrip(tick: number) {
     arrowChain = null;
     seekAsHost(tick);
@@ -230,8 +239,9 @@
       earlyStopTick: session.earlyStopTick ?? null,
     });
     if (target === null) return true;
-    chain.targets.push(target);
-    seekAsHost(target);
+    // Only a press that moved the cursor extends the chain: before the
+    // player is ready seekAsHost does nothing.
+    if (seekAsHost(target)) chain.targets.push(target);
     return true;
   }
 
@@ -434,9 +444,8 @@
        pinned to the very top of the viewport: clear it here, with a little
        breathing room, so top content isn't hidden behind it. */
     padding-top: calc(var(--strip-height) + var(--space-1));
-    /* Clears the persistent, bottom-pinned Bar's own height alone now —
-       it no longer needs to also account for the hazard strip's height,
-       since that moved out from above it to the top of the viewport. */
+    /* Clears the persistent, bottom-pinned Bar's own height alone: the
+       top strip is at the top of the viewport, not above the Bar. */
     padding-bottom: var(--bar-height-live, var(--bar-height));
   }
 
