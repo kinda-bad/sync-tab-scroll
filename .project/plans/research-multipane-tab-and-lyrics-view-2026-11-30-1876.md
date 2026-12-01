@@ -35,8 +35,10 @@ conflict with it.
   `playerPositionChanged`, `isReadyForPlayback`). It isn't tied to the
   headless player. Given the visible instrument renderer's `api` and a
   different element, it works as is. `engine-lyrics.ts`'s
-  `mountEngineLyrics` is where it gets mounted; the multipane case is one
-  more branch there (`!isLyricsPart && multipane && song.lyricsLrc`).
+  `mountEngineLyrics` is where it gets mounted; the multipane case is a
+  new branch there (`!isLyricsPart && multipane && song.lyricsLrc`), ahead
+  of the existing `!isLyricsPart && gpLyrics` branch, which would otherwise
+  mount the strip or band for any song with a GP lyric track.
 - Styles live in `lyrics.css` (`.full-lyrics-view`, `.lyric-line`,
   `.gap-dot`, `.gap-drain-*`). `.full-lyrics-view` sizes itself to the whole
   viewport (`height: calc(100dvh - bar)`), so the pane needs its own
@@ -82,8 +84,8 @@ conflict with it.
   desktop keeps scale 1.0, which is probably right (the pane is narrow, not
   the device). Note it, don't change it.
 - The splitter needs `role="separator"`, `aria-orientation`,
-  `aria-valuenow`, and arrow-key steps, so it passes
-  `ui/a11y-sweep.ct.spec.ts`.
+  `aria-valuenow`, and arrow-key steps, with its own test
+  (`ui/a11y-sweep.ct.spec.ts` checks accessible names only).
 - Remembering the split is a `persisted()` preference (Principle I: one
   factory, consumers subscribe, nobody reads `localStorage`). `persisted.ts`
   has `nullableNumberCodec` but no clamped-ratio codec; a small
@@ -184,14 +186,14 @@ lrclib):
 | Piece | Where | Reuse |
 |---|---|---|
 | Lyric sheet (lines, active line, gap indicators, tab-time conversion) | `lyrics/full-lyrics-sheet.ts` | as is, plus scroll-own-element change |
-| Mount point and disposer | `lyrics/engine-lyrics.ts` `mountEngineLyrics` | one new branch |
+| Mount point and disposer | `lyrics/engine-lyrics.ts` `mountEngineLyrics` | one new branch, ahead of the strip's |
 | Engine rebuild on layout change | `playback/playback-engine.ts` (`horizontal` comparison) | widen to a layout value |
 | Fixed-height two-band box | `styles/horizontal-view.css` | same sizing pattern |
 | Custom scroll handler reading the facade's scroll container | `tab/vertical-scroll-handler.ts` | unchanged |
 | Container-resize re-wrap | alphaTab's own `ResizeObserver` | free |
 | Persisted personal settings | `preferences/persisted.ts`, `preferences.ts` | new `multipaneView` and ratio stores |
 | Media-query store | `ui/layout-breakpoint.ts` `phoneLayout` | same shape for an orientation store |
-| Settings › View toggle | `components/HorizontalViewSetting.svelte`, `settings/ViewTab.svelte` | same pattern |
+| Settings › View toggle | `components/HorizontalViewSetting.svelte`, `components/settings/ViewTab.svelte` | same pattern |
 | Line styles | `lyrics/lyrics.css` | as is; add verse spacing |
 
 ## Recommendation
@@ -258,7 +260,7 @@ one to one), and lyrics from the GP lyric track for songs without a `.lrc`.
   about 1.5 days, plus hand-setting the other songs' verses in the catalog
   (minutes per song, done by someone who knows them).
 
-About 5 days in all; about 3.5 without the divider and verses.
+About 5 days in all; about 2.5 without the divider and verses.
 
 **Route:** `/ardd-refine ui.md` (the multipane layout, the new screen-shape
 breakpoint under Small Screens, the strip interaction) and, if verse starts
