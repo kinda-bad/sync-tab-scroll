@@ -12,15 +12,21 @@ export interface BarPlay {
   start: number;
   end: number;
   /**
-   * Start tick of each metric beat in this pass (progress-strip-times-and-seek):
-   * the bar's notated length split by its time signature's numerator, the
-   * beat widget's definition (6/8 has six). Optional so hand-built maps
-   * without beats still type; a consumer treats a missing list as one beat
-   * at `start`.
+   * Start tick of each metric beat in this pass, by the client's one rule for
+   * a bar's beats, which the position strip and the beat widget both read: a
+   * beat is the time signature's bottom note (a whole note divided by the
+   * denominator), a bar has as many as the numerator (6/8 has six), and they
+   * are laid from the bar's start, or aligned to its end in a pickup.
+   * Optional so hand-built maps without beats still type; a consumer treats
+   * a missing list as one beat at `start`.
    */
   beats?: number[];
   /** The 1-based beat number of `beats[0]`: 1, except in a pickup bar, whose beats are aligned to its end (a one-beat pickup in 4/4 is beat 4). */
   firstBeat?: number;
+  /** How many beats the full bar has (the time signature's numerator), which a pickup's `beats` falls short of. Optional like `beats`. */
+  beatCount?: number;
+  /** Ticks in one beat (a whole note divided by the time signature's denominator). Optional like `beats`. */
+  beatTicks?: number;
 }
 
 /** The loaded song's bars in playback order — what the Settings modal needs to show and take bars instead of raw ticks. */
@@ -58,7 +64,7 @@ const WHOLE_NOTE_TICKS = 4 * TICKS_PER_QUARTER_NOTE;
 
 type BarMeter = Pick<at.model.MasterBar, 'index' | 'timeSignatureNumerator' | 'timeSignatureDenominator' | 'isAnacrusis'>;
 
-/** One pass of a bar with its metric beats: the notated bar split by the numerator, from the start, or aligned to the end in a pickup. */
+/** One pass of a bar with its metric beats (the rule on `BarPlay.beats`). */
 function barPlay(mb: BarMeter, start: number, end: number): BarPlay {
   const count = Math.max(1, mb.timeSignatureNumerator);
   const beatTicks = WHOLE_NOTE_TICKS / Math.max(1, mb.timeSignatureDenominator);
@@ -76,8 +82,8 @@ function barPlay(mb: BarMeter, start: number, end: number): BarPlay {
     beats.push(tick);
   }
   // A pickup shorter than one beat still gets a beat to land on: its last.
-  if (beats.length === 0) return { bar: mb.index + 1, start, end, beats: [start], firstBeat: count };
-  return { bar: mb.index + 1, start, end, beats, firstBeat };
+  if (beats.length === 0) return { bar: mb.index + 1, start, end, beats: [start], firstBeat: count, beatCount: count, beatTicks };
+  return { bar: mb.index + 1, start, end, beats, firstBeat, beatCount: count, beatTicks };
 }
 
 function firstPass(map: BarTickMap, bar: number): BarPlay | null {
@@ -102,6 +108,31 @@ export function passIndexAt(map: BarTickMap, tick: number): number {
   const i = plays.findIndex((p) => tick >= p.start && tick < p.end);
   if (i !== -1) return i;
   return tick < plays[0].start ? 0 : plays.length - 1;
+}
+
+/** The pass's beat starts, or one beat at its start for a hand-built pass without beats. */
+export function beatsOf(play: BarPlay): number[] {
+  return play.beats && play.beats.length > 0 ? play.beats : [play.start];
+}
+
+/** The pass playing at a tick and the beat within it, which the position strip and the beat widget both show. */
+export interface PlayedBeat {
+  /** Index of the pass in `plays`. */
+  index: number;
+  play: BarPlay;
+  /** 1-based beat within the bar. */
+  beat: number;
+}
+
+/** The pass and beat at a tick, clamped to the first/last beat outside the song; null with no bars. */
+export function playedBeatAt(map: BarTickMap, tick: number): PlayedBeat | null {
+  const index = passIndexAt(map, tick);
+  if (index === -1) return null;
+  const play = map.plays[index];
+  const beats = beatsOf(play);
+  let k = 0;
+  while (k + 1 < beats.length && beats[k + 1] <= tick) k++;
+  return { index, play, beat: (play.firstBeat ?? 1) + k };
 }
 
 /** The 1-based bar playing at a tick; clamped to the first/last bar outside the song, null when there are no bars. */

@@ -77,6 +77,23 @@ test.describe('count values at known ticks', () => {
     });
     await expect(component.getByTestId('beat-count')).toHaveText('2'); // beat 2 of 3 -> countdown shows 2
   });
+
+  test('a one-beat pickup in 4/4 shows beat 4 of 4 at the quarter-note duration, then bar 2 beat 1', async ({ mount }) => {
+    const bars = [{ durationTicks: Q, numerator: 4, pickup: true }, { durationTicks: 4 * Q, numerator: 4 }];
+    const component = await mount(BeatWidgetHarness, {
+      props: { phase: 'playing', countInEnabled: false, metronomeOn: true, tick: Q / 2, bars },
+    });
+    await expect(component.getByTestId('beat-count')).toHaveText('4');
+    await expect(component.getByTestId('beat-measure-number')).toHaveText('1');
+    const widget = component.getByTestId('beat-widget');
+    await expect(widget).toHaveAttribute('data-beat-total', '4');
+    // 120 bpm: a quarter note is 500ms (a quarter of the pickup's length would be 125ms).
+    expect(await widget.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--beat-ms'))).toBe('500ms');
+
+    await component.update({ props: { tick: Q } });
+    await expect(component.getByTestId('beat-count')).toHaveText('1');
+    await expect(component.getByTestId('beat-measure-number')).toHaveText('2');
+  });
 });
 
 // ---------------------------------------------------------------------------

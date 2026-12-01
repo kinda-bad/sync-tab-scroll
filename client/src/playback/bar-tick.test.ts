@@ -73,8 +73,8 @@ describe('building the map', () => {
     } as unknown as at.midi.MidiTickLookup;
     const map = barTickMapFromLookup(lookup);
     expect(map.plays).toEqual([
-      { bar: 1, start: 0, end: BAR, beats: [0, 960, 1920, 2880], firstBeat: 1 },
-      { bar: 1, start: BAR, end: 2 * BAR, beats: [BAR, BAR + 960, BAR + 1920, BAR + 2880], firstBeat: 1 },
+      { bar: 1, start: 0, end: BAR, beats: [0, 960, 1920, 2880], firstBeat: 1, beatCount: 4, beatTicks: 960 },
+      { bar: 1, start: BAR, end: 2 * BAR, beats: [BAR, BAR + 960, BAR + 1920, BAR + 2880], firstBeat: 1, beatCount: 4, beatTicks: 960 },
     ]);
     expect(map.clock?.lengthMs).toBe(4000);
   });
@@ -86,6 +86,7 @@ describe('building the map', () => {
     expect(threeFour.beats).toEqual([0, 960, 1920]);
     // 6/8 counts six beats, as the beat widget does (plan Open Question 4).
     expect(sixEight.beats).toEqual([2880, 3360, 3840, 4320, 4800, 5280]);
+    expect([threeFour.beatCount, threeFour.beatTicks, sixEight.beatCount, sixEight.beatTicks]).toEqual([3, 960, 6, 480]);
   });
 
   it('aligns a pickup bar’s beats to its end: a one-beat pickup in 4/4 is beat 4', () => {
@@ -96,7 +97,7 @@ describe('building the map', () => {
       ],
     } as unknown as at.midi.MidiTickLookup;
     const [pickup, bar2] = barTickMapFromLookup(lookup).plays;
-    expect(pickup).toEqual({ bar: 1, start: 0, end: 960, beats: [0], firstBeat: 4 });
+    expect(pickup).toEqual({ bar: 1, start: 0, end: 960, beats: [0], firstBeat: 4, beatCount: 4, beatTicks: 960 });
     expect(bar2.beats?.[0]).toBe(960);
   });
 
@@ -115,8 +116,8 @@ describe('building the map', () => {
     } as unknown as at.model.Score;
     const map = barTickMapFromScore(score);
     expect(map.plays).toEqual([
-      { bar: 1, start: 0, end: BAR, beats: [0, 960, 1920, 2880], firstBeat: 1 },
-      { bar: 2, start: BAR, end: 2 * BAR, beats: [BAR, BAR + 960, BAR + 1920, BAR + 2880], firstBeat: 1 },
+      { bar: 1, start: 0, end: BAR, beats: [0, 960, 1920, 2880], firstBeat: 1, beatCount: 4, beatTicks: 960 },
+      { bar: 2, start: BAR, end: 2 * BAR, beats: [BAR, BAR + 960, BAR + 1920, BAR + 2880], firstBeat: 1, beatCount: 4, beatTicks: 960 },
     ]);
     expect(map.clock ?? null).toBeNull();
   });

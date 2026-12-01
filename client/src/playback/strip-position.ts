@@ -1,4 +1,4 @@
-import { passIndexAt, type BarPlay, type BarTickMap } from './bar-tick';
+import { beatsOf, playedBeatAt, type BarPlay, type BarTickMap } from './bar-tick';
 
 /** Where a tick sits in the song, as the position strip names it (ui.md Position strip). */
 export interface StripPosition {
@@ -15,11 +15,6 @@ export interface StripPosition {
 /** A beat the strip can seek to, and how it reads. */
 export interface StripBeat extends StripPosition {
   tick: number;
-}
-
-/** The pass's beat starts, or one beat at its start for a hand-built pass without beats. */
-function beatsOf(play: BarPlay): number[] {
-  return play.beats && play.beats.length > 0 ? play.beats : [play.start];
 }
 
 /** 1-based pass number of `plays[index]` and its bar's total passes. */
@@ -58,14 +53,9 @@ export function nearestBeatTick(map: BarTickMap, ms: number): StripBeat | null {
 
 /** The bar, beat and pass at a tick, clamped to the first/last beat outside the song; null with no bars. */
 export function positionLabel(map: BarTickMap, tick: number): StripPosition | null {
-  const { plays } = map;
-  const index = passIndexAt(map, tick);
-  if (index === -1) return null;
-  const play = plays[index];
-  const beats = beatsOf(play);
-  let k = 0;
-  while (k + 1 < beats.length && beats[k + 1] <= tick) k++;
-  return { bar: play.bar, beat: (play.firstBeat ?? 1) + k, ...passOf(plays, index) };
+  const at = playedBeatAt(map, tick);
+  if (!at) return null;
+  return { bar: at.play.bar, beat: at.beat, ...passOf(map.plays, at.index) };
 }
 
 /** "bar 12 beat 3", with " (pass 2)" only for a bar that plays more than once. */

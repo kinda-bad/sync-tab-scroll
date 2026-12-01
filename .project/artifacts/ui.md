@@ -1,7 +1,7 @@
 ---
 name: ui
 status: stable
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 diagram_type: graph TD
 render_section: UI
 diagram_status: stale
@@ -1593,6 +1593,14 @@ during count-in, shown during playback), so the beat count's horizontal
 position is identical across the count-in→playback transition — the
 countdown becomes the metronome without the beat number moving, the MES
 stack simply appearing to its left.
+
+The bar, the beat and the count come from the same bars and beats as the
+position strip (Position strip, above; `bar-tick.ts`), so the two always
+agree. A beat is the time signature's bottom note and a bar counts to its
+top number (6/8 counts six eighth notes). A pickup bar's beats are numbered
+from its end: a one-beat pickup in 4/4 shows beat 4, for one beat. A
+repeated bar shows its written measure number on every pass. The count-in
+is always a full bar of the start bar's beats, in a pickup too.
 
 Timing is driven by real beat boundaries — derived from
 `api.tickPosition` plus `tempo-lookup.ts`'s `localTempoAtTick`, the same
