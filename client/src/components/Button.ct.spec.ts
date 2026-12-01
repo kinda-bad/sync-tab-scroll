@@ -26,6 +26,17 @@ test('an iconOnly button renders no visible text but exposes the label via aria-
   await expect(button).toHaveAttribute('title', 'Settings');
 });
 
+// pick-measure-from-tab: `tooltip` changes the hover text only. No icon is
+// needed to check it, so Button is mounted directly.
+test('an iconOnly button with a tooltip shows that text on hover and in title, and keeps the label as its accessible name', async ({ mount, page }) => {
+  await mount(Button, { props: { label: 'Pick early stop measure from the tab', iconOnly: true, tooltip: 'Click a bar in the tab' } });
+  const button = page.getByRole('button', { name: 'Pick early stop measure from the tab', exact: true });
+  await expect(button).toHaveAttribute('aria-label', 'Pick early stop measure from the tab');
+  await expect(button).toHaveAttribute('title', 'Click a bar in the tab');
+  await button.dispatchEvent('pointerenter', { pointerType: 'mouse' });
+  await expect(page.getByRole('tooltip')).toHaveText('Click a bar in the tab');
+});
+
 /**
  * T002 (tasks-hover-long-press-tooltip-for-i-9124.md): iconOnly Button
  * wires Tooltip.svelte via pointer events — mouse/pen hover shows/hides

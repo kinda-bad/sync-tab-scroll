@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type * as at from '@coderline/alphatab';
+import * as at from '@coderline/alphatab';
 import { barAtTick, barEndTick, barOfBeat, barStartTick, barTickMapFromLookup, barTickMapFromScore, type BarTickMap } from './bar-tick';
 
 const BAR = 3840; // one 4/4 bar at 960 ticks per quarter
@@ -117,9 +117,20 @@ describe('barOfBeat', () => {
     expect(barOfBeat(beatInMasterBar(0))).toBe(1);
   });
 
-  it('gives the written bar number, not the pass, for a beat in a repeated bar', () => {
-    // A repeated bar is one master bar played twice: its beats belong to its written number.
-    expect(barOfBeat(beatInMasterBar(1))).toBe(2);
+  it('gives the 1-based number of any master bar', () => {
     expect(barOfBeat(beatInMasterBar(31))).toBe(32);
+  });
+
+  it('gives the written bar number, not the pass, for a beat in a repeated bar', () => {
+    // A real score: bars 1-2 played twice, then bar 3 (playback order 1, 2, 1, 2, 3).
+    const settings = new at.Settings();
+    const importer = new at.importer.AlphaTexImporter();
+    importer.initFromString('\\ro 0.4.4 2.4.4 3.4.4 5.4.4 | \\rc 2 0.4.4 2.4.4 3.4.4 5.4.4 | 0.4.4 2.4.4 3.4.4 5.4.4', settings);
+    const score = importer.readScore();
+    expect(score.masterBars.map((mb) => [mb.isRepeatStart, mb.repeatCount])).toEqual([[true, 0], [false, 2], [false, 0]]);
+    const firstBeatOf = (bar: number) => score.tracks[0].staves[0].bars[bar - 1].voices[0].beats[0];
+    // Bar 2 is played on passes 2 and 4, and bar 3 on pass 5.
+    expect(barOfBeat(firstBeatOf(2))).toBe(2);
+    expect(barOfBeat(firstBeatOf(3))).toBe(3);
   });
 });

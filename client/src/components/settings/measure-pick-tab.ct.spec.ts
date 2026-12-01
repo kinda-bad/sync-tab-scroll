@@ -57,6 +57,8 @@ test('each Measure input has a pick button that starts a pick for that field', a
   for (const pick of PICKS) {
     const button = component.getByRole('button', { name: pick.name });
     await expect(button).toBeEnabled();
+    // The hover text says what to do; the accessible name stays specific.
+    await expect(button).toHaveAttribute('title', 'Click a bar in the tab');
     await button.click();
     expect(await activePick(page)).toEqual({ target: pick.target });
     await page.evaluate(() => (window as unknown as PickWin).__cancelMeasurePick());

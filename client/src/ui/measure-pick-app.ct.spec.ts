@@ -114,9 +114,15 @@ test.describe('desktop', () => {
     await openPlayback(page, mount);
     await pickEarlyStop(page).click();
     await expect(banner(page)).toBeVisible();
-    // The Song & part picker closes the Menu (overlay-rules.ts).
-    await page.getByRole('button', { name: 'Song & part' }).click();
+    // A start-negotiation modal closes the Menu (overlay-rules.ts
+    // `menuMustClose`). Opened through the store, so no pointer press or
+    // key is involved: only the Menu's own close can end the pick here.
+    await page.evaluate(() => {
+      (window as unknown as { __clientStore: { update: (fn: (st: unknown) => unknown) => void } }).__clientStore.update((st) => ({ ...(st as object), hostStartPendingOpen: true }));
+    });
     await expect(banner(page)).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __measurePick: () => unknown }).__measurePick())).toBeNull();
+    await expect(menu(page)).toHaveCount(0);
   });
 
   test('Space during a pick neither starts nor pauses playback', async ({ mount, page }) => {
@@ -156,6 +162,22 @@ test.describe('phone', () => {
     await expect(sections(page)).toBeVisible();
     await page.goBack();
     await expect(menu(page)).toHaveCount(0);
+  });
+
+  test('the back gesture during a pick cancels it and returns to the Menu’s section list', async ({ mount, page }) => {
+    await openPlayback(page, mount, PHONE);
+    await pickEarlyStop(page).click();
+    await expect(menu(page)).toBeHidden();
+    await expect(banner(page)).toBeVisible();
+
+    await page.goBack();
+
+    await expect(banner(page)).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __measurePick: () => unknown }).__measurePick())).toBeNull();
+    // Still open, one step back: the list, not the Playback page.
+    await expect(menu(page)).toBeVisible();
+    await expect(sections(page)).toBeVisible();
+    await expect(menu(page).getByRole('heading', { name: 'Playback' })).toHaveCount(0);
   });
 });
 
