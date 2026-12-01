@@ -363,8 +363,8 @@ test('line mode: a line too long for a third of the screen is shown smaller inst
   await page.evaluate(() => localStorage.setItem('sync-tab-scroll:lyrics-ticker-font-size', 'large'));
   await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'line' } });
   await drive(page, 100);
-  const trackHeight = await page.locator('.lyrics-track').evaluate((el) => el.getBoundingClientRect().height);
-  expect(trackHeight).toBeLessThanOrEqual(600 / 3 + 1);
+  const stripHeight = await page.locator('.lyrics-overlay').evaluate((el) => el.getBoundingClientRect().height);
+  expect(stripHeight).toBeLessThanOrEqual(600 / 3 + 1);
   // Only the long line shrank.
   const scales = await page.evaluate(() =>
     ['short ', 'word0 ', 'end '].map((t) => {
@@ -443,6 +443,14 @@ test('a destroyed overlay stops writing to the page', async ({ mount, page }) =>
     Array.from({ length: 10 }, (_, i) => ({ text: `long${i}`, tickPosition: i * 100 })),
     [{ text: 'end', tickPosition: 2000 }],
   ];
+  // The web font is still loading when the overlay is destroyed, so its
+  // load callback runs after.
+  await page.evaluate(() => {
+    const ready = new Promise<FontFaceSet>((resolve) => {
+      (window as unknown as { __fontsLoaded: () => void }).__fontsLoaded = () => resolve(document.fonts);
+    });
+    Object.defineProperty(document.fonts, 'ready', { value: ready, configurable: true });
+  });
   await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'line' } });
   await drive(page, 0);
   await page.evaluate(() => {
@@ -462,6 +470,7 @@ test('a destroyed overlay stops writing to the page', async ({ mount, page }) =>
     w.__setScroll('constant');
     w.__drive(500);
     window.dispatchEvent(new Event('resize'));
+    (w.__fontsLoaded as () => void)();
     await document.fonts.ready;
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   });
