@@ -1,8 +1,9 @@
 ---
 slug: progress-strip-times-and-seek
-status: planned
+status: tasked
 logged: 2026-11-30
 plan: plan-progress-strip-times-and-seek-2026-11-30-d7c4.md
+tasks: tasks-progress-strip-times-and-seek-4e4f.md
 ---
 
 Improve the playback progress strip at the top of the tab (the hazard strip,
