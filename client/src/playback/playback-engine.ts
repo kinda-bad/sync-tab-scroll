@@ -15,7 +15,8 @@ import { installCountInCursorGuard } from './playback-sync';
 import { clientStore } from '../session/store';
 import { playbackPosition } from './playback-position';
 import type { WsClient } from '../session/ws-client';
-import { barTickMap, barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
+import { barTickMap, barTickMapFromScore } from './bar-tick';
+import { bindSongClock } from './song-clock-binding';
 import { driveBeatWidget } from './beat-widget-driver';
 import { fitHorizontalView } from '../tab/horizontal-fit';
 import { mountEngineLyrics } from '../lyrics/engine-lyrics';
@@ -32,6 +33,7 @@ import { bindSessionSync } from '../session/session-sync-binding';
  * - engine-lyrics.ts: the lyrics ticker, band or full sheet;
  * - beat-widget-driver.ts: the Bar's beat widget;
  * - horizontal-fit.ts: the horizontal view's staff fit and cursor parking;
+ * - song-clock-binding.ts: the bar map, its beats and the song clock;
  * - the personal preferences it follows (below).
  */
 
@@ -262,9 +264,6 @@ export function ensurePlaybackEngine(
   // without reloading the GP file, and snapshots whether the container was
   // actually visible *at this exact moment* — `scoreLoaded` becoming `true`
   // doesn't by itself mean a real (non-zero-width) render happened.
-  api.midiLoad.on(() => {
-    if (api.tickCache) barTickMap.set(barTickMapFromLookup(api.tickCache));
-  });
 
   let tracksMuteBound = false;
   api.scoreLoaded.on((score) => {
@@ -298,6 +297,8 @@ export function ensurePlaybackEngine(
     mountEngineLyrics(api, song, containers, { isLyricsPart, horizontal }),
     driveBeatWidget(api, { countIn: !isRecording }),
     bindSessionSync(api, wsClient, song),
+    // The bar map with its beats and clock, playback order (song-clock-binding.ts).
+    bindSongClock(api),
   );
 
   // The position strip's current tick (playback-position.ts): a purely
@@ -306,9 +307,9 @@ export function ensurePlaybackEngine(
   // how the cursor itself works. In recording mode alphaTab reports synth
   // time here, so the strip derives times from the tick through the song
   // clock, never from `e.currentTime`.
-  api.playerPositionChanged.on((e) => {
-    playbackPosition.set(e.currentTick);
-  });
+  const onPosition = (e: atLib.synth.PositionChangedEventArgs) => playbackPosition.set(e.currentTick);
+  api.playerPositionChanged.on(onPosition);
+  engineState.disposers.push(() => api.playerPositionChanged.off(onPosition));
 }
 
 /** Destroys the live engine (stopping any playback) and resets the store's engineReady flag so the loading indicator reappears for the next engine. */

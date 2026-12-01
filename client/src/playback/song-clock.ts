@@ -105,8 +105,11 @@ export interface RecordingSyncPoint {
  * synth clock, then linearly in synth time between sync points to recording
  * ms; past the last point the rest of the synth's length is stretched over
  * the rest of the recording. 0:00 is tick 0: the recording's time at tick 0
- * is subtracted, so a lead-in before the first beat isn't counted, and the
- * length runs from there to the recording's end.
+ * is subtracted, so a lead-in before the first beat isn't counted. The
+ * length is the recording's time at the song's last tick: alphaTab's
+ * `generateSyncPoints` always ends with a point at the last tick, so audio
+ * after the last bar isn't counted either. The tail rule only applies to
+ * sync points that stop short of the end.
  */
 export function recordingClock(synth: SongClock, syncPoints: readonly RecordingSyncPoint[], recordingLengthMs: number): SongClock {
   if (syncPoints.length === 0) return synth;

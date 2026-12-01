@@ -815,3 +815,86 @@ test('a recording-mode non-host participant does not seek-chase a far-ahead host
 
   expect(pageErrors).toEqual([]);
 });
+
+/**
+ * progress-strip-times-and-seek: the bar map carries each pass's beats and
+ * the song clock, the synth's once the MIDI loads, and the recording's in
+ * recording mode once the audio's length is known (song-clock.ts).
+ */
+type ClockMap = { plays: { beats?: number[]; start: number }[]; clock?: { lengthMs: number; tickToMs: (t: number) => number } | null } | null;
+
+test('publishes beats and the synth clock with the bar map', async ({ mount, page }) => {
+  const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __getApi: () => { isReadyForPlayback: boolean } }).__getApi().isReadyForPlayback), { timeout: 15_000 }).toBe(true);
+
+  const result = await page.evaluate(async () => {
+    const w = window as unknown as {
+      __getBarTickMap: () => ClockMap;
+      __getApi: () => { tickPosition: number; playerPositionChanged: { on: (fn: (e: { endTime: number }) => void) => void } };
+    };
+    const api = w.__getApi();
+    const endTime = await new Promise<number>((resolve) => {
+      api.playerPositionChanged.on((e) => resolve(e.endTime));
+      api.tickPosition = 100;
+    });
+    const map = w.__getBarTickMap();
+    return { endTime, lengthMs: map?.clock?.lengthMs ?? null, beats: map?.plays[0].beats ?? null };
+  });
+  expect(result.beats?.length).toBeGreaterThan(1);
+  expect(result.lengthMs).not.toBeNull();
+  expect(Math.abs(result.lengthMs! - result.endTime)).toBeLessThan(5);
+});
+
+test('in recording mode the clock follows the recording, not the synth', async ({ mount, page }) => {
+  // 16 bars notated at 120 bpm (32 s), recorded at 130 bpm (29.538 s).
+  const recordingRoot = path.resolve(__dirname, '../../test-fixtures/fixture-catalog/recording-skewed');
+  const recGp = fs.readFileSync(path.join(recordingRoot, 'recording-skewed.gp'));
+  const recMp3 = fs.readFileSync(path.join(recordingRoot, 'recording.mp3'));
+  const recSyncPoints = JSON.parse(fs.readFileSync(path.join(recordingRoot, 'meta.json'), 'utf8')).syncPoints;
+  await page.route('**/skewed.gp', (route) => route.fulfill({ body: recGp, contentType: 'application/octet-stream' }));
+  await page.route('**/recording.mp3', (route) => route.fulfill({ body: recMp3, contentType: 'audio/mpeg' }));
+
+  const component = await mount(PlaybackEngineHarness, {
+    props: { gpFilePath: '/skewed.gp', trackIndex: 0, recordingPath: '/recording.mp3', syncPoints: recSyncPoints },
+  });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+  const lengthMs = () => page.evaluate(() => (window as unknown as { __getBarTickMap: () => ClockMap }).__getBarTickMap()?.clock?.lengthMs ?? 0);
+  await expect.poll(lengthMs, { timeout: 20_000 }).toBeCloseTo(32_000, -1);
+
+  await page.evaluate(() => (window as unknown as { __switchSource: (s: string) => void }).__switchSource('recording'));
+  // The song's end in the recording (alphaTab's own end sync point), not the synth's 32 s.
+  await expect.poll(lengthMs, { timeout: 20_000 }).toBeCloseTo(29_538, -1);
+  const bar9 = await page.evaluate(() => {
+    const map = (window as unknown as { __getBarTickMap: () => ClockMap & { plays: { start: number }[] } }).__getBarTickMap()!;
+    return map.clock!.tickToMs(map.plays[8].start);
+  });
+  // Bar 9 starts at its sync point's recording time.
+  expect(bar9).toBeCloseTo(recSyncPoints[8].millisecondOffset, 0);
+});
+
+test('a rebuilt engine stops the old instance writing the position or the bar map', async ({ mount, page }) => {
+  const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __getBarTickMap: () => ClockMap }).__getBarTickMap()?.clock != null), { timeout: 20_000 }).toBe(true);
+
+  const after = await page.evaluate(() => {
+    type Emitter = { trigger: (e: unknown) => void };
+    const w = window as unknown as {
+      __getApi: () => { playerPositionChanged: Emitter; midiLoad: Emitter; tickCache: unknown };
+      __switchSong: (id: string, gp: string, trackIndex: number) => void;
+      __getBarTickMap: () => ClockMap;
+      __playbackPosition: { subscribe: (fn: (v: number) => void) => () => void };
+    };
+    const old = w.__getApi();
+    w.__switchSong('rebuild-1', '/fixture.gp', 0);
+    // The teardown cleared the map; the old instance's events must not write.
+    old.playerPositionChanged.trigger({ currentTime: 1, endTime: 2, currentTick: 4321, endTick: 9999, isSeek: false, originalTempo: 120, modifiedTempo: 120 });
+    old.midiLoad.trigger({});
+    let position = -1;
+    w.__playbackPosition.subscribe((v) => (position = v))();
+    return { position, map: w.__getBarTickMap() };
+  });
+  expect(after.position).not.toBe(4321);
+  expect(after.map).toBeNull();
+});
