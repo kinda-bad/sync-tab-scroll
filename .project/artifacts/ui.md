@@ -639,11 +639,19 @@ change it:
 | Song & part | Bar (Lobby) | Song: host; part: anyone | session / own part |
 | Menu (Settings, Help, About, Leave session, account) | Bar | Anyone | — |
 | Mute sound | Bar | Anyone | this device |
-| Start / Pause / Resume / Stop | Bar | Host | session |
+| Start / Pause / Resume / Stop (Space also starts, pauses and resumes, below) | Bar | Host | session |
 | Leave session | Menu, foot of the list | Anyone | own membership |
 | Ready / un-ready | Bar, status | Anyone, own | own readiness |
 | Sign in / Sign out / My catalogues | Menu, foot of the list, and Landing (`AccountMenu`) | Anyone; My catalogues for owners | account |
 | Help, About | Menu sections | — (static) | — |
+
+**Space is the host's transport key** (owner request 2026-11-30): in the
+Lobby it starts, as Start does (once a song is selected); in Playback it
+pauses or resumes, as Pause/Resume does. It is ignored while typing in a
+text field, while any dialog (a modal or the Menu) is open, when held (key
+repeat) or with a modifier, and for anyone but the host. A focused Bar
+button doesn't take it: Space acts as above rather than pressing that
+button. It never stops; Stop stays a click.
 
 The tabs in detail:
 

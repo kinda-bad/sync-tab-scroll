@@ -171,6 +171,61 @@ for (const { name, session, expected } of [
   });
 }
 
+// Space starts, pauses and resumes (ui/space-toggle.ts, owner request
+// 2026-11-30): the host only, not while a dialog is open; a focused Bar
+// button doesn't swallow it.
+const paused = (session: Session): Session => ({ ...session, playbackState: { ...session.playbackState, status: 'paused' as const } });
+
+for (const { name, session, expected } of [
+  { name: 'host, running: pauses', session: instrumentSession('playback'), expected: [{ type: 'playback-control', action: 'pause' }] },
+  { name: 'host, paused: resumes', session: paused(instrumentSession('playback')), expected: [{ type: 'playback-control', action: 'resume' }] },
+  { name: 'non-host: does nothing', session: asNonHost(instrumentSession('playback')), expected: [] },
+]) {
+  test(`Space during playback (${name})`, async ({ mount, page }) => {
+    await mount(AppHarness);
+    await setStore(page, 'playback', session);
+    await expect(page.locator('.bar-wrap')).toBeVisible();
+    await page.keyboard.press('Space');
+    expect(await playbackMessages(page)).toEqual(expected);
+  });
+}
+
+test('Space in the Lobby starts, like Start', async ({ mount, page }) => {
+  await mount(AppHarness);
+  await setStore(page, 'lobby', instrumentSession('lobby'));
+  await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled();
+  await page.keyboard.press('Space');
+  expect(await playbackMessages(page)).toEqual([{ type: 'playback-control', action: 'start' }]);
+});
+
+test('Space in the Lobby with no song selected does nothing', async ({ mount, page }) => {
+  await mount(AppHarness);
+  await setStore(page, 'lobby', { ...instrumentSession('lobby'), selectedSong: null });
+  await expect(page.getByRole('button', { name: 'Start' })).toBeDisabled();
+  // The Song & part modal auto-opens without a song; close it so only the song gate is tested.
+  const dialog = page.getByRole('dialog', { name: 'Song & part' });
+  if (await dialog.count()) await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.keyboard.press('Space');
+  expect(await playbackMessages(page)).toEqual([]);
+});
+
+test('Space with a Bar button focused still pauses, without pressing that button', async ({ mount, page }) => {
+  await mount(AppHarness);
+  await setStore(page, 'playback', instrumentSession('playback'));
+  await page.getByRole('button', { name: 'Stop' }).focus();
+  await page.keyboard.press('Space');
+  expect(await playbackMessages(page)).toEqual([{ type: 'playback-control', action: 'pause' }]);
+});
+
+test('Space while a dialog is open does nothing', async ({ mount, page }) => {
+  await mount(AppHarness);
+  await setStore(page, 'playback', paused(instrumentSession('playback')));
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
+  await page.keyboard.press('Space');
+  expect(await playbackMessages(page)).toEqual([]);
+});
+
 // T002 (tasks-icons-a11y-ticker-a10d.md), menu-consolidation: the Menu
 // control renders lucide `menu`; Leave session keeps lucide `power`
 // (feedback-song-part-control-during-playb-dba8 F003), now inside the Menu.
