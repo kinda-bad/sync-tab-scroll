@@ -1,7 +1,7 @@
 ---
 name: datamodel
 status: stable
-last_updated: 2026-11-28
+last_updated: 2026-11-30
 diagram_type: erDiagram
 render_section: Datamodel
 diagram_status: stale
@@ -112,7 +112,7 @@ no key — so existing local/personal deployments need no migration.
 | catalogueId | string | `Catalogue.id` this song belongs to — `"default"` for a song with no catalogue directory (backward compatibility, above) |
 | name | string | |
 | artist | string | |
-| gpFilePath | string | Client-fetchable URL path to the source `.gp` file (e.g. `/catalog/creep/creep.gp`), not a server filesystem path — the server serves the catalog directory statically over HTTP (infrastructure.md) and the loader rewrites the on-disk path to this URL before publishing `CatalogSong` to any client. One multi-track file per song, matching how Guitar Pro files are normally authored. Loaded once by the client and shared across every part; each `CatalogPart` selects a track within it via `trackIndex` |
+| gpFilePath | string | Client-fetchable URL path to the source `.gp` file (e.g. `/catalog/creep/creep.gp`); for a song in a private catalogue it carries a signed `?exp=…&sig=…` query, as do `lyricsLrc` and `recordingPath` (infrastructure.md "Private catalogue files need a signed link"). Not a server filesystem path — the server serves the catalog directory statically over HTTP (infrastructure.md) and the loader rewrites the on-disk path to this URL before publishing `CatalogSong` to any client. One multi-track file per song, matching how Guitar Pro files are normally authored. Loaded once by the client and shared across every part; each `CatalogPart` selects a track within it via `trackIndex` |
 | parts | CatalogPart[] | Instrument parts available for this song |
 | lyricsLrc | string \| null | Client-fetchable URL path to the raw `.lrc` synced-lyrics file (same URL-rewriting as `gpFilePath`, infrastructure.md). Normally derived from the GP file's embedded lyrics (per-line end timestamps come from GP's last-syllable timing, encoded as blank-text gap lines), with lrclib.net consulted only for line-break placement if GP lacks it; falls back to an lrclib.net-sourced `.lrc` entirely when the GP file has no embedded lyrics at all. Null if no lyrics found either way. Drives the primary lyrics view's timing animation directly from `.lrc` timestamps. Gates whether `'lyrics'` is selectable as a part in the lobby (ui.md) **Time base** (2026-11-27): a GP-derived `.lrc` is timed on the tab's own playback timeline (repeats expanded, pipeline.md Repeats); an lrclib-sourced one (`lyricsTrackIndex` null) is studio-recording time, which the client converts to tab time through `syncPoints` when present (infrastructure.md Lyrics time base). `lyricsTrackIndex === null` is how the client knows which — no separate field |
 | lyricsTrackIndex | number \| null | Index into `gpFilePath`'s parsed score identifying which track's beats actually carry the GP-embedded lyrics (`Beat.lyrics`) — the track lyrics were authored on, not necessarily any `CatalogPart.trackIndex` (the lyrics-bearing track may not be offered as a selectable instrument part at all). Null whenever `lyricsLrc` came from the lrclib.net fallback (no GP-embedded lyrics to point at). The client reads this track's beats at render time to derive syllable text + tick position for the in-tab overlay — no separate tick-map artifact is published (see Normalization Rules) |
