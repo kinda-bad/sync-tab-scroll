@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 branch: feat/progress-strip-times-and-seek
 created: 2026-11-30
 features: [progress-strip-times-and-seek]
@@ -441,7 +441,8 @@ Principle VII): write the test, see it fail, then implement.
 ## Open Questions
 
 Each one has a proposed default, which the plan already assumes, and an
-alternative.
+alternative. The user approved the plan on 2026-11-30 with every default,
+so each question is answered in place below.
 
 1. **What the strip shows in the Lobby.** Stopped means the Lobby, and
    the Lobby strip shows readiness today. *Default:* once this device has
@@ -450,44 +451,56 @@ alternative.
    fill shows only before that; the status line keeps "3/4 ready".
    *Alternative:* the Lobby strip stays readiness, so strip seeking only
    works while paused, and Lobby seeking stays click-the-tab.
+   **Answer** (user, 2026-11-30: default).
 2. **Times in recording mode.** *Default:* follow the recording (its
    length, its clock), so the strip matches what you hear. *Alternative:*
    always the synth's notated time. That is simpler, but can disagree with
    the audio where the recording drifts from the score.
+   **Answer** (user, 2026-11-30: default).
 3. **Where 0:00 is on a recording with a lead-in.** *Default:* 0:00 is
    the score's first beat (tick 0), and the length runs from there to the
    recording's end, because the lead-in is never played. *Alternative:*
    the recording's own clock, so bar 1 might read 0:04.
+   **Answer** (user, 2026-11-30: default).
 4. **Beats in compound meters.** *Default:* a beat is the time signature's
    bottom note, as the beat widget counts, so 6/8 has six beats.
    *Alternative:* the felt beat (dotted quarters), so 6/8 has two and 12/8
    has four. The beat widget would change too, to stay consistent.
+   **Answer** (user, 2026-11-30: default).
 5. **Thickness and label style.** *Default:* `1.25rem` (20px), labels in
    small solid chips over the fill. *Alternative:* a thinner `1rem`
    strip, with labels on a row just below it (more readable, but more
    vertical space).
+   **Answer** (user, 2026-11-30: default).
 6. **How markers look, and where.** *Default:* a thin colored tick (start
    in the "live" color, early stop in the "riot" color) with a time chip,
    shown in the Lobby and in Playback. *Alternative:* flag-shaped markers,
    or showing them only during playback.
+   **Answer** (user, 2026-11-30: default).
 7. **Repeated bars in the hover preview.** *Default:* "bar 12 beat 3",
    adding "(pass 2)" only for a bar that plays more than once.
    *Alternative:* never show the pass (simpler, but two strip positions
    would read the same).
+   **Answer** (user, 2026-11-30: default).
 8. **Touch.** *Default:* a tap seeks at once, and a drag previews and
    seeks on release. *Alternative:* the first tap previews, and a second
    tap confirms (safer against stray taps, slower).
+   **Answer** (user, 2026-11-30: default).
 9. **Home/End keys.** *Default:* not in this plan; only the arrows were
    decided. *Alternative:* Home goes to the start (marker), End goes to
    the last bar, as sliders usually do.
+   **Answer** (user, 2026-11-30: default).
 10. **The host's strip while playing.** *Default:* the host's strip is
     always a `slider`, marked disabled while running; everyone else gets
     a `progressbar`. *Alternative:* the host's strip switches to a
     `progressbar` while running and back to a `slider` when paused.
+    **Answer** (user, 2026-11-30: default).
 11. **Holding an arrow key.** *Default:* the key repeats, stepping bar
     after bar, and one seek goes out when you let go. *Alternative:* one
     step per press, ignoring repeats, as Space does.
+    **Answer** (user, 2026-11-30: default).
 12. **Artifact edits.** *Default:* `ui.md` and `brand.md` are edited in
     Phase 1, after approval, not before (this run couldn't confirm them).
     *Alternative:* edit them now, before approval, as ardd-plan normally
     does once you confirm the proposed changes.
+    **Answer** (user, 2026-11-30: default).
