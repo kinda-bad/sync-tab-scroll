@@ -42,7 +42,7 @@ export async function sendOwnerVisibleCatalog(
   if (ownedCatalogueIds.length === 0) return;
 
   const withoutOwnership = visibleCatalog(ctx.catalogStore.get(), session);
-  const withOwnership = visibleCatalog(ctx.catalogStore.get(), session, ownedCatalogueIds);
+  const withOwnership = visibleCatalog(ctx.catalogStore.get(), session, ownedCatalogueIds, ctx.catalogStore.fileLinks);
   if (withOwnership.catalogues.length === withoutOwnership.catalogues.length) return; // ownership added nothing new
 
   ctx.connections.send(socket, { type: 'catalog', ...withOwnership });

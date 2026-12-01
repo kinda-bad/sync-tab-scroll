@@ -4,7 +4,7 @@ import type { CatalogPart, CatalogSong, Catalogue, FlatSyncPoint, PassLyricRawLi
 import { parseCatalogueRecord, type CatalogueRecord } from '@sync-tab-scroll/pipeline';
 import { hasConsent } from './consent.js';
 
-const DEFAULT_CATALOGUE_ID = 'default';
+export const DEFAULT_CATALOGUE_ID = 'default';
 
 interface SongMeta {
   name: string;
