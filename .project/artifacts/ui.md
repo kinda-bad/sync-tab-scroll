@@ -529,9 +529,12 @@ visually-hidden "Host" text keeping it announced (feedback F002).
 
 **Accessibility rule (feedback F003)**: every icon-only control always
 carries a non-empty accessible name — `Button.svelte`'s `iconOnly` mode
-sets `aria-label`/`title` from the same `label` a text button would show,
-so screen readers read the original wording even though no text is
-visibly rendered. Tooltips and `title` *complement* that name, never
+sets `aria-label` from the same `label` a text button would show, so
+screen readers read the original wording even though no text is visibly
+rendered. `title` and the Tooltip show that `label` too, unless the
+control gives its own hover text through the `tooltip` prop (the pick
+buttons: "Click a bar in the tab"); the accessible name stays the
+`label` either way. Tooltips and `title` *complement* that name, never
 substitute for it. Decorative icons (including icons inside labelled or
 text-bearing controls, and status icons like the crown) are
 `aria-hidden`, with adjacent or SR-only text wherever the meaning must
@@ -1676,9 +1679,13 @@ every rule below assumes):
   Menu is hidden and the pick banner shows until the pick ends. A click on
   a bar ends it with that bar. Escape (which then doesn't also close the
   Menu), the banner's Cancel, a click outside the tab (the Bar, the page
-  margins), closing the Menu, and an engine rebuild (a song, audio source
-  or view change, or a switch to or from the Lyrics part) cancel it,
-  leaving the input as it was. A click inside the tab that hits no bar
+  margins), closing the Menu, the system back gesture, and an engine
+  rebuild (a song, audio source or view change, or a switch to or from the
+  Lyrics part) cancel it, leaving the input as it was. On a phone, back
+  during a pick cancels it and returns to the Menu's section list; it
+  doesn't close the Menu. After a cancel, focus goes back to the pick
+  button, unless the Menu closed with it. A click inside the tab that hits
+  no bar
   (between rows) is ignored, and the pick keeps waiting. A switch between
   instrument parts re-renders the same engine, so a pick carries on with
   the new part's tab. In phone portrait with the horizontal view, the

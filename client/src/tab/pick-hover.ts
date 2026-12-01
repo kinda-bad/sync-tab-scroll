@@ -1,4 +1,5 @@
 import type { AlphaTabApi } from '@coderline/alphatab';
+import { barOfBeat } from '../playback/bar-tick';
 import { measurePick } from '../playback/measure-pick';
 
 /**
@@ -31,7 +32,7 @@ export function installPickHover(api: AlphaTabApi, container: HTMLElement): () =
     if (!surface || !lookup) return hide();
     const s = surface.getBoundingClientRect();
     const beat = lookup.getBeatAtPos(event.clientX - s.left, event.clientY - s.top);
-    const bounds = beat ? lookup.findMasterBarByIndex(beat.voice.bar.masterBar.index)?.visualBounds : null;
+    const bounds = beat ? lookup.findMasterBarByIndex(barOfBeat(beat) - 1)?.visualBounds : null;
     if (!bounds) return hide();
     if (!highlight) {
       highlight = document.createElement('div');

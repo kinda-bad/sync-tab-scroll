@@ -10,8 +10,9 @@
   // Icon-only bar controls (tasks-bottom-bar-icons-47a6.md T001): `icon` is
   // a Svelte component (e.g. a lucide-svelte icon) rendered in place of the
   // visible `{label}` text when `iconOnly` is true. The label is never
-  // lost — it moves to `aria-label`/`title` so the control stays
-  // screen-reader- and hover-tooltip-accessible despite showing no text.
+  // lost — it moves to `aria-label` so the control stays
+  // screen-reader-accessible despite showing no text, and to `title` and
+  // the Tooltip as the hover text, unless `tooltip` (below) gives another.
   export let icon: Component<{ size?: number; 'aria-hidden'?: boolean | 'true' | 'false' }> | undefined = undefined;
   export let iconOnly = false;
   // Optional queryable identifier (defect b16e2ab1): most controls are

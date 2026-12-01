@@ -6,6 +6,8 @@
   import { beatWidgetState } from '../playback/beat-widget-driver';
   import { visualMetronome } from '../preferences/preferences';
   import type { WsClient } from '../session/ws-client';
+  import { measurePick } from '../playback/measure-pick';
+  import { get } from 'svelte/store';
 
   onMount(() => {
     // Records outgoing messages so CTs can assert client→server round-trips
@@ -21,6 +23,8 @@
     // Lets a layout CT show the beat widget without a running count-in.
     (window as unknown as { __beatWidgetState: typeof beatWidgetState }).__beatWidgetState = beatWidgetState;
     (window as unknown as { __metronomeStore: typeof visualMetronome }).__metronomeStore = visualMetronome;
+    // Read-only: the active pick from the tab, or null (measure-pick.ts).
+    (window as unknown as { __measurePick: () => unknown }).__measurePick = () => get(measurePick);
   });
 </script>
 

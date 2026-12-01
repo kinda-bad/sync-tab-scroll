@@ -68,7 +68,16 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   const reconcile = (s: ClientState) => {
     latestSession = s.session;
     latestSelfId = s.selfParticipantId;
-    if (!s.session || !api.isReadyForPlayback) return;
+    if (!s.session) return;
+    // A pick can start before the player is ready (the pick buttons enable
+    // once the score loads), and alphaTab seeks on a click as soon as the
+    // MIDI exists: the pick's click settings can't wait for readiness.
+    if (picking && lastAppliedInteraction !== false) {
+      api.settings.player.enableUserInteraction = false;
+      api.updateSettings();
+      lastAppliedInteraction = false;
+    }
+    if (!api.isReadyForPlayback) return;
     if (s.session.playbackState.status !== 'running') finishedWhileRunning = false;
 
     // alphaTab's native click-to-seek is already active by default
