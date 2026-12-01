@@ -249,14 +249,14 @@
 {/if}
 
 <style>
-  /* Desktop: a side panel from just under the hazard strip down to the
+  /* Desktop: a side panel from just under the position strip down to the
      Bar's real top (--bar-height-live), so the Bar's transport is never
      under it. Above the lyrics strip, below modals, toasts and the
      connection banner, so a start-negotiation modal or a toast is never
      hidden behind it (tokens.css stacking order). */
   .menu {
     position: fixed;
-    top: 0.75rem;
+    top: var(--strip-height);
     right: 0;
     bottom: var(--bar-height-live, var(--bar-height));
     /* Undo the user-agent <dialog> box (inset-inline: 0, fit-content

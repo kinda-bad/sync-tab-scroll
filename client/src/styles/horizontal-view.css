@@ -23,15 +23,15 @@
 .engine-containers.horizontal.visible {
   display: flex;
   flex-direction: column;
-  /* The viewport between the top hazard strip and the bottom Bar, by the
+  /* The viewport between the top position strip and the bottom Bar, by the
      Bar's real height (Bar.svelte's --bar-height-live). The same space is
      kept free below the view, so the page can scroll it fully into place
      however much sits above it. */
-  height: calc(100dvh - var(--space-6) - var(--bar-height-live, var(--bar-height)));
+  height: calc(100dvh - var(--strip-height) - var(--bar-height-live, var(--bar-height)));
   margin-bottom: var(--bar-height-live, var(--bar-height));
   padding-bottom: 0;
   overflow: hidden;
-  scroll-margin-top: var(--space-6);
+  scroll-margin-top: var(--strip-height);
 }
 .engine-containers.horizontal .lyrics-overlay-container {
   flex: 1 1 0;
@@ -148,8 +148,8 @@
   justify-content: center;
   overflow: hidden;
   padding: 0;
-  height: calc(100dvh - var(--space-6) - var(--bar-height-live, var(--bar-height)));
-  margin-top: var(--space-6);
+  height: calc(100dvh - var(--strip-height) - var(--bar-height-live, var(--bar-height)));
+  margin-top: var(--strip-height);
 }
 .full-lyrics-view.horizontal .hview-lyrics {
   flex: none;
@@ -177,7 +177,7 @@
 @media (orientation: portrait) and (max-width: 600px) {
   .hview-rotate-prompt {
     position: fixed;
-    inset: var(--space-6) 0 var(--bar-height-live, var(--bar-height)) 0;
+    inset: var(--strip-height) 0 var(--bar-height-live, var(--bar-height)) 0;
     z-index: var(--z-hview-prompt);
     display: flex;
     flex-direction: column;

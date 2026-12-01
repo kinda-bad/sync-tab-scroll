@@ -384,12 +384,10 @@
     display: none;
   }
   .app-content.with-bar {
-    /* The hazard strip now pins to the very top of the viewport
-       (Bar.svelte's .hazard-wrap) instead of sitting above the nav bar —
-       clear it here so top content isn't hidden behind it. HazardBar
-       itself renders at ~0.625rem tall (0.5rem height + 1px border each
-       side); --space-6 gives a bit of breathing room beyond that. */
-    padding-top: var(--space-6);
+    /* The top strip (Bar.svelte's .hazard-wrap, --strip-height tall) is
+       pinned to the very top of the viewport: clear it here, with a little
+       breathing room, so top content isn't hidden behind it. */
+    padding-top: calc(var(--strip-height) + var(--space-1));
     /* Clears the persistent, bottom-pinned Bar's own height alone now —
        it no longer needs to also account for the hazard strip's height,
        since that moved out from above it to the top of the viewport. */

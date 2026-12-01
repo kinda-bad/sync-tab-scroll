@@ -19,7 +19,8 @@
 <style>
   .hazard-bar {
     position: relative;
-    height: 0.5rem;
+    box-sizing: border-box;
+    height: var(--strip-height);
     border: 1px solid var(--border);
   }
 
