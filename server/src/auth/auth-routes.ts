@@ -23,6 +23,8 @@ export interface AuthRouterOptions {
   providers: OAuthProviderRegistry;
   /** T014: surfaced on `/me` so the client can render "Add song" absent (not disabled) when the server has the route gated off. Defaults to `true`, matching `config.ts`'s `songUploadEnabled` default. */
   songUploadEnabled?: boolean;
+  /** Surfaced on `/me` so the client can leave out the Recordings panel when the recording upload is off. Defaults to `true`, like `config.ts`. */
+  recordingUploadEnabled?: boolean;
 }
 
 /** Signed OAuth transaction carried in `sts_auth_tx` between `/login` and `/callback`. */
@@ -54,7 +56,7 @@ function redirect(res: ServerResponse, location: string, cookies: string[] = [])
  * self-disables with zero effect on the anonymous path (design §2).
  */
 export function createAuthRequestHandler(opts: AuthRouterOptions): (req: IncomingMessage, res: ServerResponse) => boolean {
-  const { store, config, providers, songUploadEnabled = true } = opts;
+  const { store, config, providers, songUploadEnabled = true, recordingUploadEnabled = true } = opts;
   const cookieOpts = authCookieOptions(config.publicBaseUrl);
 
   async function handleMe(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -73,7 +75,7 @@ export function createAuthRequestHandler(opts: AuthRouterOptions): (req: Incomin
         console.error('[auth] /me ownership lookup failed:', err instanceof Error ? err.message : err);
       }
     }
-    json(res, 200, { accountsEnabled: store.enabled, user: resolved?.user ?? null, ownedCatalogueIds, songUploadEnabled });
+    json(res, 200, { accountsEnabled: store.enabled, user: resolved?.user ?? null, ownedCatalogueIds, songUploadEnabled, recordingUploadEnabled });
   }
 
   async function handleLogin(provider: OAuthProvider, res: ServerResponse): Promise<void> {

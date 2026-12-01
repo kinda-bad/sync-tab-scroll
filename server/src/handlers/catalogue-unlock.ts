@@ -87,7 +87,7 @@ export function handleCatalogueUnlock(ctx: HandlerContext, socket: WebSocket, me
       );
       if (added.length > 0) {
         broadcastSessionState(ctx, live);
-        ctx.connections.broadcast(code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), live) }));
+        ctx.connections.broadcast(code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), live, [], ctx.catalogStore.fileLinks) }));
       }
 
       // Persist the unlock for a logged-in host (infrastructure.md "Persisting the

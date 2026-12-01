@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogSong } from '@sync-tab-scroll/shared';
 import type { LoadedCatalog } from './catalog-loader.js';
+import { createFileLinks } from './file-links.js';
 import { visibleCatalog } from './visible-catalog.js';
 
 function song(id: string, catalogueId: string): CatalogSong {
@@ -71,5 +72,37 @@ describe('visibleCatalog', () => {
     const result = visibleCatalog(mixedCatalog, { unlockedCatalogueIds: [] });
 
     expect(result.catalogues.map((c) => c.id)).toEqual(['default']);
+  });
+
+  describe('file links', () => {
+    const links = createFileLinks(Buffer.alloc(32, 1));
+    const now = Date.UTC(2026, 10, 30, 12);
+    const withFiles: LoadedCatalog = {
+      catalogues: mixedCatalog.catalogues.map((c) => (c.id === 'premium-pack' ? { ...c, epoch: 2 } : c)),
+      songs: [
+        song('creep', 'default'),
+        { ...song('bonus', 'premium-pack'), gpFilePath: '/catalog/premium-pack/bonus/Bonus Song.gp', lyricsLrc: '/catalog/premium-pack/bonus/lyrics.lrc', recordingPath: '/catalog/premium-pack/bonus/recording.mp3' },
+        { ...song('plain', 'premium-pack'), gpFilePath: '/catalog/premium-pack/plain/p.gp' },
+      ],
+    };
+
+    it('signs every file of a private catalogue song, and leaves public songs and missing files alone', () => {
+      const result = visibleCatalog(withFiles, { unlockedCatalogueIds: ['premium-pack'] }, [], links, now);
+      const byId = new Map(result.songs.map((s) => [s.id, s]));
+
+      expect(byId.get('creep')!.gpFilePath).toBe('/catalog/creep/song.gp');
+      const bonus = byId.get('bonus')!;
+      expect(bonus.gpFilePath).toBe(`/catalog/premium-pack/bonus/Bonus Song.gp?${links.sign('premium-pack/bonus/Bonus Song.gp', 2, now)}`);
+      expect(bonus.lyricsLrc).toBe(`/catalog/premium-pack/bonus/lyrics.lrc?${links.sign('premium-pack/bonus/lyrics.lrc', 2, now)}`);
+      expect(bonus.recordingPath).toBe(`/catalog/premium-pack/bonus/recording.mp3?${links.sign('premium-pack/bonus/recording.mp3', 2, now)}`);
+      const plain = byId.get('plain')!;
+      expect(plain.lyricsLrc).toBeNull();
+      expect(plain.recordingPath).toBeNull();
+    });
+
+    it('leaves the loaded catalog untouched', () => {
+      visibleCatalog(withFiles, { unlockedCatalogueIds: ['premium-pack'] }, [], links, now);
+      expect(withFiles.songs[1]!.gpFilePath).toBe('/catalog/premium-pack/bonus/Bonus Song.gp');
+    });
   });
 });

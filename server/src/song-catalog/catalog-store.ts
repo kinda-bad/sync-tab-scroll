@@ -1,4 +1,5 @@
 import { loadCatalog, type LoadedCatalog } from './catalog-loader.js';
+import { createFileLinks, type FileLinks } from './file-links.js';
 
 /**
  * The server's one in-memory catalog (constitution I; infrastructure.md
@@ -14,6 +15,8 @@ export class CatalogStore {
   private current: LoadedCatalog;
   /** The last queued rescan; the next one starts after it settles. */
   private queue: Promise<void> = Promise.resolve();
+  /** Signs and checks links to private catalogues' files, with a secret made when the store is (plan-private-catalogue-file-access). */
+  readonly fileLinks: FileLinks = createFileLinks();
 
   /** `initial` is served until the first `rescan()`; `scan` runs on every `rescan()`. */
   constructor(

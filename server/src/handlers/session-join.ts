@@ -111,7 +111,7 @@ export function handleSessionJoin(ctx: HandlerContext, socket: WebSocket, messag
     ctx.sessionStore.scheduleHostReassignment(session.code, () => promoteNextHost(ctx, session.code));
   }
   broadcastSessionState(ctx, session);
-  ctx.connections.send(socket, { type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) });
+  ctx.connections.send(socket, { type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session, [], ctx.catalogStore.fileLinks) });
 
   // Host-only membership auto-unlock (T014): fires only if this joiner IS the
   // session host (e.g. the host reconnecting/reclaiming their seat) — a normal

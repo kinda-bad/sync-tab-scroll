@@ -153,6 +153,11 @@ the `dev-placeholder` consent version (`.project/artifacts/datamodel.md`,
 Production Annotations). See `.project/artifacts/infrastructure.md`'s
 upload trust surface for the full design.
 
+Owners can also add or replace a song's `recording.mp3` from the same modal
+("Recordings"). The server refuses anything that isn't a constant-bitrate
+MP3 and rescans the catalog. `RECORDING_UPLOAD_ENABLED` (default `true`)
+turns it off, separately from `SONG_UPLOAD_ENABLED`.
+
 ## Running tests
 
 Run `pnpm build` first (see above). Every command runs from the repo root.
