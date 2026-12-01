@@ -9,10 +9,11 @@ This page is the procedure for adding and editing one, written so a person
 or a coding agent can follow it. Agents are expected to do the editing,
 directly in the tab's XML, from the player's description of what they play.
 
-The app doesn't do anything special with custom parts yet: they show up in
-the Song & part picker as an ordinary part. Grouping them, the **Custom**
-badge, collapsing the original parts and muting them by default are planned
-in `.project/features/custom-parts-and-part-grouping.md`.
+A custom part shows up in the Song & part picker as an ordinary part. The
+original parts it replaces can be marked `unused` (step 4), which collapses
+them in the picker and mutes them by default. Grouping custom parts and the
+**Custom** badge are planned in
+`.project/features/custom-parts-and-part-grouping.md`.
 
 ## The rules
 
@@ -224,8 +225,8 @@ part changed:
 ## Things that undo a custom part
 
 - **Re-running `extract-lyrics` on the song.** The pipeline rebuilds
-  `parts` from the `.gp` and today keeps only each part's name, so `custom`
-  and `role` are dropped, and in a `meta.json` with no `trackNames`, the
+  `parts` from the `.gp` and today keeps only each part's name, so `custom`,
+  `role` and `unused` are dropped, and in a `meta.json` with no `trackNames`, the
   changed track count also resets hand-set part names. Until the pipeline
   keeps these fields (planned), don't re-run it on a song with custom parts;
   if it has to be re-run, restore the dropped fields from git afterwards.

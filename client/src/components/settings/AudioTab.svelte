@@ -8,7 +8,8 @@
   import TrackRow from '../TrackRow.svelte';
   import SettingSection from './SettingSection.svelte';
   import ToggleButton from './ToggleButton.svelte';
-  import { audibleMetronome, mutedByDefault, trackMute, trackMutes, visualMetronome } from '../../preferences/preferences';
+  import { audibleMetronome, trackMute, trackMutes, visualMetronome } from '../../preferences/preferences';
+  import { splitUnusedParts } from '../../catalog/unused-parts';
   import { readable } from 'svelte/store';
   import { isRecordingCapable, type PlaybackSource } from '@sync-tab-scroll/shared';
 
@@ -37,17 +38,16 @@
   const songId = $derived(session?.selectedSong ?? null);
   const parts = $derived(session?.availableParts ?? []);
   const NO_MUTES = readable<Record<number, boolean>>({});
-  const mutesStore = $derived(songId ? trackMutes(songId, parts.map((p) => p.trackIndex), parts) : NO_MUTES);
+  const mutesStore = $derived(songId ? trackMutes(songId, parts) : NO_MUTES);
   // Parts the band doesn't play (`CatalogPart.unused`) are listed last, under
-  // their own heading; they start muted (preferences.ts mutedByDefault). Each
-  // keeps its index in availableParts, which $partNames follows.
-  const indexedParts = $derived(parts.map((part, i) => ({ part, i })));
-  const playedParts = $derived(indexedParts.filter(({ part }) => !part.unused));
-  const unusedParts = $derived(indexedParts.filter(({ part }) => part.unused));
+  // their own heading; they start muted (preferences.ts mutedByDefault).
+  const split = $derived(splitUnusedParts(parts));
+  const playedParts = $derived(split.played);
+  const unusedParts = $derived(split.unused);
   const mutes = $derived($mutesStore);
 
   function setMuted(trackIndex: number, muted: boolean) {
-    if (songId) trackMute(songId, trackIndex, mutedByDefault(parts, trackIndex)).set(muted);
+    if (songId) trackMute(songId, trackIndex, parts).set(muted);
   }
 
   // Two personal, this-device-only settings (feedback-settings-playback-and-

@@ -941,8 +941,8 @@ The tabs in detail:
     band (muted at first)" note, and **start muted**: a part's mute
     preference defaults to on when it is unused, so it applies only until
     this device mutes or unmutes it (preferences.ts `mutedByDefault`; the
-    engine applies the same default to its synth track). Each part on its own row rather than
-    sharing one flex-wrapped row of buttons. **Each part row is exactly one
+    engine applies the same default to its synth track). Each part is on
+    its own row rather than sharing one flex-wrapped row of buttons. **Each part row is exactly one
     line** (`TrackRow.svelte`; feedback settings-tracks-rows F001/F002),
     listing every part in `Session.availableParts` rendered through the
     part-name display rule (Lobby View, above — instrument prominent,

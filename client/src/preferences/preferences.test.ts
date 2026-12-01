@@ -58,7 +58,7 @@ const CASES: { name: string; store: Writable<unknown>; key: string; fallback: un
   { name: 'measure bar number', store: measureBarNumber, key: 'sync-tab-scroll:lyrics-measure-bar-number', fallback: true, value: false, raw: 'off', invalid: 'banana' },
   { name: 'visual metronome', store: visualMetronome, key: 'sync-tab-scroll:metronome-visual', fallback: false, value: true, raw: 'on', invalid: 'banana' },
   { name: 'audible metronome', store: audibleMetronome, key: 'sync-tab-scroll:metronome-audible', fallback: false, value: true, raw: 'on', invalid: 'banana' },
-  { name: 'track mute', store: trackMute('song-1', 2), key: 'sync-tab-scroll:mute:song-1:2', fallback: false, value: true, raw: 'on', invalid: 'banana' },
+  { name: 'track mute', store: trackMute('song-1', 2, []), key: 'sync-tab-scroll:mute:song-1:2', fallback: false, value: true, raw: 'on', invalid: 'banana' },
   { name: 'bars per row', store: barsPerRow, key: 'sync-tab-scroll:bars-per-row', fallback: null, value: 4, raw: '4', invalid: 'abc' },
   { name: 'horizontal view', store: horizontalView, key: 'sync-tab-scroll:horizontal-view', fallback: false, value: true, raw: 'on', invalid: 'banana' },
   {
@@ -127,9 +127,9 @@ describe('collapsed catalogues', () => {
 
 describe('track mute', () => {
   it('keeps mutes separate per song and per track', () => {
-    trackMute('song-1', 0).set(true);
-    expect(get(trackMute('song-2', 0))).toBe(false);
-    expect(get(trackMute('song-1', 1))).toBe(false);
+    trackMute('song-1', 0, []).set(true);
+    expect(get(trackMute('song-2', 0, []))).toBe(false);
+    expect(get(trackMute('song-1', 1, []))).toBe(false);
   });
 
   it('a part the band does not play starts muted until set', () => {
@@ -137,14 +137,27 @@ describe('track mute', () => {
     expect(mutedByDefault(parts, 0)).toBe(false);
     expect(mutedByDefault(parts, 1)).toBe(true);
     expect(mutedByDefault(parts, 5)).toBe(false);
-    expect(get(trackMutes('song-4', [0, 1], parts))).toEqual({ 0: false, 1: true });
-    trackMute('song-4', 1, true).set(false);
-    expect(get(trackMutes('song-4', [0, 1], parts))).toEqual({ 0: false, 1: false });
+    expect(get(trackMutes('song-4', parts))).toEqual({ 0: false, 1: true });
+    trackMute('song-4', 1, parts).set(false);
+    expect(get(trackMutes('song-4', parts))).toEqual({ 0: false, 1: false });
   });
 
-  it("trackMutes gathers a song's tracks by index", () => {
-    trackMute('song-3', 1).set(true);
-    expect(get(trackMutes('song-3', [0, 1]))).toEqual({ 0: false, 1: true });
+  it("an unused part's default doesn't depend on which caller asked first", () => {
+    const parts = [{ trackIndex: 0 }, { trackIndex: 1, unused: true }];
+    // A caller without the parts creates the stored mute first...
+    expect(get(trackMute('song-5', 1, []))).toBe(false);
+    // ...and one with them still gets the part's own default.
+    expect(get(trackMute('song-5', 1, parts))).toBe(true);
+    expect(get(trackMutes('song-5', parts))).toEqual({ 0: false, 1: true });
+  });
+
+  it('a truthy non-boolean unused still counts', () => {
+    expect(mutedByDefault([{ trackIndex: 0, unused: 'true' as unknown as boolean }], 0)).toBe(true);
+  });
+
+  it("trackMutes gathers a song's parts by track index", () => {
+    trackMute('song-3', 1, []).set(true);
+    expect(get(trackMutes('song-3', [{ trackIndex: 0 }, { trackIndex: 1 }]))).toEqual({ 0: false, 1: true });
   });
 });
 

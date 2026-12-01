@@ -546,6 +546,41 @@ test('applies no mute calls when no mute preference is stored for the song', asy
   expect(calls).toEqual([]);
 });
 
+/**
+ * A part the band doesn't play (`CatalogPart.unused`) starts muted in the
+ * synth until this device sets its mute itself.
+ */
+const UNUSED_SECOND_PART = {
+  parts: [
+    { instrumentName: 'Guitar', trackIndex: 0 },
+    { instrumentName: 'Bass', trackIndex: 1, unused: true },
+  ],
+};
+
+test("mutes a part the band doesn't play once scoreLoaded fires", async ({ mount, page }) => {
+  const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/two-track.gp', trackIndex: 0, songOverrides: UNUSED_SECOND_PART } });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+
+  const calls = await page.evaluate(
+    () => (window as unknown as { __changeTrackMuteCalls: { trackIndexes: number[]; mute: boolean }[] }).__changeTrackMuteCalls,
+  );
+  expect(calls).toEqual([{ trackIndexes: [1], mute: true }]);
+});
+
+test("leaves a part the band doesn't play unmuted when this device unmuted it", async ({ mount, page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('sync-tab-scroll:mute:creep:1', 'off');
+  });
+
+  const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/two-track.gp', trackIndex: 0, songOverrides: UNUSED_SECOND_PART } });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+
+  const calls = await page.evaluate(
+    () => (window as unknown as { __changeTrackMuteCalls: { trackIndexes: number[]; mute: boolean }[] }).__changeTrackMuteCalls,
+  );
+  expect(calls).toEqual([]);
+});
+
 test('debounces rapid host seeks into a single broadcast carrying the last tick', async ({ mount, page }) => {
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
   await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });

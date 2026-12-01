@@ -63,7 +63,7 @@
     // real "mute this part" preference for the harness's song, which the
     // engine follows.
     (window as unknown as { __setTrackMute: (trackIndex: number, muted: boolean) => void }).__setTrackMute = (trackIndex, muted) =>
-      trackMute('creep', trackIndex).set(muted);
+      trackMute('creep', trackIndex, []).set(muted);
 
     const song: CatalogSong = {
       id: 'creep',

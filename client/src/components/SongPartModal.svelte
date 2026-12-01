@@ -8,6 +8,7 @@
   import { activationKeyError } from '../ui/input-validation';
   import { filterSongs, normalizeForSearch } from '../catalog/song-search';
   import { collapsedCatalogues } from '../preferences/preferences';
+  import { splitUnusedParts } from '../catalog/unused-parts';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
   import type { SelectedPart } from '@sync-tab-scroll/shared';
@@ -125,11 +126,10 @@
 
   // Parts the band doesn't play (`CatalogPart.unused`, owner request
   // 2026-11-30) sit in a collapsed section below the rest, which starts open
-  // only when this participant's own part is one of them. Each keeps its
-  // index in availableParts, which $partNames follows.
-  const indexedParts = $derived((session?.availableParts ?? []).map((part, i) => ({ part, i })));
-  const playedParts = $derived(indexedParts.filter(({ part }) => !part.unused));
-  const unusedParts = $derived(indexedParts.filter(({ part }) => part.unused));
+  // only when this participant's own part is one of them.
+  const split = $derived(splitUnusedParts(session?.availableParts ?? []));
+  const playedParts = $derived(split.played);
+  const unusedParts = $derived(split.unused);
   const ownPartUnused = $derived(unusedParts.some(({ part }) => part.trackIndex === $selfParticipant?.selectedPart));
 
   function selectPart(part: SelectedPart) {
