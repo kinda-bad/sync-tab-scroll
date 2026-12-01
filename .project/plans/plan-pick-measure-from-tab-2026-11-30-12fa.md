@@ -1,6 +1,6 @@
 ---
-status: draft
-branch: docs-plan-pick-measure
+status: approved
+branch: feat/pick-measure-from-tab
 created: 2026-11-30
 features: [pick-measure-from-tab]
 surfaced-defects: []
@@ -10,8 +10,9 @@ surfaced-defects: []
 
 Drafted without the user present (2026-11-30). Every place where
 `/ardd-plan` would have asked is written below as a **proposed default**
-with its alternative, and listed under Open Questions. Nothing here is
-decided until the plan is approved.
+with its alternative, and listed under Open Questions. The user approved
+the plan on 2026-11-30 with every proposed default; each open question is
+answered in place below.
 
 ## Goal
 
@@ -338,54 +339,79 @@ Each has a proposed default, used in this draft, and its alternative.
    the host still clicks Set, so a mis-click costs nothing. Alternative:
    picking fills and sets in one go (one click fewer, but a wrong bar
    goes straight out to everyone).
+   **Answer:** user, 2026-11-30: default.
+
 2. **Does picking also move the cursor (seek)?** Default: no; seek on
    click is switched off for the length of the pick, so a stopped host's
    pick doesn't move everyone. Alternative: the click both seeks and
    picks, as a normal host click does today.
+   **Answer:** user, 2026-11-30: default.
+
 3. **Who can pick?** Default: the host only, because only the host has
    Measure inputs. Alternative: non-hosts get a pick too, for a personal
    use such as "show me bar N" (a new feature, not in this plan).
+   **Answer:** user, 2026-11-30: default.
+
 4. **How does pick mode look while the Menu is hidden?** Default: a
    banner pinned at the top of the tab, "Click a bar in the tab for the
    Early stop point." with a Cancel button, until the pick ends.
    Alternative: a toast with Cancel (the existing toasts disappear on
    their own, so it would need a sticky variant).
+   **Answer:** user, 2026-11-30: default.
+
 5. **Is the bar under the pointer highlighted?** Default: yes, on mouse
    and pen only, built last (Phase 5) so it can be dropped. Alternative:
    no highlight; the banner alone.
+   **Answer:** user, 2026-11-30: default.
+
 6. **What cancels a pick?** Default: Escape, the banner's Cancel, a click
    outside the tab (the Bar, the page margins), and a song, part, source
    or view change; a click inside the tab that hits no bar (between
    rows) is ignored and the pick keeps waiting. Alternative: a click
    anywhere that doesn't hit a bar also cancels.
+   **Answer:** user, 2026-11-30: default.
+
 7. **Can the host pick during playback?** Default: yes, any time the tab
    is showing (Lobby or Playback, running or not); picking doesn't touch
    playback. Alternative: only while stopped or paused, like
    click-to-seek.
+   **Answer:** user, 2026-11-30: default.
+
 8. **What about a host on the Lyrics part, who has no tab?** Default: the
    pick buttons are disabled with the hint "Pick an instrument part to
    pick from the tab." Alternative: hide the buttons for that host.
+   **Answer:** user, 2026-11-30: default.
+
 9. **Does it work in the horizontal view?** Default: yes, the same way
    (alphaTab reports the clicked beat there too); in phone portrait the
    tab is covered by the "Turn your phone sideways" overlay, so only
    Cancel works until the phone is turned. Alternative: disable picking
    in the horizontal view.
+   **Answer:** user, 2026-11-30: default.
+
 10. **When do the ui.md changes land?** `/ardd-plan` would normally write
     them now, after the user confirms them. Default: they are Phase 1 of
     this plan, done first on the implementation branch. Alternative: the
     user confirms the spec at approval and the changes go into ui.md
     before tasking.
+   **Answer:** user, 2026-11-30: default.
+
 11. **Does Space work during a pick?** Default: no, Space stays inert
     while the Menu is open, and the Menu is still open (only hidden)
     during a pick. Alternative: Space pauses or resumes as usual during
     a pick.
+   **Answer:** user, 2026-11-30: default.
+
 12. **Do the progress strip's arrow keys work during a pick?**
     (`progress-strip-times-and-seek`.) Default: no, a pick counts like an
     open Menu. Alternative: they seek as usual.
+   **Answer:** user, 2026-11-30: default.
+
 13. **Should Start marker get a pick button too?** The feature entry
     names Early stop point and Lobby cursor "and any later ones".
     Default: yes, all three Measure inputs, Start marker included.
     Alternative: only Early stop point and Lobby cursor.
+   **Answer:** user, 2026-11-30: default.
 
 Not asked, recorded for the next interactive run: `/ardd-plan` step 5
 offers each unsurfaced `DEFECTS.md` entry for accept or decline. With no
