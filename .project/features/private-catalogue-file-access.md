@@ -1,7 +1,9 @@
 ---
 slug: private-catalogue-file-access
-status: backlogged
+status: tasked
 logged: 2026-11-30
+plan: plan-private-catalogue-file-access-2026-11-30-1e43.md
+tasks: tasks-private-catalogue-file-access-5e8b.md
 ---
 
 A private catalogue's song files (`.gp`, `.lrc`, `recording.mp3`) download
@@ -20,12 +22,7 @@ The catalogue unlock is per session (`Session.unlockedCatalogueIds`), and
 file requests are plain HTTP fetches by alphaTab and `<audio>`, which carry
 no session identity today.
 
-To decide:
-- How a file request proves access: a short-lived signed URL per song
-  (minted in the `catalog` message for unlocked catalogues), a cookie set
-  on unlock, or the account layer's session cookie plus membership.
-- Whether `<audio>` range requests and alphaTab's fetch can carry it
-  (signed URLs need no headers, so they work for both).
-- What happens to a signed URL that expires mid-session (refresh on each
-  `catalog` message, or a long enough lifetime for a rehearsal).
-- Whether public catalogues stay unsigned.
+Decided (plan-private-catalogue-file-access, user approved 2026-11-30):
+signed links minted in each `catalog` message, lasting 24 to 25 hours and
+tied to the catalogue's key epoch; public catalogues stay unsigned. See
+infrastructure.md "Private catalogue files need a signed link".

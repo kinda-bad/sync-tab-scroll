@@ -16,20 +16,33 @@ const CONTENT_TYPES: Record<string, string> = {
   '.mp3': 'audio/mpeg',
 };
 
+/** Whether a file may be served: its path relative to the catalog root (decoded, normalized, `/`-separated) and the request's query. */
+export type CatalogFileAccess = (relPath: string, query: URLSearchParams) => boolean;
+
 /**
  * Serves files under catalogRoot at /catalog/<path> (infrastructure.md
  * "Song Catalog Delivery"). Returns true if it handled the request (even
  * with a 404), false if the path isn't under /catalog/ at all, so the
- * caller can fall through to its own 404 handling.
+ * caller can fall through to its own 404 handling. `canServe` decides access
+ * (`catalogFileAccess`: a private catalogue's files need a signed link). A
+ * refused file gets the same 404 as a missing one, so the route never says
+ * which songs exist.
  */
-export function createCatalogRequestHandler(catalogRoot: string) {
+export function createCatalogRequestHandler(catalogRoot: string, canServe: CatalogFileAccess) {
   const root = path.resolve(catalogRoot);
 
   return (req: IncomingMessage, res: ServerResponse): boolean => {
     const url = req.url ?? '';
     if (!url.startsWith(URL_PREFIX)) return false;
 
-    const relative = decodeURIComponent(url.slice(URL_PREFIX.length).split('?')[0]);
+    const [rawPath = '', rawQuery = ''] = url.slice(URL_PREFIX.length).split('?', 2);
+    let relative: string;
+    try {
+      relative = decodeURIComponent(rawPath);
+    } catch {
+      res.writeHead(404).end();
+      return true;
+    }
     // Dot paths are never served: the catalog sync's manifest, staging and
     // backups live there (catalog-sync.ts), and so would any stray dotfile.
     if (relative.split(/[/\\]/).some((segment) => segment.startsWith('.'))) {
@@ -40,6 +53,11 @@ export function createCatalogRequestHandler(catalogRoot: string) {
     // Reject any resolved path that escapes catalogRoot (traversal safety) —
     // must check after resolving, since `..` segments are only visible pre-normalization.
     if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+      res.writeHead(404).end();
+      return true;
+    }
+
+    if (!canServe(path.relative(root, resolved).split(path.sep).join('/'), new URLSearchParams(rawQuery))) {
       res.writeHead(404).end();
       return true;
     }

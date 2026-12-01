@@ -4,6 +4,7 @@ import { SessionStore } from './session/session-store.js';
 import { ConnectionRegistry } from './connections.js';
 import { CatalogStore } from './song-catalog/catalog-store.js';
 import { createCatalogRequestHandler } from './routes/catalog-static.js';
+import { catalogFileAccess } from './song-catalog/file-links.js';
 import { createClientStaticRequestHandler } from './routes/client-static.js';
 import type { HandlerContext } from './context.js';
 import { createAccountStore } from './accounts/factory.js';
@@ -73,7 +74,12 @@ export async function createServer(config: ServerConfig): Promise<http.Server> {
         onPush: () => catalogSync?.request(),
       })
     : () => false;
-  const catalogHandler = createCatalogRequestHandler(config.catalogRoot);
+  // A private catalogue's files need a link signed with the store's secret,
+  // which `visibleCatalog` mints (plan-private-catalogue-file-access).
+  const catalogHandler = createCatalogRequestHandler(
+    config.catalogRoot,
+    catalogFileAccess(() => ctx.catalogStore.get(), ctx.catalogStore.fileLinks),
+  );
   const clientStaticHandler = createClientStaticRequestHandler(config.clientRoot);
   const httpServer = http.createServer((req, res) => {
     if (authHandler(req, res)) return;

@@ -60,7 +60,7 @@ export async function seedHostMembershipUnlocks(ctx: HandlerContext, code: strin
   if (added.length === 0) return;
 
   broadcastSessionState(ctx, session);
-  ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) }));
+  ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session, [], ctx.catalogStore.fileLinks) }));
 }
 
 /**
@@ -92,5 +92,5 @@ export async function rederiveHostMembershipUnlocks(ctx: HandlerContext, code: s
 
   ctx.sessionStore.setUnlockedCatalogues(session.code, next);
   broadcastSessionState(ctx, session);
-  ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session) }));
+  ctx.connections.broadcast(session.code, () => ({ type: 'catalog', ...visibleCatalog(ctx.catalogStore.get(), session, [], ctx.catalogStore.fileLinks) }));
 }

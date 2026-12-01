@@ -19,7 +19,7 @@ export async function rescanAndBroadcastCatalog(ctx: HandlerContext): Promise<vo
 
   for (const session of ctx.sessionStore.all()) {
     const previous = before.get(session.code);
-    const next = visibleCatalog(ctx.catalogStore.get(), session);
+    const next = visibleCatalog(ctx.catalogStore.get(), session, [], ctx.catalogStore.fileLinks);
     const unchanged =
       previous &&
       sameIds(

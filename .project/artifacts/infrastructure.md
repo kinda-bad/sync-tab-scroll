@@ -1,7 +1,7 @@
 ---
 name: infrastructure
 status: stable
-last_updated: 2026-11-28
+last_updated: 2026-11-30
 diagram_type: graph TD
 render_section: Infrastructure
 diagram_status: current
@@ -563,10 +563,27 @@ unrecognized `.`-prefixed file is noise, not a song asset.
 **What `/catalog/` serves (2026-11-30).** Only `.gp`, `.lrc` and `.mp3`
 files, the only kinds the client fetches, and never a path with a `.`
 segment; anything else is 404. So `catalogue.json` (a private catalogue's
-key record), `meta.json`, `consent.json` and backups are never public. It
-does not check whether the session has unlocked a private catalogue: a
-private song's tab, lyrics and recording download for anyone who knows the
-path (backlog: `private-catalogue-file-access`).
+key record), `meta.json`, `consent.json` and backups are never public.
+
+**Private catalogue files need a signed link (2026-11-30,
+`private-catalogue-file-access`).** A private catalogue's tab, lyrics and
+recording are served only with `?exp=…&sig=…`, an HMAC-SHA256 over the
+file's path relative to the catalog root, the catalogue's key epoch and the
+expiry (`song-catalog/file-links.ts`). `visibleCatalog` adds it to
+`gpFilePath`, `lyricsLrc` and `recordingPath` of every private song it
+sends, so a link exists only for a session that can see the catalogue
+(unlocked, a member's, or owned). A link expires 24 hours after the end of
+the hour it was made in (24 to 25 hours, stable within the hour); every
+`catalog` message, including the one each join and automatic rejoin gets,
+carries fresh links. The secret is 32 random bytes made at boot and kept in
+memory (`CatalogStore.fileLinks`): a restart, or rotating the catalogue's
+key, ends every link. `catalog-static.ts` finds the catalogue from the path
+(a top-level song folder is `default`, otherwise the first segment) and
+answers 404, the same as a missing file, for a private file without a valid
+link, a link for another file, and a folder the catalog doesn't know.
+Public catalogues and `default` stay unsigned. A signed link is a plain URL,
+so the client's `fetch` calls carry it unchanged, and anonymous participants
+need no cookie.
 
 `catalog-static.ts`'s existing
 handler needs no change for the nested layout — it already serves
