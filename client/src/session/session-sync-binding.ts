@@ -6,9 +6,8 @@ import { clientStore, type ClientState } from './store';
 import type { WsClient } from './ws-client';
 import { debounce } from '../debounce';
 import { createDefaultStartSeeder, defaultStartTick } from '../playback/default-start';
+import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from '../playback/seek-tolerance';
 
-/** How far a seek event's tick may sit from the tick this module just assigned and still count as that assignment's echo (see the seek-broadcast listener). */
-const PROGRAMMATIC_SEEK_TOLERANCE_TICKS = 10;
 
 /**
  * One start-marker seeder for the page, not per engine
