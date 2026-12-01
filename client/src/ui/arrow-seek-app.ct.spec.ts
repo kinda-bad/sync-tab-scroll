@@ -153,6 +153,32 @@ test('after Start and Stop park the cursor where a run of presses began, the nex
   await expect.poll(async () => (await seeks(page)).at(-1)).toEqual({ type: 'playback-control', action: 'seek', tickPosition: 3840 });
 });
 
+test('setting the start marker on a bar a run of presses passed through ends the run', async ({ mount, page }) => {
+  await page.route('**/long.gp', (route) => route.fulfill({ body: longGp, contentType: 'application/octet-stream' }));
+  await mount(AppHarness);
+  await longHost(page, { status: 'stopped', tickPosition: 0 });
+  const strip = page.getByRole('slider', { name: 'Song position' });
+  await expect(strip).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__getApi()?.isReadyForPlayback ?? false), { timeout: 15_000 }).toBe(true);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(() => seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: 3 * 3840 }]);
+  // The server's echo of the run's seek, then the marker goes on bar 3,
+  // which the run passed through, and the cursor parks there.
+  await longHost(page, { status: 'stopped', tickPosition: 3 * 3840 });
+  await setStore(
+    page,
+    'playback',
+    session('playback', { startMarkerBar: 3, playbackState: { status: 'stopped', tickPosition: 2 * 3840, bpm: 120, serverTimestamp: Date.now() } }),
+    'p1',
+    [longSong],
+  );
+  await expect(strip).toHaveAttribute('aria-valuetext', /bar 3 beat 1/);
+  const before = (await seeks(page)).length;
+  await page.keyboard.press('ArrowRight');
+  // From the cursor on bar 3 to bar 4, not from the run's last target to bar 5.
+  await expect.poll(async () => (await seeks(page)).slice(before).at(-1)).toEqual({ type: 'playback-control', action: 'seek', tickPosition: 3 * 3840 });
+});
+
 test('presses before the player is ready move nothing, and the first press after steps one bar', async ({ mount, page }) => {
   await page.route('**/long.gp', (route) => route.fulfill({ body: longGp, contentType: 'application/octet-stream' }));
   // Hold the SoundFont back: the MIDI (and so the strip's clock) exists, but the player isn't ready.

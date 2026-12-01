@@ -54,7 +54,8 @@ export interface ArrowChain {
  * target. Any other position (a tab click, say) starts a new chain there.
  * The position alone can't tell a late report from a cursor that was put
  * back where the chain began, so the owner (App.svelte) also drops the chain
- * on a strip seek and on a change of playback status, song or bar map.
+ * on a strip seek and on a change of playback status, song, bar map, start
+ * marker or Spotlight lobby cursor.
  */
 export function arrowChainFor(chain: ArrowChain | null, position: number): ArrowChain {
   const stale =

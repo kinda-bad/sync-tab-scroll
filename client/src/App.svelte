@@ -204,14 +204,19 @@
   // one set while the position store still shows the chain's start or an
   // earlier target (arrowStepOrigin), and seekAsHost's debounce sends one
   // seek when the key is let go. A seek from the strip ends the chain, and
-  // so does a change of playback status (Start, Pause, Stop, song end), song
-  // or bar map: each can put the cursor back where the chain began.
+  // so does a change of playback status (Start, Pause, Stop, song end), song,
+  // bar map, start marker or Spotlight lobby cursor: each can put the cursor
+  // back where the chain began or on a bar it passed through.
   let arrowChain: ArrowChain | null = null;
   const playbackStatus = $derived(session?.playbackState.status ?? null);
+  const startMarkerBar = $derived(session?.startMarkerBar ?? null);
+  const lobbyCursorTick = $derived(session?.lobbyCursorTick ?? null);
   $effect(() => {
     void playbackStatus;
     void selectedSongId;
     void stripMap;
+    void startMarkerBar;
+    void lobbyCursorTick;
     arrowChain = null;
   });
   function seekFromStrip(tick: number) {

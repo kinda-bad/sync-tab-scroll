@@ -166,7 +166,7 @@ classes (`.hazard-stripes led-marquee plain-fill`, `--hazard-fill`), so
 every theme's device below is the same in both: `PlaybackStrip.svelte`
 shows song position once this device has loaded a song (Lobby and
 Playback alike, ui.md Position strip), and `HazardBar.svelte` shows
-aggregate readiness (its `progress` prop) before that. `Bar.svelte`
+aggregate readiness (`Bar.svelte`'s `progress` prop) before that. `Bar.svelte`
 mounts one or the other in `.hazard-wrap`. The strip is `--strip-height`
 tall (`1.25rem`, tokens.css), the one value everything that sits under it
 (the page's top padding, the top lyrics ticker, the Menu side panel, the
