@@ -24,6 +24,10 @@
   // aria-controls, set only when given.
   export let expanded: boolean | undefined = undefined;
   export let controls: string | undefined = undefined;
+  // An iconOnly control's hover text, when it should say more than its
+  // name (the pick-from-the-tab buttons: "Click a bar in the tab").
+  // Defaults to the label.
+  export let tooltip: string | undefined = undefined;
 
   // tasks-hover-long-press-tooltip-for-i-9124.md T002: the native `title`
   // attribute above is an unreliable *visible* hover cue (inconsistent
@@ -78,7 +82,7 @@
     aria-expanded={expanded}
     aria-controls={controls}
     aria-label={iconOnly ? label : undefined}
-    title={iconOnly ? label : undefined}
+    title={iconOnly ? (tooltip ?? label) : undefined}
     onpointerenter={iconOnly ? handlePointerEnter : undefined}
     onpointerleave={iconOnly ? handlePointerLeave : undefined}
     onpointerdown={iconOnly ? handlePointerDown : undefined}
@@ -92,7 +96,7 @@
     {/if}
   </button>
   {#if iconOnly}
-    <Tooltip {label} visible={showTooltip} anchor={buttonEl} />
+    <Tooltip label={tooltip ?? label} visible={showTooltip} anchor={buttonEl} />
   {/if}
 </span>
 
