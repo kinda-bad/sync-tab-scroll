@@ -35,6 +35,9 @@
   } from './session/session-actions';
   import { menuMustClose, songPartAutoOpens, songPartOpenPauses } from './ui/overlay-rules';
   import { spaceAction } from './ui/space-toggle';
+  import { arrowSeekAction } from './ui/arrow-seek';
+  import { arrowSeekTarget } from './playback/arrow-seek-target';
+  import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from './playback/seek-tolerance';
   import { lobbyStatus, readyCount } from './session/lobby-status';
   import { createSessionToaster } from './session/session-toasts';
   import { toastStore } from './ui/toast-store';
@@ -176,6 +179,7 @@
   // keyup, and the page would otherwise scroll.
   let spaceHandled = false;
   function onWindowKeydown(event: KeyboardEvent) {
+    if (arrowSeek(event)) return;
     const action = spaceAction(event, {
       isHost: $isHost,
       view,
@@ -190,6 +194,38 @@
     else if (action === 'pause') pausePlayback();
     else resumePlayback();
   }
+  // The arrow keys step by bar for the host while paused or stopped
+  // (ui/arrow-seek.ts has the rules, playback/arrow-seek-target.ts the
+  // targets). A held key repeats: each step starts from the target the last
+  // one set, since the position store may not have caught up with it yet,
+  // and seekAsHost's debounce sends one seek when the key is let go.
+  let lastArrowTarget: { tick: number; positionThen: number } | null = null;
+  function arrowSeek(event: KeyboardEvent): boolean {
+    const action = arrowSeekAction(event, {
+      isHost: $isHost,
+      running: $isRunning,
+      hasMap: stripMap !== null,
+      modalOpen: document.querySelector('dialog.modal-backdrop[open]') !== null,
+      phoneMenuOpen: document.querySelector('dialog.menu[open][aria-modal="true"]') !== null,
+    });
+    if (!action || !stripMap || !session) return false;
+    event.preventDefault();
+    const position = $playbackPosition;
+    const stale =
+      lastArrowTarget !== null &&
+      (position === lastArrowTarget.positionThen || Math.abs(position - lastArrowTarget.tick) <= PROGRAMMATIC_SEEK_TOLERANCE_TICKS);
+    const from = stale && lastArrowTarget ? lastArrowTarget.tick : position;
+    const target = arrowSeekTarget(stripMap, from, {
+      ...action,
+      startMarkerBar: session.startMarkerBar ?? null,
+      earlyStopTick: session.earlyStopTick ?? null,
+    });
+    if (target === null) return true;
+    lastArrowTarget = { tick: target, positionThen: position };
+    seekAsHost(target);
+    return true;
+  }
+
   function onWindowKeyup(event: KeyboardEvent) {
     if (!spaceHandled || (event.code !== 'Space' && event.key !== ' ')) return;
     event.preventDefault();
