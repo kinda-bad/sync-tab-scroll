@@ -45,5 +45,5 @@ land in one commit once both are green.
 
 ## Phase 6: Recording mode and live check
 
-- [ ] T018 [artifacts: ui] CT in recording mode (`recording-uniform-sync.ct.spec.ts`'s fixtures): the strip's length is the recording's, the current time tracks the audio element's `currentTime`, and a marker's time matches the recording time of its tick.
+- [x] T018 [artifacts: ui] CT in recording mode (`recording-uniform-sync.ct.spec.ts`'s fixtures): the strip's length is the recording's, the current time tracks the audio element's `currentTime`, and a marker's time matches the recording time of its tick.
 - [ ] T019 [artifacts: ui, brand] Live-site check for Tyler, after deploy: on the real site, at desktop and phone width and in riot, cyberpunk and mono, the strip's labels read clearly, the host can seek by click, tap, drag and arrows while paused and stopped, and in recording mode the strip's times match what is heard.
