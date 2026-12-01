@@ -353,6 +353,21 @@ describe('correctDrift', () => {
       expect(result).toBeNull();
       expect(api.tickPosition).toBe(1030);
     });
+
+    it('leaves an in-step participant alone when the tick loop re-broadcasts a report one interval old', () => {
+      // The server's 1s tick loop relays the host's last (tickPosition,
+      // serverTimestamp) pair unchanged. At 120bpm, 1000ms is 1920 ticks, so
+      // a participant that kept playing sits right on the projection. Paired
+      // with a fresh timestamp instead, the same tick would read as ~1000ms
+      // behind and pull this participant backward.
+      const api = fakeApi({ playerState: at.synth.PlayerState.Playing, tickPosition: 2920, score: fakeScore(120) });
+      const playbackState = fakePlaybackState({ status: 'running', tickPosition: 1000, serverTimestamp: NOW - 1000 });
+
+      const result = correctDrift(api, playbackState, { isHost: false });
+
+      expect(result).toBeNull();
+      expect(api.tickPosition).toBe(2920);
+    });
   });
 });
 
