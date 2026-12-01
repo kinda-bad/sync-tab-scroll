@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as at from '@coderline/alphatab';
 import PlaybackEngineHarness from '../test-harness/PlaybackEngineHarness.svelte';
 
 /**
@@ -35,8 +36,19 @@ type Win = {
   __pickResult: number | null | undefined;
 };
 
+// 32 bars, one note per beat: long enough that the horizontal view's one
+// line runs well past the screen.
+const LONG_GP = (() => {
+  const settings = new at.Settings();
+  const importer = new at.importer.AlphaTexImporter();
+  const bars = Array.from({ length: 32 }, () => '0.4.4 2.4.4 3.4.4 5.4.4').join(' | ');
+  importer.initFromString(`\\tempo 120\n.\n\\track "Guitar"\n\\ts 4 4 ${bars}`, settings);
+  return Buffer.from(new at.exporter.Gp7Exporter().export(importer.readScore(), settings));
+})();
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/fixture.gp', (route) => route.fulfill({ body: gpBuffer, contentType: 'application/octet-stream' }));
+  await page.route('**/long.gp', (route) => route.fulfill({ body: LONG_GP, contentType: 'application/octet-stream' }));
 });
 
 function makeSession(hostId: string, status: 'stopped' | 'running' | 'paused' = 'stopped') {
@@ -115,5 +127,111 @@ test('a click on a bar during a pick resolves it with that bar, without seeking'
   expect(await pickActive(page)).toBe(false);
   await page.waitForTimeout(400);
   expect(Math.abs((await tickNow(page)) - before)).toBeLessThanOrEqual(10);
+  expect(await seeks(page)).toEqual([]);
+});
+
+test('once the pick ends, the host’s click on the tab seeks again', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await pushSession(page, 'host-1', makeSession('host-1'));
+  await page.evaluate(() => (window as unknown as Win).__startMeasurePick('lobby-cursor'));
+  const bar3 = await beatPoint(page, 3);
+  await page.mouse.click(bar3.x, bar3.y);
+  await expect.poll(() => pickResult(page)).toBe(3);
+
+  const bar2 = await beatPoint(page, 2);
+  await page.mouse.click(bar2.x, bar2.y);
+  await expect.poll(() => seeks(page)).toHaveLength(1);
+});
+
+test('a press during a pick doesn’t arm the next seek event as a host seek', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await pushSession(page, 'host-1', makeSession('host-1'));
+  await page.evaluate(() => {
+    const w = window as unknown as Win;
+    w.__startMeasurePick('start-marker');
+    w.__getApi().beatMouseDown.trigger(null);
+    w.__cancelMeasurePick();
+    // A late seek event with no click behind it (alphaTab's own, after a
+    // Stop's pause) must not go out as a host seek.
+    w.__getApi().playerPositionChanged.trigger({ currentTime: 0, endTime: 10, currentTick: 5000, endTick: 0, isSeek: true, originalTempo: 120, modifiedTempo: 120 });
+  });
+  await page.waitForTimeout(400);
+  expect(await seeks(page)).toEqual([]);
+});
+
+test('a click in the tab that hits no bar keeps the pick waiting', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await pushSession(page, 'host-1', makeSession('host-1'));
+  await page.evaluate(() => (window as unknown as Win).__startMeasurePick('early-stop'));
+  // Below the last row of the sheet: inside the tab, on no beat.
+  const empty = await page.evaluate(() => {
+    const surface = document.querySelector('.at-surface') as HTMLElement;
+    const r = surface.getBoundingClientRect();
+    const api = (window as unknown as { __getApi: () => { boundsLookup: { staffSystems: { realBounds: { y: number; h: number } }[] } } }).__getApi();
+    const last = api.boundsLookup.staffSystems[api.boundsLookup.staffSystems.length - 1].realBounds;
+    return { x: r.left + r.width / 2, y: r.top + Math.min(last.y + last.h + 20, r.height - 2) };
+  });
+  await page.mouse.click(empty.x, empty.y);
+  await page.waitForTimeout(300);
+  expect(await pickActive(page)).toBe(true);
+  expect(await pickResult(page)).toBeUndefined();
+});
+
+test('a non-host engine picks too (the UI, not the binding, keeps picking to the host)', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await pushSession(page, 'member-1', makeSession('host-1'));
+  await page.evaluate(() => (window as unknown as Win).__startMeasurePick('lobby-cursor'));
+  const p = await beatPoint(page, 2);
+  await page.mouse.click(p.x, p.y);
+  await expect.poll(() => pickResult(page)).toBe(2);
+  expect(await seeks(page)).toEqual([]);
+});
+
+test('rebuilding the engine during a pick cancels it, and the old engine can no longer resolve one', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await pushSession(page, 'host-1', makeSession('host-1'));
+  await page.evaluate(() => {
+    const w = window as unknown as Win & { __oldApi: unknown };
+    w.__oldApi = w.__getApi();
+    w.__startMeasurePick('early-stop');
+    // A view change rebuilds the engine (a same-kind part switch doesn't).
+    (window as unknown as { __switchHorizontal: (on: boolean) => void }).__switchHorizontal(true);
+  });
+  await expect.poll(() => pickResult(page)).toBeNull();
+  expect(await pickActive(page)).toBe(false);
+
+  // A new pick isn't resolved by the destroyed engine's listener.
+  const resolvedByOld = await page.evaluate(() => {
+    const w = window as unknown as Win & { __oldApi: ReturnType<Win['__getApi']> & { beatMouseUp: { trigger: (b: unknown) => void } } };
+    w.__startMeasurePick('early-stop');
+    // The destroyed api has dropped its score: a beat shaped like bar 2's.
+    w.__oldApi.beatMouseUp.trigger({ voice: { bar: { masterBar: { index: 1 } } } });
+    return w.__measurePick() === null;
+  });
+  expect(resolvedByOld).toBe(false);
+});
+
+test('in the horizontal view, a click on a bar scrolled into view picks it', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await mountReady(mount, page, { gpFilePath: '/long.gp', horizontal: true });
+  await page.waitForSelector('.at-surface svg', { timeout: 20_000 });
+  await pushSession(page, 'host-1', makeSession('host-1'));
+  // Scroll the one-line sheet so bar 20 is in the middle of the band.
+  const scrolled = await page.evaluate(() => {
+    const api = (window as unknown as Win).__getApi();
+    const beat = api.score.tracks[0].staves[0].bars[19].voices[0].beats[0];
+    const b = api.boundsLookup.findBeat(beat)!.visualBounds;
+    const scroller = document.querySelector('.tab-scroll') as HTMLElement;
+    scroller.scrollLeft = b.x - scroller.clientWidth / 2;
+    return scroller.scrollLeft;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+
+  await page.evaluate(() => (window as unknown as Win).__startMeasurePick('early-stop'));
+  const p = await beatPoint(page, 20);
+  expect(p.x).toBeGreaterThan(0);
+  expect(p.x).toBeLessThan(844);
+  await page.mouse.click(p.x, p.y);
+  await expect.poll(() => pickResult(page)).toBe(20);
   expect(await seeks(page)).toEqual([]);
 });

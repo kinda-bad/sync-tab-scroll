@@ -30,11 +30,11 @@ or datamodel change.
 ## Phase 3: Picking in the engine binding
 
 - [x] T004 [artifacts: ui] Test first (CT, `PlaybackEngineHarness` paged view; add a `__startMeasurePick` / pick-result hook to the harness): with a pick active and the host stopped, a real mouse click on bar 3's first beat (position from `boundsLookup.findBeat(beat)`) resolves the pick with 3, leaves `api.tickPosition` where it was, and sends no `playback-control` seek. Then change `client/src/session/session-sync-binding.ts`: subscribe to `measurePick`; `canSeek = isHost && status !== 'running' && !picking` (re-evaluated on each pick change); a `beatMouseUp` listener resolves the pick with `barOfBeat(beat)` for a non-null beat.
-- [ ] T005 Test (CT): after the pick ends, the host's click-to-seek works again (the click broadcast as a seek); a `beatMouseDown` during a pick doesn't arm the seek gate (a following `isSeek` position event isn't broadcast). Make `onBeatMouseDown` skip arming while picking.
-- [ ] T006 Test (CT): a click on empty space in the tab during a pick keeps the pick active.
-- [ ] T007 Test (CT, horizontal view, `horizontal-view.ct.spec.ts` setup): the same click-to-pick works with the sheet scrolled away from the start.
-- [ ] T008 Test (CT): a non-host engine in a pick also resolves with the bar (the binding doesn't gate on host; the UI does).
-- [ ] T009 Rebuild test (Principle X, CT): rebuilding the engine during a pick (a source, view or song switch; a same-kind part switch does not rebuild) cancels it (the promise resolves `null`, the store clears), and the old api's `beatMouseUp` listener no longer resolves anything. The binding's disposer unsubscribes from `measurePick`, removes the listener and cancels an active pick.
+- [x] T005 Test (CT): after the pick ends, the host's click-to-seek works again (the click broadcast as a seek); a `beatMouseDown` during a pick doesn't arm the seek gate (a following `isSeek` position event isn't broadcast). Make `onBeatMouseDown` skip arming while picking.
+- [x] T006 Test (CT): a click on empty space in the tab during a pick keeps the pick active.
+- [x] T007 Test (CT, horizontal view, `horizontal-view.ct.spec.ts` setup): the same click-to-pick works with the sheet scrolled away from the start.
+- [x] T008 Test (CT): a non-host engine in a pick also resolves with the bar (the binding doesn't gate on host; the UI does).
+- [x] T009 Rebuild test (Principle X, CT): rebuilding the engine during a pick (a source, view or song switch; a same-kind part switch does not rebuild) cancels it (the promise resolves `null`, the store clears), and the old api's `beatMouseUp` listener no longer resolves anything. The binding's disposer unsubscribes from `measurePick`, removes the listener and cancels an active pick. (Note: that disposer cleanup landed with T004; the test was confirmed to fail with each half of it commented out.)
 
 ## Phase 4: Buttons, hidden Menu and the banner
 

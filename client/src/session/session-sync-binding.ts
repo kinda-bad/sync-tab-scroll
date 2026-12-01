@@ -231,8 +231,10 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   // moving the session's stopped position (and so where Start plays from,
   // and where the start marker's seek had just put everyone) to a stray tick.
   let clickSeekArmed = false;
+  // Not during a pick: seek on click is off then, so no seek follows the
+  // press, and a stale arm would let alphaTab's next late seek out.
   const onBeatMouseDown = () => {
-    clickSeekArmed = true;
+    if (!picking) clickSeekArmed = true;
   };
   const onSeek = (e: atLib.synth.PositionChangedEventArgs) => {
     if (!e.isSeek) return;
