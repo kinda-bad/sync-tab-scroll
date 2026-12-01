@@ -1,4 +1,5 @@
 import type { ViewState } from '../session/store';
+import { ownsKey } from './owns-key';
 
 /** What Space does: the Bar transport control it stands for, or nothing. */
 export type SpaceAction = 'start' | 'pause' | 'resume' | null;
@@ -19,19 +20,8 @@ export function spaceAction(
 ): SpaceAction {
   if (event.code !== 'Space' && event.key !== ' ') return null;
   if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
-  if (!isHost || dialogOpen || isTextEntry(event.target)) return null;
+  if (!isHost || dialogOpen || ownsKey(event.target, ' ')) return null;
   if (view === 'lobby') return songSelected ? 'start' : null;
   if (view === 'playback') return running ? 'pause' : 'resume';
   return null;
-}
-
-function isTextEntry(target: EventTarget | null): boolean {
-  if (!target || typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
-  if (target instanceof HTMLInputElement) {
-    // Only inputs Space would type into or toggle; a button-like input acts like a button.
-    return !['button', 'submit', 'reset', 'image'].includes(target.type);
-  }
-  return false;
 }
