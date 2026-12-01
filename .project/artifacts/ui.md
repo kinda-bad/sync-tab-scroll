@@ -633,6 +633,12 @@ from the tab." Pressing one starts a pick:
 - A pick works in the Lobby and during playback, in the paged and the
   horizontal view. It is local to the host's device: no message is sent
   until Set.
+- On a mouse or pen, the bar a click would pick is outlined while the
+  pointer is over it (the focus color, `--focus`, with a faint fill of
+  the same; `client/src/tab/pick-hover.ts`). Touch has no hover, so no
+  highlight. alphaTab only reports beats under a held button and its own
+  selection highlight belongs to playback-range selection, so this is a
+  small overlay placed from alphaTab's bounds lookup (Principle V).
 
 **No search box.** With about fifteen settings across five goal-named
 tabs, a search field would cost more space than it saves (guess,

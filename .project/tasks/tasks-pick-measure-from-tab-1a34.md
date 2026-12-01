@@ -48,4 +48,4 @@ or datamodel change.
 ## Phase 5: Hover highlight
 
 - [x] T016 [artifacts: ui, brand] Test first (CT), then the overlay: with a pick active, moving the mouse over bar 2 shows a highlight over bar 2's `visualBounds` (paged, and horizontal after scrolling); it moves to bar 3 with the pointer; it's gone when the pick ends; touch input shows none; the `pointermove` listener is removed when the pick ends (Principle X). alphaTab fires `beatMouseMove` only with a button held and its selection highlight belongs to range selection, so this is a small custom overlay (Principle V).
-- [ ] T017 [artifacts: ui, brand] Add the hover highlight to ui.md's "Pick from the tab" paragraph, and its color to brand.md's per-theme tables if it doesn't reuse an existing token (documentation only).
+- [x] T017 [artifacts: ui, brand] Add the hover highlight to ui.md's "Pick from the tab" paragraph, and its color to brand.md's per-theme tables if it doesn't reuse an existing token (documentation only). (Note: the highlight reuses the existing `--focus` token, so brand.md needed no change.)
