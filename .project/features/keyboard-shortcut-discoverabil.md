@@ -10,7 +10,7 @@ Why: keyboard control is growing. The planned progress-strip seeking adds Left/R
 
 Likely shape (to decide when planned):
 - A shortcuts list (in the Help/Info/About panel, or opened with a "?" key), generated from one registry of shortcuts so the list can't drift from the handlers.
-- Hints where the keys act: key names in the tooltips of the controls they drive (the strip, the Settings measure inputs), using the existing hover/long-press tooltip.
+- Hints where the keys act: key names in the tooltips of the controls they drive (Start/Pause/Resume for Space, the strip for the arrows, the pick-measure target button for Escape). The Bar's icon-only buttons already have the hover/long-press tooltip; the strip and the target button would need one.
 - Touch devices have no keyboard: hide or play down the list there.
 
 Related: `progress-strip-times-and-seek`, `pick-measure-from-tab`, `help-info-about-panel-in-nav-b`, `hover-long-press-tooltip-for-i`.
