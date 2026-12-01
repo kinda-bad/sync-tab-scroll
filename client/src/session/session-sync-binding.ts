@@ -9,6 +9,7 @@ import { createDefaultStartSeeder, defaultStartTick } from '../playback/default-
 import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from '../playback/seek-tolerance';
 import { barOfBeat } from '../playback/bar-tick';
 import { cancelMeasurePick, measurePick, resolveMeasurePick } from '../playback/measure-pick';
+import { hostTabSeeks } from '../playback/host-tab-seek';
 
 
 /** What `bindSessionSync` returns: its disposer, and the host's seek entry point. */
@@ -271,6 +272,8 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
     if (!latestSession || latestSession.hostId !== latestSelfId) return;
     if (!clickSeekArmed) return;
     clickSeekArmed = false;
+    // Ends a run of arrow presses (App.svelte), which can't tell this click from a late position report.
+    hostTabSeeks.update((n) => n + 1);
     holdAndSend(e.currentTick);
   };
 

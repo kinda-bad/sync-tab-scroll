@@ -1599,8 +1599,8 @@ position strip (Position strip, above; `bar-tick.ts`), so the two always
 agree. A beat is the time signature's bottom note and a bar counts to its
 top number (6/8 counts six eighth notes). A pickup bar's beats are numbered
 from its end: a one-beat pickup in 4/4 shows beat 4, for one beat. A
-repeated bar shows its written measure number on every pass. The count-in
-is always a full bar of the start bar's beats, in a pickup too.
+repeated bar shows its written measure number on every pass. The widget's
+count-in is one full bar of the start bar's beats.
 
 Timing is driven by real beat boundaries — derived from
 `api.tickPosition` plus `tempo-lookup.ts`'s `localTempoAtTick`, the same

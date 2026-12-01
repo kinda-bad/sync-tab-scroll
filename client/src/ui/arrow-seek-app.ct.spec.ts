@@ -179,6 +179,35 @@ test('setting the start marker on a bar a run of presses passed through ends the
   await expect.poll(async () => (await seeks(page)).slice(before).at(-1)).toEqual({ type: 'playback-control', action: 'seek', tickPosition: 3 * 3840 });
 });
 
+test('a host click on the tab, on a bar a run of presses passed through, ends the run', async ({ mount, page }) => {
+  await page.route('**/long.gp', (route) => route.fulfill({ body: longGp, contentType: 'application/octet-stream' }));
+  await mount(AppHarness);
+  await longHost(page, { status: 'stopped', tickPosition: 0 });
+  await expect(page.getByRole('slider', { name: 'Song position' })).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__getApi()?.isReadyForPlayback ?? false), { timeout: 15_000 }).toBe(true);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(() => seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: 3 * 3840 }]);
+  await longHost(page, { status: 'stopped', tickPosition: 3 * 3840 });
+  // Back to bar 2 by a click on the tab: one of the run's earlier targets.
+  const point = await page.evaluate(() => {
+    type Api = {
+      score: { tracks: { staves: { bars: { voices: { beats: unknown[] }[] }[] }[] }[] };
+      boundsLookup: { findBeat: (beat: unknown) => { visualBounds: { x: number; y: number; w: number; h: number } } | null };
+    };
+    const api = (window as unknown as { __getApi: () => Api }).__getApi();
+    const b = api.boundsLookup.findBeat(api.score.tracks[0].staves[0].bars[1].voices[0].beats[0])!.visualBounds;
+    const r = document.querySelector('.at-surface')!.getBoundingClientRect();
+    return { x: r.left + b.x + b.w / 2, y: r.top + b.y + b.h / 2 };
+  });
+  await page.mouse.click(point.x, point.y);
+  // alphaTab settles a clicked tick a little off the bar line.
+  await expect.poll(async () => Math.abs(((await seeks(page)).at(-1)?.tickPosition ?? -99) - 3840)).toBeLessThanOrEqual(10);
+  const before = (await seeks(page)).length;
+  await page.keyboard.press('ArrowRight');
+  // From the cursor on bar 2 to bar 3, not from the run's last target to bar 5.
+  await expect.poll(async () => (await seeks(page)).slice(before).at(-1)).toEqual({ type: 'playback-control', action: 'seek', tickPosition: 2 * 3840 });
+});
+
 test('presses before the player is ready move nothing, and the first press after steps one bar', async ({ mount, page }) => {
   await page.route('**/long.gp', (route) => route.fulfill({ body: longGp, contentType: 'application/octet-stream' }));
   // Hold the SoundFont back: the MIDI (and so the strip's clock) exists, but the player isn't ready.

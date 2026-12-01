@@ -77,7 +77,7 @@ describe('driveBeatWidget', () => {
     dispose();
   });
 
-  it('counts in a full bar of steps at the real beat duration, in a pickup too', () => {
+  it('counts in a full bar of steps at the real beat duration from a pickup', () => {
     vi.useFakeTimers();
     const f = fakeApi({ midiLoaded: true });
     f.api.countInVolume = 1;

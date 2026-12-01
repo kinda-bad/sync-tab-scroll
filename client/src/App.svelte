@@ -13,6 +13,7 @@
   import ConnectionBanner from './components/ConnectionBanner.svelte';
   import MeasurePickBanner from './components/MeasurePickBanner.svelte';
   import { measurePick } from './playback/measure-pick';
+  import { hostTabSeeks } from './playback/host-tab-seek';
   import Bar from './components/Bar.svelte';
   import PlaybackStrip from './components/PlaybackStrip.svelte';
   import { seekAsHost } from './playback/playback-engine';
@@ -203,8 +204,8 @@
   // targets). A held key repeats: each step starts from the target the last
   // one set while the position store still shows the chain's start or an
   // earlier target (arrowStepOrigin), and seekAsHost's debounce sends one
-  // seek when the key is let go. A seek from the strip ends the chain, and
-  // so does a change of playback status (Start, Pause, Stop, song end), song,
+  // seek when the key is let go. A seek from the strip or by a click on the
+  // tab ends the chain, and so does a change of playback status (Start, Pause, Stop, song end), song,
   // bar map, start marker or Spotlight lobby cursor: each can put the cursor
   // back where the chain began or on a bar it passed through.
   let arrowChain: ArrowChain | null = null;
@@ -217,6 +218,7 @@
     void stripMap;
     void startMarkerBar;
     void lobbyCursorTick;
+    void $hostTabSeeks;
     arrowChain = null;
   });
   function seekFromStrip(tick: number) {

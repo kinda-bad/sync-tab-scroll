@@ -51,10 +51,10 @@ export interface ArrowChain {
  * by bar). alphaTab reports an assigned position late, so during quick
  * presses the position can still read where the chain started, or any
  * earlier target in it; then the step continues the chain from its last
- * target. Any other position (a tab click, say) starts a new chain there.
+ * target. Any other position starts a new chain there.
  * The position alone can't tell a late report from a cursor that was put
  * back where the chain began, so the owner (App.svelte) also drops the chain
- * on a strip seek and on a change of playback status, song, bar map, start
+ * on a strip seek, on a host click on the tab and on a change of playback status, song, bar map, start
  * marker or Spotlight lobby cursor.
  */
 export function arrowChainFor(chain: ArrowChain | null, position: number): ArrowChain {
