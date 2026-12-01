@@ -11,6 +11,7 @@
   import AccountMenu from './AccountMenu.svelte';
   import { phoneLayout } from '../ui/layout-breakpoint';
   import { accountStore, signIn, signOut, authoringModalOpen } from '../account/account';
+  import { cancelMeasurePick, measurePick } from '../playback/measure-pick';
   import { MENU_SECTIONS as SECTIONS, isMenuSection, isSettingsSection, type MenuSection } from '../ui/menu-sections';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -77,6 +78,8 @@
   }
 
   function closed() {
+    // A pick from the tab fills an input in here: it ends with the Menu.
+    cancelMeasurePick();
     if (depth > 0) {
       const n = depth;
       depth = 0;
@@ -109,6 +112,8 @@
 
   function onPopState(event: PopStateEvent) {
     if (!open) return;
+    // Back during a pick from the tab ends the pick, then walks back as usual.
+    cancelMeasurePick();
     const state = (event.state as { stsMenu?: string } | null)?.stsMenu;
     if (!state) {
       depth = 0;
@@ -147,7 +152,9 @@
   // Esc closes from anywhere while open (the desktop panel is non-modal, so
   // focus may be in the Bar). A Modal above it stops its own keydowns.
   function onWindowKeydown(event: KeyboardEvent) {
-    if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
+    // During a pick from the tab, Escape cancels the pick instead
+    // (MeasurePickBanner.svelte).
+    if (!open || event.key !== 'Escape' || event.defaultPrevented || $measurePick) return;
     onClose();
   }
 
@@ -178,6 +185,7 @@
     class:phone
     aria-label="Menu"
     aria-modal={phone ? 'true' : undefined}
+    hidden={$measurePick !== null}
     tabindex="-1"
     onkeydown={trapFocus}
   >
@@ -290,6 +298,12 @@
 
   .menu:focus {
     outline: none;
+  }
+
+  /* Hidden, still open, during a pick from the tab (pick-measure-from-tab):
+     .menu's display: flex would otherwise beat the [hidden] default. */
+  .menu[hidden] {
+    display: none;
   }
 
   .menu-header {

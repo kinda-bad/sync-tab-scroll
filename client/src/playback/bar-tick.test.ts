@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type * as at from '@coderline/alphatab';
-import { barAtTick, barEndTick, barStartTick, barTickMapFromLookup, barTickMapFromScore, type BarTickMap } from './bar-tick';
+import { barAtTick, barEndTick, barOfBeat, barStartTick, barTickMapFromLookup, barTickMapFromScore, type BarTickMap } from './bar-tick';
 
 const BAR = 3840; // one 4/4 bar at 960 ticks per quarter
 
@@ -106,5 +106,20 @@ describe('building the map', () => {
       { bar: 2, start: BAR, end: 2 * BAR, beats: [BAR, BAR + 960, BAR + 1920, BAR + 2880], firstBeat: 1 },
     ]);
     expect(map.clock ?? null).toBeNull();
+  });
+});
+
+describe('barOfBeat', () => {
+  // A beat as alphaTab models it: beat → voice → bar → masterBar (0-based index).
+  const beatInMasterBar = (index: number) => ({ voice: { bar: { masterBar: { index } } } }) as unknown as at.model.Beat;
+
+  it('gives bar 1 for a beat in the first master bar', () => {
+    expect(barOfBeat(beatInMasterBar(0))).toBe(1);
+  });
+
+  it('gives the written bar number, not the pass, for a beat in a repeated bar', () => {
+    // A repeated bar is one master bar played twice: its beats belong to its written number.
+    expect(barOfBeat(beatInMasterBar(1))).toBe(2);
+    expect(barOfBeat(beatInMasterBar(31))).toBe(32);
   });
 });

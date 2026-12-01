@@ -53,7 +53,7 @@ test('the host can set the marker to a bar', async ({ mount, page }) => {
   await component.getByRole('button', { name: 'Playback' }).click();
 
   await expect(component.getByText('No start marker. Stop returns to bar 1.')).toBeVisible();
-  await component.getByLabel('Start marker measure').fill('5');
+  await component.getByLabel('Start marker measure', { exact: true }).fill('5');
   await component.getByRole('button', { name: 'Set start marker' }).click();
 
   expect(await sentMarkerMessages(page)).toEqual([{ type: 'start-marker-set', bar: 5 }]);
@@ -66,5 +66,5 @@ test('a non-host sees the marker but no controls', async ({ mount }) => {
   await expect(component.getByText('Stop returns to bar 9.')).toBeVisible();
   await expect(component.getByRole('button', { name: 'Clear start marker' })).toHaveCount(0);
   await expect(component.getByRole('button', { name: 'Set start marker' })).toHaveCount(0);
-  await expect(component.getByLabel('Start marker measure')).toHaveCount(0);
+  await expect(component.getByLabel('Start marker measure', { exact: true })).toHaveCount(0);
 });

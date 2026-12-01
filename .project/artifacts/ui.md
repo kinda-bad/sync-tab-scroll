@@ -471,7 +471,8 @@ start-negotiation modal) unwinds the entries it pushed, so the next
 system back doesn't land on a stale Menu state.
 
 **Focus and keys.** Esc closes the Menu from anywhere while it's open
-(on a phone, from a section too). Closing returns focus to whatever
+(on a phone, from a section too), except during a pick from the tab,
+when Esc cancels the pick instead. Closing returns focus to whatever
 opened it, normally the Menu button, which carries `aria-expanded` and
 `aria-controls`. Opening focuses the first (phone) or current (desktop)
 section in the list.
@@ -607,6 +608,38 @@ the song is loaded and bars can be counted.", Clear stays enabled, and
 readouts fall back to "The host is pointing at a spot in the song." /
 "The host has set an early stop point."
 
+**Pick from the tab** (`pick-measure-from-tab`, user 2026-11-30). Each of
+the three Measure inputs (Start marker, Early stop point, Lobby cursor)
+has a crosshair button after it, host only, named "Pick start marker
+measure from the tab", "Pick early stop measure from the tab" and "Pick
+lobby cursor measure from the tab", with the tooltip "Click a bar in the
+tab". It is disabled with its input, and whenever no song is loaded on
+this device. A host on the Lyrics part has no staff to click, so the
+buttons are disabled there with the hint "Pick an instrument part to pick
+from the tab." Pressing one starts a pick:
+
+- The Menu hides (it stays open underneath, keeping its section, its
+  history entries and any typing in the other inputs; on a phone this
+  uncovers the tab and the Bar), and a banner at the top of the tab says
+  "Click a bar in the tab for the Start marker." (or "Early stop point",
+  "Lobby cursor") with a Cancel button.
+- A click on a bar puts the clicked beat's written bar number in that
+  input (a repeated bar gives its written number; Set then applies the
+  first-pass rule, as for a typed number). Picking only fills the input:
+  it never presses Set, so a mis-click costs nothing, and it never seeks,
+  so a stopped host's pick moves nobody's cursor. The Menu comes back on
+  the same section (on a phone, the Playback page) with focus on the
+  input.
+- A pick works in the Lobby and during playback, in the paged and the
+  horizontal view. It is local to the host's device: no message is sent
+  until Set.
+- On a mouse or pen, the bar a click would pick is outlined while the
+  pointer is over it (the focus color, `--focus`, with a faint fill of
+  the same; `client/src/tab/pick-hover.ts`). Touch has no hover, so no
+  highlight. alphaTab only reports beats under a held button and its own
+  selection highlight belongs to playback-range selection, so this is a
+  small overlay placed from alphaTab's bounds lookup (Principle V).
+
 **No search box.** With about fifteen settings across five goal-named
 tabs, a search field would cost more space than it saves (guess,
 2026-11-27; revisit if the list grows much past this).
@@ -651,7 +684,8 @@ pauses or resumes, as Pause/Resume does. It is ignored while typing in a
 text field, while any dialog (a modal or the Menu) is open, when held (key
 repeat) or with a modifier, and for anyone but the host. A focused Bar
 button doesn't take it: Space acts as above rather than pressing that
-button. It never stops; Stop stays a click.
+button. It never stops; Stop stays a click. During a pick from the tab
+(above) the Menu is still open underneath, so Space is inert then too.
 
 The tabs in detail:
 
@@ -1420,8 +1454,9 @@ tape-recorder-style transport controls (play/pause/square — see above); a
 count-in countdown can precede playback start. The host's view exposes
 seek when paused or stopped (in the Lobby, before Start): by clicking
 the tab, by clicking or tapping the position strip (below), or with the
-arrow keys. Participants' views don't. While stopped, every participant's
-cursor parks at the host's chosen position (Default start point, above).
+arrow keys. Participants' views don't. During a pick from the tab
+(Settings › Playback) a click on the tab picks a bar instead of seeking.
+While stopped, every participant's cursor parks at the host's chosen position (Default start point, above).
 
 **Arrow keys** (`progress-strip-times-and-seek`, user 2026-11-30;
 `client/src/ui/arrow-seek.ts`, `client/src/playback/arrow-seek-target.ts`).
@@ -1700,6 +1735,18 @@ every rule below assumes):
     desktop Menu panel; the phone Menu page covers them. The toast stack
     is an `aria-live="polite"` `status` region, so each new or replaced
     toast is announced once without interrupting.
+- **Picking a measure** (Settings › Playback, "Pick from the tab"): the
+  Menu is hidden and the pick banner shows until the pick ends. A click on
+  a bar ends it with that bar. Escape (which then doesn't also close the
+  Menu), the banner's Cancel, a click outside the tab (the Bar, the page
+  margins), closing the Menu, and an engine rebuild (a song, audio source
+  or view change, or a switch to or from the Lyrics part) cancel it,
+  leaving the input as it was. A click inside the tab that hits no bar
+  (between rows) is ignored, and the pick keeps waiting. A switch between
+  instrument parts re-renders the same engine, so a pick carries on with
+  the new part's tab. In phone portrait with the horizontal view, the
+  banner sits above the "Turn your phone sideways" prompt, so Cancel stays
+  reachable.
 - **Removed from session**: the host removed this participant (Participants
   tab, above) via `host-remove-participant`. The removed participant's own
   client detects it from the ordinary `session-state` broadcast it still

@@ -3,13 +3,15 @@
   // and points. Self-contained: reads the session from clientStore and sends
   // its own WS messages, so any shell can place it.
   import './settings-panel.css';
-  import { clientStore, isHost } from '../../session/store';
+  import { tick } from 'svelte';
+  import { clientStore, isHost, selfParticipant } from '../../session/store';
   import Button from '../Button.svelte';
   import MeasureField from './MeasureField.svelte';
   import SettingSection from './SettingSection.svelte';
   import ToggleButton from './ToggleButton.svelte';
   import { debounce } from '../../debounce';
   import { barTickMap, barAtTick, barCount, barEndTick, barStartTick } from '../../playback/bar-tick';
+  import { startMeasurePick, type MeasurePickTarget } from '../../playback/measure-pick';
 
   const session = $derived($clientStore.session);
   const wsClient = $derived($clientStore.wsClient);
@@ -41,6 +43,26 @@
   let startMarkerInput = $derived(startMarkerBar ?? 1);
   let lobbyCursorInput = $derived(lobbyCursorBar ?? 1);
   let earlyStopInput = $derived(earlyStopBar ?? 1);
+
+  // Pick from the tab (pick-measure-from-tab, ui.md): needs a tab on this
+  // device to click — a loaded song, and an instrument part (the Lyrics
+  // part's engine is headless: bars, but no staff).
+  const onLyricsPart = $derived($selfParticipant?.selectedPart === 'lyrics');
+  const pickDisabled = $derived(!bars || onLyricsPart);
+
+  // Fills the input with the picked bar and focuses it; never presses Set.
+  // A cancelled pick leaves the input, typing included, as it was. The
+  // Menu is hidden until the pick ends, so focus waits for it to show.
+  async function pickInto(target: MeasurePickTarget, inputId: string, assign: (bar: number) => void) {
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const bar = await startMeasurePick(target);
+    if (bar !== null) assign(bar);
+    await tick();
+    // The input with its new bar, or the pick button again after a cancel
+    // (gone, with the Menu, if closing it was the cancel).
+    const focusTo = bar !== null ? document.getElementById(inputId) : trigger;
+    if (focusTo?.isConnected) focusTo.focus();
+  }
 
   function setLobbyCursor() {
     const tick = bars ? barStartTick(bars, lobbyCursorInput) : null;
@@ -93,6 +115,8 @@
   {#if session}
     {#if !$isHost}
       <p class="hint host-only-hint">Only the host can change these.</p>
+    {:else if onLyricsPart}
+      <p class="hint">Pick an instrument part to pick from the tab.</p>
     {/if}
 
     <SettingSection label="Start marker" hostOnly>
@@ -103,7 +127,14 @@
       {/if}
       {#if $isHost}
         <div class="control-row">
-          <MeasureField id="settings-start-marker" bind:value={startMarkerInput} ariaLabel="Start marker measure" />
+          <MeasureField
+            id="settings-start-marker"
+            bind:value={startMarkerInput}
+            ariaLabel="Start marker measure"
+            pickLabel="Pick start marker measure from the tab"
+            {pickDisabled}
+            onPick={() => pickInto('start-marker', 'settings-start-marker', (bar) => (startMarkerInput = bar))}
+          />
           <Button variant="ghost" label="Set start marker" onclick={setStartMarker} />
           <Button variant="ghost" label="Clear start marker" onclick={clearStartMarker} />
         </div>
@@ -132,7 +163,16 @@
       {/if}
       {#if $isHost}
         <div class="control-row">
-          <MeasureField id="settings-early-stop" bind:value={earlyStopInput} max={lastBar || undefined} ariaLabel="Early stop measure" disabled={!bars} />
+          <MeasureField
+            id="settings-early-stop"
+            bind:value={earlyStopInput}
+            max={lastBar || undefined}
+            ariaLabel="Early stop measure"
+            disabled={!bars}
+            pickLabel="Pick early stop measure from the tab"
+            {pickDisabled}
+            onPick={() => pickInto('early-stop', 'settings-early-stop', (bar) => (earlyStopInput = bar))}
+          />
           <Button variant="ghost" label="Set early-stop point" disabled={!bars} onclick={setEarlyStop} />
           <Button variant="ghost" label="Clear early-stop point" onclick={clearEarlyStop} />
         </div>
@@ -150,7 +190,16 @@
       {/if}
       {#if $isHost}
         <div class="control-row">
-          <MeasureField id="settings-lobby-cursor" bind:value={lobbyCursorInput} max={lastBar || undefined} ariaLabel="Lobby cursor measure" disabled={!bars} />
+          <MeasureField
+            id="settings-lobby-cursor"
+            bind:value={lobbyCursorInput}
+            max={lastBar || undefined}
+            ariaLabel="Lobby cursor measure"
+            disabled={!bars}
+            pickLabel="Pick lobby cursor measure from the tab"
+            {pickDisabled}
+            onPick={() => pickInto('lobby-cursor', 'settings-lobby-cursor', (bar) => (lobbyCursorInput = bar))}
+          />
           <Button variant="ghost" label="Set lobby cursor" disabled={!bars} onclick={setLobbyCursor} />
           <Button variant="ghost" label="Clear" onclick={clearLobbyCursor} />
         </div>

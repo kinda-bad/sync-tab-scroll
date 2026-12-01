@@ -5,6 +5,7 @@
   import { clientStore } from '../session/store';
   import { playbackPosition } from '../playback/playback-position';
   import { barTickMap } from '../playback/bar-tick';
+  import { cancelMeasurePick, measurePick, startMeasurePick, type MeasurePickTarget } from '../playback/measure-pick';
   import { get } from 'svelte/store';
   import type { CatalogSong } from '@sync-tab-scroll/shared';
   import type { WsClient } from '../session/ws-client';
@@ -61,6 +62,22 @@
     // settings-menu-reorganization: the loaded song's bars, published for the
     // Settings modal's bar inputs.
     (window as unknown as { __getBarTickMap: () => unknown }).__getBarTickMap = () => get(barTickMap);
+    // pick-measure-from-tab: starts a pick through the real controller and
+    // records how it ended (`undefined` while active, then a bar or null).
+    const pickWin = window as unknown as {
+      __startMeasurePick: (target: MeasurePickTarget) => void;
+      __cancelMeasurePick: () => void;
+      __measurePick: () => unknown;
+      __pickResult: number | null | undefined;
+    };
+    pickWin.__startMeasurePick = (target) => {
+      pickWin.__pickResult = undefined;
+      void startMeasurePick(target).then((bar) => {
+        pickWin.__pickResult = bar;
+      });
+    };
+    pickWin.__cancelMeasurePick = cancelMeasurePick;
+    pickWin.__measurePick = () => get(measurePick);
     // Test-only hook for T002 (tasks-part-mute-toggle-f0d4.md): sets the
     // real "mute this part" preference for the harness's song, which the
     // engine follows.
