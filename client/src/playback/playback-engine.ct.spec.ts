@@ -581,6 +581,20 @@ test("leaves a part the band doesn't play unmuted when this device unmuted it", 
   expect(calls).toEqual([]);
 });
 
+test("reads a part the band doesn't play from the session's parts when the session has the song", async ({ mount, page }) => {
+  // The song's own parts mark nothing unused (as before a meta.json edit);
+  // the session's, the ones Settings › Audio lists, mark the second part.
+  const component = await mount(PlaybackEngineHarness, {
+    props: { gpFilePath: '/two-track.gp', trackIndex: 0, sessionParts: UNUSED_SECOND_PART.parts },
+  });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+
+  const calls = await page.evaluate(
+    () => (window as unknown as { __changeTrackMuteCalls: { trackIndexes: number[]; mute: boolean }[] }).__changeTrackMuteCalls,
+  );
+  expect(calls).toEqual([{ trackIndexes: [1], mute: true }]);
+});
+
 test('debounces rapid host seeks into a single broadcast carrying the last tick', async ({ mount, page }) => {
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
   await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });

@@ -10,6 +10,7 @@
 import { derived, get, type Readable, type Writable } from 'svelte/store';
 import type { CatalogPart, HostBarsPerRow } from '@sync-tab-scroll/shared';
 import { enumCodec, nullableNumberCodec, nullableOnOffCodec, onOffCodec, persisted, stringSetCodec } from './persisted';
+import { isUnused } from '../catalog/unused-parts';
 
 // --- Lyrics ticker (Settings › Lyrics) ---
 
@@ -110,12 +111,10 @@ export type MutePart = Pick<CatalogPart, 'trackIndex' | 'unused'>;
 
 /**
  * Whether a track starts muted when this device has no mute choice of its
- * own for it: a part the band doesn't play (`CatalogPart.unused`) does.
- * `meta.json` is hand-edited and passed through unchecked, so any truthy
- * value counts, the same test the part lists group by (unused-parts.ts).
+ * own for it: a part the band doesn't play (unused-parts.ts isUnused) does.
  */
 export function mutedByDefault(parts: readonly MutePart[], trackIndex: number): boolean {
-  return parts.some((p) => p.trackIndex === trackIndex && !!p.unused);
+  return parts.some((p) => p.trackIndex === trackIndex && isUnused(p));
 }
 
 /**
