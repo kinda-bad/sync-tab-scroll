@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type * as at from '@coderline/alphatab';
 import { TICKS_PER_QUARTER_NOTE } from './tempo-lookup';
 import { barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
-import { beatAtTick, beatDurationMs } from './beat-clock';
+import { beatAtTick, beatDurationMs, countInAt } from './beat-clock';
 import { positionLabel } from './strip-position';
-import { PICKUP_AND_REPEAT_TEX, scoreFromTex } from './test-score';
+import { PICKUP_AND_REPEAT_TEX, engineCountIn, scoreFromTex } from './test-score';
 
 /**
  * Fixture masterbars carry only the fields bar-tick.ts and tempo-lookup.ts
@@ -147,5 +147,64 @@ describe('a real score with a pickup and a repeat', () => {
       const widget = beatAtTick(played, tick);
       expect({ tick, bar: widget.barNumber, beat: widget.beatInBar }).toEqual({ tick, bar: strip.bar, beat: strip.beat });
     }
+  });
+});
+
+describe('countInAt', () => {
+  // 120 bpm 4/4, then a bar at 60 bpm, then a 6/8 bar (still 60 bpm). Bar starts: 0, 3840, 7680 (ends 10560).
+  const TEMPO_AND_METER_TEX = '\\tempo 120 . 0.4.4 2.4.4 3.4.4 5.4.4 | \\tempo 60 0.4.4 2.4.4 3.4.4 5.4.4 | \\ts 6 8 0.4.8 0.4.8 0.4.8 0.4.8 0.4.8 0.4.8';
+  const HALF_BEAT_PICKUP_TEX = '\\tempo 120 . \\ts 4 4 \\ac 0.4.8 | 0.4.4 2.4.4 3.4.4 5.4.4';
+  const LONG_PICKUP_TEX = '\\tempo 120 . \\ts 4 4 \\ac 0.4.4 2.4.4 0.4.8 | 0.4.4 2.4.4 3.4.4 5.4.4';
+  const SIX_EIGHT_PICKUP_TEX = '\\tempo 120 . \\ts 6 8 \\ac 0.4.8 0.4.8 | 0.4.8 0.4.8 0.4.8 0.4.8 0.4.8 0.4.8';
+
+  // [what, score, start tick, clicks, ms between clicks]
+  const cases: [string, string, number, number, number][] = [
+    ['a one-beat pickup in 4/4: a full bar and the three beats the pickup leaves out', PICKUP_AND_REPEAT_TEX, 0, 7, 500],
+    ['the first beat of a 4/4 bar: one full bar', PICKUP_AND_REPEAT_TEX, Q, 4, 500],
+    ['the first beat of a 3/4 bar: one full bar', PICKUP_AND_REPEAT_TEX, 4800, 3, 500],
+    ['beat 3 of a 4/4 bar: a full bar and beats 1 and 2', PICKUP_AND_REPEAT_TEX, Q + 2 * Q, 6, 500],
+    ['beat 2 of a 3/4 bar: a full bar and beat 1', PICKUP_AND_REPEAT_TEX, 4800 + Q, 4, 500],
+    ['halfway through beat 3 of a 4/4 bar: a full bar and beats 1 to 3', PICKUP_AND_REPEAT_TEX, Q + 2 * Q + Q / 2, 7, 500],
+    ['halfway through a 4/4 bar’s last beat, before a 3/4 bar: one bar of the next bar’s beats', PICKUP_AND_REPEAT_TEX, Q + 3 * Q + Q / 2, 3, 500],
+    ['a pickup shorter than a beat: one full bar, as the pickup has no click of its own', HALF_BEAT_PICKUP_TEX, 0, 4, 500],
+    ['a two-and-a-half-beat pickup in 4/4: a full bar and beats 1 and 2', LONG_PICKUP_TEX, 0, 6, 500],
+    ['a two-eighth pickup in 6/8: a full bar and beats 1 to 4', SIX_EIGHT_PICKUP_TEX, 0, 10, 250],
+    ['the first beat of a bar that changes tempo: clicks at the tempo before it', TEMPO_AND_METER_TEX, 3840, 4, 500],
+    ['beat 2 of the bar that changed tempo: clicks at its tempo', TEMPO_AND_METER_TEX, 3840 + Q, 5, 1000],
+    ['three quarters through the last beat before a 6/8 bar: six eighth-note clicks', TEMPO_AND_METER_TEX, 3840 + 3 * Q + (3 * Q) / 4, 6, 500],
+    ['the song’s last beat: a full bar and the five beats before it', TEMPO_AND_METER_TEX, 7680 + 5 * (Q / 2), 11, 500],
+    ['halfway through the song’s last beat, with no click left: one full bar', TEMPO_AND_METER_TEX, 7680 + 5 * (Q / 2) + Q / 4, 6, 500],
+  ];
+
+  it.each(cases)('counts in from %s', (_what, tex, tick, clicks, stepMs) => {
+    const { score, lookup } = scoreFromTex(tex);
+    // What alphaTab's player really plays, so the expectation can't drift from the engine.
+    const engine = engineCountIn(tex, tick);
+    expect(engine.clicks).toBe(clicks);
+    expect(engine.stepMs).toBeCloseTo(stepMs, 5);
+    const widget = countInAt(barTickMapFromLookup(lookup), score, tick);
+    expect(widget.steps).toBe(clicks);
+    expect(widget.stepMs).toBeCloseTo(stepMs, 5);
+  });
+
+  it('reads a start the engine reports a tick late as on the beat', () => {
+    // alphaTab reads an assigned tickPosition back one tick on (seek-tolerance.ts).
+    const { score, lookup } = scoreFromTex(PICKUP_AND_REPEAT_TEX);
+    const map = barTickMapFromLookup(lookup);
+    expect(countInAt(map, score, 1)).toEqual({ steps: 7, stepMs: 500 });
+    expect(countInAt(map, score, Q + 1)).toEqual({ steps: 4, stepMs: 500 });
+    expect(countInAt(map, score, 3 * Q + 1)).toEqual({ steps: 6, stepMs: 500 });
+  });
+
+  it('counts the same on the written bars, before the MIDI has loaded', () => {
+    const { score } = scoreFromTex(PICKUP_AND_REPEAT_TEX);
+    const map = barTickMapFromScore(score);
+    expect(countInAt(map, score, 0)).toEqual({ steps: 7, stepMs: 500 });
+    expect(countInAt(map, score, Q)).toEqual({ steps: 4, stepMs: 500 });
+  });
+
+  it('is one bar of four at a quarter note with no bars', () => {
+    const { score } = scoreFromTex(PICKUP_AND_REPEAT_TEX);
+    expect(countInAt({ plays: [] }, score, 0)).toEqual({ steps: 4, stepMs: 500 });
   });
 });

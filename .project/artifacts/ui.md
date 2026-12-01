@@ -1574,10 +1574,10 @@ segments — whose fill color animates on every beat, alternating
 direction each beat: primary→secondary on beats 1→2 and 3→4,
 secondary→primary on 2→3 and 4→1. Two modes sharing the one widget:
 
-- **Count-in mode**: during the pre-playback count-in it counts down
-  4→1, visible to **every participant**, gated on the host-broadcast
-  `Session.countInEnabled` — the same visibility rule as the count-in
-  audio click itself.
+- **Count-in mode**: during the pre-playback count-in it counts down to
+  1, one step per click (4→1 for a full bar of 4/4), visible to **every
+  participant**, gated on the host-broadcast `Session.countInEnabled` —
+  the same visibility rule as the count-in audio click itself.
 - **Playback mode**: during playback it counts up 1→4 and additionally
   shows the current measure, less prominently than the beat count.
   Personal/per-participant, gated on each participant's own **visual**
@@ -1599,8 +1599,26 @@ position strip (Position strip, above; `bar-tick.ts`), so the two always
 agree. A beat is the time signature's bottom note and a bar counts to its
 top number (6/8 counts six eighth notes). A pickup bar's beats are numbered
 from its end: a one-beat pickup in 4/4 shows beat 4, for one beat. A
-repeated bar shows its written measure number on every pass. The widget's
-count-in is one full bar of the start bar's beats.
+repeated bar shows its written measure number on every pass.
+
+The widget's count-in has one step for every click alphaTab plays, and
+reaches 1 on the last click before the song (`beat-clock.ts`'s
+`countInAt`, read off the same bars and beats). alphaTab clicks one full
+bar and then the beats of the bar that come before the song's next click:
+
+- from a bar's first beat, one full bar — 4→1 in 4/4, 3→1 in 3/4;
+- from a pickup, a full bar and the beats the pickup leaves out — a
+  one-beat pickup in 4/4 counts 7→1 (a pickup shorter than one beat has no
+  click of its own, so it counts one full bar);
+- from a start inside a bar (the Lobby cursor can put it there), a full
+  bar and the bar's earlier beats — beat 3 of 4/4 counts 6→1 — and from
+  between two beats one more step, for the beat the start is in. Inside a
+  bar's last beat the next click is the next bar's first, so it is one bar
+  of the next bar's beats.
+
+The steps are as far apart as the clicks: one beat at the tempo in force
+just before the start, which at the first beat of a bar that changes tempo
+is still the old tempo (alphaTab hasn't reached the change yet).
 
 Timing is driven by real beat boundaries — derived from
 `api.tickPosition` plus `tempo-lookup.ts`'s `localTempoAtTick`, the same

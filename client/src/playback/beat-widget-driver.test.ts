@@ -77,19 +77,39 @@ describe('driveBeatWidget', () => {
     dispose();
   });
 
-  it('counts in a full bar of steps at the real beat duration from a pickup', () => {
+  it('counts in seven steps from a one-beat pickup in 4/4, as the engine clicks, at the real beat duration', () => {
     vi.useFakeTimers();
     const f = fakeApi({ midiLoaded: true });
     f.api.countInVolume = 1;
     const dispose = drive(f.api);
     f.setState(at.synth.PlayerState.Playing);
-    expect(get(beatWidgetState)).toEqual({ phase: 'count-in', barNumber: 1, beatInBar: 1, beatCount: 4, beatDurationMs: 500 });
+    // The count-in's step count rides in beatCount, so the widget counts down 7 → 1.
+    expect(get(beatWidgetState)).toEqual({ phase: 'count-in', barNumber: 1, beatInBar: 1, beatCount: 7, beatDurationMs: 500 });
     vi.advanceTimersByTime(499);
     expect(get(beatWidgetState).beatInBar).toBe(1);
     vi.advanceTimersByTime(1);
     expect(get(beatWidgetState).beatInBar).toBe(2);
-    vi.advanceTimersByTime(1000);
-    expect(get(beatWidgetState)).toMatchObject({ phase: 'count-in', beatInBar: 4 });
+    vi.advanceTimersByTime(2500);
+    expect(get(beatWidgetState)).toMatchObject({ phase: 'count-in', beatInBar: 7, beatCount: 7 });
+    // Nothing is left to step: it stays on the last click until the song's first position.
+    vi.advanceTimersByTime(5000);
+    expect(get(beatWidgetState)).toMatchObject({ phase: 'count-in', beatInBar: 7, beatCount: 7 });
+    f.position(10);
+    expect(get(beatWidgetState)).toEqual({ phase: 'playing', barNumber: 1, beatInBar: 4, beatCount: 4, beatDurationMs: 500 });
+    dispose();
+  });
+
+  it('counts in the bar’s earlier beats too from a start in the middle of a bar', () => {
+    vi.useFakeTimers();
+    const f = fakeApi({ midiLoaded: true });
+    f.api.countInVolume = 1;
+    // Beat 3 of bar 2, read back a tick late as alphaTab does.
+    f.api.tickPosition = 960 + 1920 + 1;
+    const dispose = drive(f.api);
+    f.setState(at.synth.PlayerState.Playing);
+    expect(get(beatWidgetState)).toEqual({ phase: 'count-in', barNumber: 2, beatInBar: 1, beatCount: 6, beatDurationMs: 500 });
+    vi.advanceTimersByTime(2500);
+    expect(get(beatWidgetState)).toMatchObject({ phase: 'count-in', beatInBar: 6, beatCount: 6 });
     dispose();
   });
 

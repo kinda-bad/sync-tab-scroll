@@ -1,5 +1,6 @@
 import type * as at from '@coderline/alphatab';
-import { beatsOf, playedBeatAt, type BarPlay, type BarTickMap } from './bar-tick';
+import { beatsOf, passIndexAt, playedBeatAt, type BarPlay, type BarTickMap } from './bar-tick';
+import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from './seek-tolerance';
 import { TICKS_PER_QUARTER_NOTE, localTempoAtTick, ticksToMs } from './tempo-lookup';
 
 /** Where a tick falls in the score's beat grid (count-in-metronome-beat-widget, ui.md). */
@@ -44,4 +45,55 @@ export function beatAtTick(map: BarTickMap, tick: number): BeatClockPosition {
 export function beatDurationMs(map: BarTickMap, score: at.model.Score, tick: number): number {
   const beatTicks = playedBeatAt(map, tick)?.play.beatTicks ?? TICKS_PER_QUARTER_NOTE;
   return ticksToMs(beatTicks, localTempoAtTick(score, tick));
+}
+
+/** The count-in the engine plays before a start: how many clicks, and how far apart. */
+export interface CountIn {
+  /** Clicks in the count-in, which is the widget's countdown steps. */
+  steps: number;
+  /** Ms from one click to the next. */
+  stepMs: number;
+}
+
+/** The first metronome click at or after a tick: the pass it is in and its 0-based beat in the full bar. */
+function nextClickAt(map: BarTickMap, tick: number): { play: BarPlay; beatIndex: number } | null {
+  for (const play of map.plays) {
+    // A pickup shorter than one beat has no click: its one beat in the map only stands in for the bar.
+    if (play.beatTicks !== undefined && play.end - play.start < play.beatTicks) continue;
+    const k = beatsOf(play).findIndex((beat) => beat >= tick);
+    if (k !== -1) return { play, beatIndex: (play.firstBeat ?? 1) - 1 + k };
+  }
+  return null;
+}
+
+/**
+ * The count-in alphaTab plays when playback starts at `tick`, read off the
+ * bar map (bar-tick.ts) so the widget's countdown has a step for every
+ * click. alphaTab clicks one full bar and then the beats of the bar that
+ * come before the next click of the song, so that the count-in runs into
+ * the song's own clicks on the beat:
+ * - at a bar's first beat, one full bar (4 in 4/4);
+ * - at a pickup, a full bar and the beats the pickup leaves out (a one-beat
+ *   pickup in 4/4: 4 + 3 = 7);
+ * - on a later beat of a bar, a full bar and the beats before it (beat 3 of
+ *   4/4: 4 + 2 = 6), and between two beats one more, the beat it is in.
+ * The bar and the beat length are those of the next click, which is the
+ * next bar's from inside a bar's last beat (and after a pickup shorter than
+ * a beat, which has no click of its own). With no click left in the song it
+ * is one bar of the bar at `tick`. A start within
+ * PROGRAMMATIC_SEEK_TOLERANCE_TICKS after a beat counts as on it, since
+ * alphaTab reads an assigned position back a tick late. The clicks run at
+ * the tempo in force just before the start, which at the first beat of a
+ * bar that changes tempo is still the old one. A map with no bars counts
+ * four quarter notes.
+ *
+ * Checked against alphaTab's own player in beat-clock.test.ts
+ * (`engineCountIn`); alphaTab 1.9's rule is `MidiFileSequencer.generateCountInMidi`.
+ */
+export function countInAt(map: BarTickMap, score: at.model.Score, tick: number): CountIn {
+  const from = tick - PROGRAMMATIC_SEEK_TOLERANCE_TICKS;
+  const click = nextClickAt(map, from);
+  const play = click?.play ?? map.plays[passIndexAt(map, tick)];
+  const steps = play ? beatCountOf(play) + (click?.beatIndex ?? 0) : 4;
+  return { steps, stepMs: ticksToMs(play?.beatTicks ?? TICKS_PER_QUARTER_NOTE, localTempoAtTick(score, from)) };
 }

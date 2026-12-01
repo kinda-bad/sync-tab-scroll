@@ -15,8 +15,10 @@
   export let countInEnabled: boolean = false;
   export let metronomeOn: boolean = false;
   export let phase: 'count-in' | 'playing' | 'idle' = 'idle';
-  /** Count-in beat override: during a real count-in there is no tick advance, the scheduler supplies the 1..beatCount beat index directly. */
+  /** Count-in step override: during a real count-in there is no tick advance, the scheduler supplies the 1-based step directly. */
   export let countInBeat: number | null = null;
+  /** How many steps the count-in has, as the driver publishes it (more than a bar from a pickup or a start inside a bar); the bar's beat count when null. */
+  export let countInSteps: number | null = null;
 
   $: score = {
     tempo,
@@ -46,7 +48,7 @@
     {metronomeOn}
     {phase}
     beatInBar={phase === 'count-in' && countInBeat !== null ? countInBeat : position.beatInBar}
-    beatCount={position.beatCount}
+    beatCount={phase === 'count-in' && countInSteps !== null ? countInSteps : position.beatCount}
     barNumber={position.barNumber}
     beatDurationMs={beatMs}
   />

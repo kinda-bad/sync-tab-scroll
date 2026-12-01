@@ -78,6 +78,46 @@ test.describe('count values at known ticks', () => {
     await expect(component.getByTestId('beat-count')).toHaveText('2'); // beat 2 of 3 -> countdown shows 2
   });
 
+  test('a count-in longer than a bar counts down from its step count to 1 (a one-beat pickup in 4/4: 7 → 1)', async ({ mount }) => {
+    const bars = [{ durationTicks: Q, numerator: 4, pickup: true }, { durationTicks: 4 * Q, numerator: 4 }];
+    const props = { phase: 'count-in' as const, countInEnabled: true, metronomeOn: false, tick: 0, bars, countInSteps: 7 };
+    const component = await mount(BeatWidgetHarness, { props: { ...props, countInBeat: 1 } });
+    const widget = component.getByTestId('beat-widget');
+    await expect(component.getByTestId('beat-count')).toHaveText('7');
+    await expect(widget).toHaveAttribute('data-beat-total', '7');
+    await expect(widget).toHaveAttribute('data-parity', 'odd');
+
+    // Past the bar's four beats the countdown keeps going, and the fill keeps alternating.
+    await component.update({ props: { countInBeat: 5 } });
+    await expect(component.getByTestId('beat-count')).toHaveText('3');
+    await expect(widget).toHaveAttribute('data-parity', 'odd');
+    await component.update({ props: { countInBeat: 6 } });
+    await expect(component.getByTestId('beat-count')).toHaveText('2');
+    await expect(widget).toHaveAttribute('data-parity', 'even');
+    await component.update({ props: { countInBeat: 7 } });
+    await expect(component.getByTestId('beat-count')).toHaveText('1');
+    await expect(component.getByTestId('beat-measure-number')).not.toBeVisible();
+  });
+
+  test('a two-digit count-in (a two-eighth pickup in 6/8: 10) fits the shape and leaves the count where it was', async ({ mount }) => {
+    const bars = [{ durationTicks: Q, numerator: 6, pickup: true }, { durationTicks: 3 * Q, numerator: 6 }];
+    const props = { phase: 'count-in' as const, countInEnabled: true, metronomeOn: false, tick: 0, bars, countInSteps: 10 };
+    const component = await mount(BeatWidgetHarness, { props: { ...props, countInBeat: 1 } });
+    const count = component.getByTestId('beat-count');
+    await expect(count).toHaveText('10');
+    const shape = (await component.locator('.beat-shape').boundingBox())!;
+    const wide = (await count.boundingBox())!;
+    expect(wide.x).toBeGreaterThanOrEqual(shape.x);
+    expect(wide.x + wide.width).toBeLessThanOrEqual(shape.x + shape.width);
+
+    await component.update({ props: { countInBeat: 10 } });
+    await expect(count).toHaveText('1');
+    const after = (await component.locator('.beat-shape').boundingBox())!;
+    expect(after).toEqual(shape);
+    const narrow = (await count.boundingBox())!;
+    expect(Math.abs(narrow.x + narrow.width / 2 - (wide.x + wide.width / 2))).toBeLessThan(0.5);
+  });
+
   test('a one-beat pickup in 4/4 shows beat 4 of 4 at the quarter-note duration, then bar 2 beat 1', async ({ mount }) => {
     const bars = [{ durationTicks: Q, numerator: 4, pickup: true }, { durationTicks: 4 * Q, numerator: 4 }];
     const component = await mount(BeatWidgetHarness, {

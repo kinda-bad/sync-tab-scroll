@@ -2,12 +2,19 @@ import type { AlphaTabApi } from '@coderline/alphatab';
 import * as atLib from '@coderline/alphatab';
 import { writable } from 'svelte/store';
 import { barTickMapFromLookup, barTickMapFromScore, type BarTickMap } from './bar-tick';
-import { beatAtTick, beatDurationMs } from './beat-clock';
+import { beatAtTick, beatDurationMs, countInAt } from './beat-clock';
 
 /** Beat state feeding the Bar's beat widget (ui.md Count-In & Metronome Beat Widget) — real beat boundaries, never a fixed-interval timer. */
 export interface BeatWidgetState {
   phase: 'count-in' | 'playing' | 'idle';
+  /** While playing, the 1-based beat in the bar. During the count-in, the 1-based step (click) of the countdown. */
   beatInBar: number;
+  /**
+   * While playing, the bar's beat count (its time-signature numerator).
+   * During the count-in, how many steps the countdown has, which is more
+   * than a bar when the start isn't a bar's first beat (`countInAt`); the
+   * widget shows `beatCount - beatInBar + 1`, ending on 1.
+   */
   beatCount: number;
   barNumber: number;
   beatDurationMs: number;
@@ -33,11 +40,13 @@ export const beatWidgetState = writable<BeatWidgetState>(IDLE_BEAT_STATE);
  * loaded, so repeats count right, and the written bars before that. The
  * store only updates on a beat/bar change, so the widget animates exactly
  * on beat boundaries. Count-in mode: alphaTab suppresses position events for the
- * whole count-in bar (see installCountInCursorGuard's doc comment), so the
- * countdown steps are self-scheduled: a full bar of the start bar's beat
- * count (its numerator, in a pickup too) at its real beat duration
- * (beatDurationMs at the start position) — beat-boundary-derived timing,
- * not a naive fixed interval; the chain is cancelled by the first real
+ * whole count-in (see installCountInCursorGuard's doc comment), so the
+ * countdown steps are self-scheduled: one step per click the engine plays
+ * (`countInAt` at the start position: a full bar from a bar's first beat,
+ * more from a pickup or a start inside a bar, e.g. 7 from a one-beat pickup
+ * in 4/4) at the clicks' real spacing, counting down to 1 on the last click
+ * — beat-boundary-derived timing, not a naive fixed interval; the chain is
+ * cancelled by the first real
  * position event or a state flip away from Playing. `countIn: false`
  * (recording mode, T016) skips it: the recording's own intro is the
  * count-in, and countInVolume is forced to 0 there anyway.
@@ -63,14 +72,14 @@ export function driveBeatWidget(api: AlphaTabApi, { countIn }: { countIn: boolea
       const startTick = api.tickPosition;
       const map = barMap(api.score);
       const pos = beatAtTick(map, startTick);
-      const stepMs = beatDurationMs(map, api.score, startTick);
-      beatWidgetState.set({ phase: 'count-in', beatInBar: 1, beatCount: pos.beatCount, barNumber: pos.barNumber, beatDurationMs: stepMs });
+      const { steps, stepMs } = countInAt(map, api.score, startTick);
+      beatWidgetState.set({ phase: 'count-in', beatInBar: 1, beatCount: steps, barNumber: pos.barNumber, beatDurationMs: stepMs });
       cancelCountIn();
-      for (let beat = 2; beat <= pos.beatCount; beat++) {
+      for (let step = 2; step <= steps; step++) {
         countInTimers.push(
           setTimeout(() => {
-            beatWidgetState.update((s) => (s.phase === 'count-in' ? { ...s, beatInBar: beat } : s));
-          }, (beat - 1) * stepMs),
+            beatWidgetState.update((s) => (s.phase === 'count-in' ? { ...s, beatInBar: step } : s));
+          }, (step - 1) * stepMs),
         );
       }
     } else if (e.state !== atLib.synth.PlayerState.Playing) {

@@ -15,6 +15,81 @@ export function scoreFromTex(tex: string): { score: at.model.Score; lookup: at.m
   return { score, lookup: generator.tickLookup };
 }
 
+/** What alphaTab's own player did for a count-in started at a tick. */
+export interface EngineCountIn {
+  /** Count-in clicks played before the song itself started. */
+  clicks: number;
+  /** Ms from one count-in click to the next. */
+  stepMs: number;
+}
+
+/**
+ * Test-only: runs alphaTab's real player (`AlphaSynth`, with an output that
+ * plays nothing and no soundfont) on a score, seeks it to `startTick`,
+ * starts it with the count-in on, and reports the metronome clicks it played
+ * before the song's first position update. Public API only.
+ */
+export function engineCountIn(tex: string, startTick: number): EngineCountIn {
+  const settings = new at.Settings();
+  const importer = new at.importer.AlphaTexImporter();
+  importer.initFromString(tex, settings);
+  const file = new at.midi.MidiFile();
+  new at.midi.MidiFileGenerator(importer.readScore(), settings, new at.midi.AlphaSynthMidiFileHandler(file)).generate();
+
+  const sampleRate = 44100;
+  const listeners = () => {
+    const handlers: ((...args: number[]) => void)[] = [];
+    return { on: (h: (...args: number[]) => void) => void handlers.push(h), off: () => {}, trigger: (...args: number[]) => handlers.forEach((h) => h(...args)) };
+  };
+  const sampleRequest = listeners();
+  const samplesPlayed = listeners();
+  let queued = 0;
+  const output = {
+    sampleRate,
+    ready: listeners(),
+    sampleRequest,
+    samplesPlayed,
+    open() {},
+    play() {},
+    pause() {},
+    activate() {},
+    resetSamples() {},
+    destroy() {},
+    addSamples: (samples: Float32Array) => void (queued += samples.length / 2),
+    enumerateOutputDevices: async () => [],
+    setOutputDevice: async () => {},
+    getOutputDevice: async () => null,
+  };
+  const synth = new at.synth.AlphaSynth(output as unknown as ConstructorParameters<typeof at.synth.AlphaSynth>[0], 500);
+  synth.midiEventsPlayedFilter = [at.midi.MidiEventType.AlphaTabMetronome];
+  synth.loadMidiFile(file);
+  synth.tickPosition = startTick;
+  synth.countInVolume = 1;
+
+  let songStarted = false;
+  let clicks = 0;
+  let stepMs = 0;
+  synth.positionChanged.on((e) => {
+    if (!e.isSeek) songStarted = true;
+  });
+  synth.midiEventsPlayed.on((e) => {
+    if (songStarted) return;
+    for (const event of e.events) {
+      clicks++;
+      stepMs = (event as at.midi.AlphaTabMetronomeEvent).metronomeDurationInMilliseconds;
+    }
+  });
+  synth.play();
+  // Each round asks for one buffer and reports it played, as an audio output would.
+  for (let round = 0; round < 10_000 && !songStarted; round++) {
+    queued = 0;
+    sampleRequest.trigger();
+    if (queued === 0) break;
+    samplesPlayed.trigger(queued);
+  }
+  return { clicks, stepMs };
+}
+
 /**
  * A one-beat pickup in 4/4 (bar 1), then bars 2 (4/4) and 3 (3/4) played
  * twice, then bar 4 (4/4), at 120 bpm. Playback order with start ticks:
