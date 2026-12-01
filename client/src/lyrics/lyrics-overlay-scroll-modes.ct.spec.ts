@@ -35,16 +35,22 @@ function trackShift(page: Page) {
   return page.locator('.lyrics-track').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41);
 }
 
-function nextWords(page: Page) {
+/** The displayed syllables matching `selector`, as text. */
+function visibleWords(page: Page, selector = '.lyric-syllable:not(.lyrics-placeholder)') {
   return page
-    .locator('.lyric-syllable--next')
+    .locator(selector)
     .evaluateAll((els) => els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.textContent!.trim()));
 }
 
-function visibleWords(page: Page) {
+/** How many rows the displayed syllables take up (their distinct tops). */
+function visibleRows(page: Page) {
   return page
     .locator('.lyric-syllable:not(.lyrics-placeholder)')
-    .evaluateAll((els) => els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.textContent!.trim()));
+    .evaluateAll((els) => new Set(els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => Math.round(e.getBoundingClientRect().top))).size);
+}
+
+function setScroll(page: Page, scroll: string) {
+  return page.evaluate((value) => (window as unknown as { __setScroll: (s: string) => void }).__setScroll(value), scroll);
 }
 
 // Forty short words, one every 100 ticks, in four ten-word lines: far wider
@@ -144,7 +150,7 @@ test('line mode shows the current lyric line with the next one below it, switchi
   expect(await visibleWords(page)).toEqual(['When', 'you', 'were', 'here', 'before']);
   await expect(page.locator('.lyric-syllable.at-highlight')).toHaveText('you ');
   // The next line is dimmed and starts on its own row, below the current one.
-  expect(await nextWords(page)).toEqual(['here', 'before']);
+  expect(await visibleWords(page, '.lyric-syllable--next')).toEqual(['here', 'before']);
   const [currentTop, nextTop] = await page.evaluate(() => {
     const top = (text: string) =>
       [...document.querySelectorAll('.lyric-syllable')].find((e) => e.textContent === text)!.getBoundingClientRect().top;
@@ -155,7 +161,7 @@ test('line mode shows the current lyric line with the next one below it, switchi
   // The last line has no next line.
   await drive(page, 400);
   expect(await visibleWords(page)).toEqual(['here', 'before']);
-  expect(await nextWords(page)).toEqual([]);
+  expect(await visibleWords(page, '.lyric-syllable--next')).toEqual([]);
   await expect(page.locator('.lyric-syllable.at-highlight')).toHaveText('here ');
 });
 
@@ -200,9 +206,7 @@ test('line mode: a long line wraps inside the strip instead of running off it', 
   await mount(LyricsOverlayHarness, { props: { lines: wide, measures: LONG_MEASURES, scroll: 'line' } });
   await drive(page, 0);
   // Long enough that one row couldn't hold it.
-  const rows = await page
-    .locator('.lyric-syllable:not(.lyrics-placeholder)')
-    .evaluateAll((els) => new Set(els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => Math.round(e.getBoundingClientRect().top))).size);
+  const rows = await visibleRows(page);
   expect(rows).toBeGreaterThan(1);
   const overflow = await page.evaluate(() => {
     const overlay = document.querySelector('.lyrics-overlay')!.getBoundingClientRect();
@@ -263,10 +267,9 @@ test('line mode: a wrapping line breaks between words, never inside one', async 
       return new Set(tops).size > 1;
     }).length,
   );
-  const rows = await page
-    .locator('.lyric-syllable:not(.lyrics-placeholder)')
-    .evaluateAll((els) => new Set(els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => Math.round(e.getBoundingClientRect().top))).size);
+  const rows = await visibleRows(page);
   expect(rows).toBeGreaterThan(1);
+  expect(await page.locator('.lyrics-word').count()).toBe(12);
   expect(split).toBe(0);
 });
 
@@ -281,12 +284,73 @@ test('line mode: the strip keeps one height through the song, however many rows 
   ];
   await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'line' } });
   const height = () => page.locator('.lyrics-overlay').evaluate((el) => el.getBoundingClientRect().height);
-  const heights: number[] = [];
+  // Before singing too: the placeholder shows ahead of the first line.
+  const heights: number[] = [await height()];
   for (const tick of [0, 100, 300, 400]) {
     await drive(page, tick);
     heights.push(await height());
   }
   expect(new Set(heights).size).toBe(1);
+});
+
+test('line mode: the sung syllable\'s bold doesn\'t add a row to a line that only just fits', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  // The second line is the one that only just fits (the first shares the
+  // strip with the placeholder before singing, which sets a taller height).
+  const lines = [
+    [{ text: 'hi', tickPosition: 0 }],
+    ['mmmmmm', 'wwwwww', 'mmmmmm', 'wwwwww'].map((text, i) => ({ text, tickPosition: 100 + i * 100 })),
+    [{ text: 'end', tickPosition: 2000 }],
+  ];
+  // The app's lyrics font is monospace, where bold is no wider; a
+  // proportional one, where it is, stands in for a future font change.
+  await page.addStyleTag({ content: '.lyrics-overlay { font-family: Arial, sans-serif !important; }' });
+  await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'line' } });
+  await drive(page, 100);
+  // Narrow the strip until the second line, in normal weight, only just fits
+  // on one row. The strip re-sizes on the width change, with nothing
+  // highlighted, as when a song is loaded.
+  await page.evaluate(async () => {
+    const overlay = document.querySelector('.lyrics-overlay') as HTMLElement;
+    const track = document.querySelector('.lyrics-track') as HTMLElement;
+    const shown = [...document.querySelectorAll('.lyric-syllable:not(.lyric-syllable--next)')].filter((e) => getComputedStyle(e).display !== 'none');
+    document.querySelector('.lyric-syllable.at-highlight')!.classList.remove('at-highlight');
+    const row = shown.at(-1)!.getBoundingClientRect().right - shown[0].getBoundingClientRect().left;
+    let width = overlay.getBoundingClientRect().width;
+    for (let i = 0; i < 3; i++) {
+      width += row + 1 - track.getBoundingClientRect().width;
+      overlay.style.width = `${width}px`;
+      overlay.style.maxWidth = 'none';
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+  const height = () => page.locator('.lyrics-track').evaluate((el) => el.getBoundingClientRect().height);
+  const sized = await page.locator('.lyrics-track').evaluate((el) => parseFloat(el.style.minHeight));
+  // Each word in turn is sung, and bold.
+  for (let tick = 200; tick <= 400; tick += 100) {
+    await drive(page, tick);
+    expect(await height()).toBeLessThanOrEqual(sized);
+  }
+});
+
+test('line mode: the steady height is recomputed on a font-size change and cleared on leaving line mode', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  const lines = [
+    Array.from({ length: 10 }, (_, i) => ({ text: `long${i}`, tickPosition: i * 100 })),
+    [{ text: 'end', tickPosition: 2000 }],
+  ];
+  await mount(LyricsOverlayHarness, { props: { lines, measures: [], scroll: 'line' } });
+  await drive(page, 0);
+  const height = () => page.locator('.lyrics-track').evaluate((el) => el.getBoundingClientRect().height);
+  const minHeight = () => page.locator('.lyrics-track').evaluate((el) => el.style.minHeight);
+  const atDefault = await height();
+  await page.evaluate(() => (window as unknown as { __setFontSize: (s: string) => void }).__setFontSize('small'));
+  const atSmall = await height();
+  expect(atSmall).toBeLessThan(atDefault);
+  expect(parseFloat(await minHeight())).toBeCloseTo(atSmall, 0);
+  await setScroll(page, 'constant');
+  expect(await minHeight()).toBe('');
+  expect(await height()).toBeLessThan(atSmall);
 });
 
 test('line mode: a line too long for a third of the screen is shown smaller instead of growing the strip past it', async ({ mount, page }) => {

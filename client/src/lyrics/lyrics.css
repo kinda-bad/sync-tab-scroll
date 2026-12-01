@@ -118,10 +118,10 @@
   transition: transform 0.25s ease;
 }
 /* Whole-line mode (lyrics-ticker-scroll-modes, lyrics-overlay.ts): the
-   strip shows one lyric line, laid out rather than translated — centered,
-   or left-aligned with the left anchor — and a line too long for one row
-   wraps onto more rows (the strip grows; the top position's reserved space
-   follows its real height). */
+   strip shows the current lyric line and the next one below it, laid out
+   rather than translated — centered, or left-aligned with the left anchor
+   — and a line too long for one row wraps onto more rows, at the steady
+   height set below. */
 .lyrics-overlay--line {
   white-space: normal;
 }
@@ -151,7 +151,7 @@
 .lyrics-word {
   display: inline-flex;
   white-space: nowrap;
-  gap: 0 0.25em;
+  gap: inherit;
 }
 /* Whole-line mode holds one height for the whole song (lyrics-overlay.ts
    sizeLineStrip sets the track's min-height to the tallest current-and-next
@@ -168,6 +168,11 @@
 .lyrics-overlay--line .lyric-syllable--next,
 .lyrics-overlay--line .lyrics-measure-marker--next {
   font-size: calc(var(--line-scale, 1) * 0.7em);
+}
+/* While sizeLineStrip measures, the current line is all bold: as wide as
+   the sung (bold) syllable can make it. */
+.lyrics-overlay--measuring .lyric-syllable:not(.lyric-syllable--next) {
+  font-weight: 700;
 }
 .lyric-syllable.at-highlight {
   color: var(--lyric-active);
