@@ -255,7 +255,9 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   // and where the start marker's seek had just put everyone) to a stray tick.
   let clickSeekArmed = false;
   // Not during a pick: seek on click is off then, so no seek follows the
-  // press, and a stale arm would let alphaTab's next late seek out.
+  // press, and a stale arm would let alphaTab's next late seek out. A press
+  // while running arms it too (alphaTab reports the press whatever the seek
+  // settings say) with no seek to follow; seekAsHost clears that.
   const onBeatMouseDown = () => {
     if (!picking) clickSeekArmed = true;
   };
@@ -285,12 +287,18 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
 
   // The position strip's and arrow keys' seek: no beatMouseDown precedes it,
   // so it holds and sends itself rather than going through onSeek, and
-  // records the tick as programmatic so onSeek ignores its echo.
+  // records the tick as programmatic so onSeek ignores its echo. It also
+  // disarms the click gate, since a programmatic seek means no click's seek
+  // is pending: only the latest tick is remembered as programmatic, so in a
+  // quick run of these the late position event for an earlier target gets
+  // past the echo guard, and an arm left by a press that seeked nothing
+  // would send it as a tab click, moving the session back to that target.
   const seekAsHost = (tick: number): boolean => {
     if (disposed || !latestSession || latestSession.hostId !== latestSelfId) return false;
     if (latestSession.playbackState.status === 'running' || !api.isReadyForPlayback) return false;
     // During a pick from the tab nothing seeks (pick-measure-from-tab); the strip and arrows check too.
     if (picking) return false;
+    clickSeekArmed = false;
     holdAndSend(tick);
     lastProgrammaticTick = tick;
     api.tickPosition = tick;

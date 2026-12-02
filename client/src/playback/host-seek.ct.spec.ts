@@ -26,6 +26,7 @@ type Win = {
   __clientStore: { update: (fn: (s: unknown) => unknown) => void };
   __seekAsHost: (tick: number) => boolean;
   __startMeasurePick: (target: string) => void;
+  __hostTabSeeks: () => number;
 };
 
 function makeSession(hostId: string, status: 'stopped' | 'running' | 'paused', tickPosition = 0) {
@@ -121,6 +122,29 @@ test('a burst of host seeks sends one debounced seek, to the last tick', async (
   await page.waitForTimeout(500);
   expect(await seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: bar4 }]);
   expect(Math.abs((await tickNow(page)) - bar4)).toBeLessThanOrEqual(10);
+});
+
+test('a burst of host seeks after a press on the tab that seeked nothing still sends only the last tick', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  // The host presses a beat while playing: alphaTab reports the press
+  // (beatMouseDown) whatever the seek settings say, and no seek follows it.
+  await pushSession(page, 'host-1', makeSession('host-1', 'running'));
+  await page.evaluate(() => (window as unknown as { __getApi: () => { beatMouseDown: { trigger: (beat: unknown) => void } } }).__getApi().beatMouseDown.trigger(null));
+  await pushSession(page, 'host-1', makeSession('host-1', 'paused'));
+  await page.waitForTimeout(300);
+  const [bar2, bar3, bar4] = [await barStart(page, 2), await barStart(page, 3), await barStart(page, 4)];
+  const tabSeeksBefore = await page.evaluate(() => (window as unknown as Win).__hostTabSeeks());
+  // alphaTab reports each assignment late, so the earlier targets' position
+  // events arrive once only the last target is remembered as programmatic.
+  await page.evaluate(
+    (ticks) => {
+      for (const t of ticks) (window as unknown as Win).__seekAsHost(t);
+    },
+    [bar2, bar3, bar4],
+  );
+  await page.waitForTimeout(500);
+  expect(await seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: bar4 }]);
+  expect(await page.evaluate(() => (window as unknown as Win).__hostTabSeeks())).toBe(tabSeeksBefore);
 });
 
 test('a host seek during a pick from the tab sends nothing and leaves the pick active', async ({ mount, page }) => {
