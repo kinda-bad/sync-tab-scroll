@@ -4,7 +4,7 @@ import { TICKS_PER_QUARTER_NOTE, localTempoAtTick } from './tempo-lookup';
 import { barTickMapFromLookup, barTickMapFromScore } from './bar-tick';
 import { beatAtTick, beatDurationMs, countInAt } from './beat-clock';
 import { positionLabel } from './strip-position';
-import { PICKUP_AND_REPEAT_TEX, engineCountIn, metronomeClicks, scoreFromTex } from './test-score';
+import { PICKUP_AND_REPEAT_TEX, engineCountIn, metronomeClicks, scoreFromTex } from '../test-harness/test-score';
 
 /**
  * Fixture masterbars carry only the fields bar-tick.ts and tempo-lookup.ts
@@ -220,7 +220,12 @@ describe('repeats beyond the simple case', () => {
     ['a repeat of bars in different meters', MIXED_METER_REPEAT_TEX],
   ];
 
-  it.each(scores)('gives the bar and beat the position strip gives, at every tick step, with %s', (_what, tex) => {
+  // Both callers read `playedBeatAt` (bar-tick.ts), so this compares that
+  // lookup with itself: it says nothing about whether the bar and beat are
+  // right (the tests above and the metronome-click test below do). What it
+  // guards is the two callers staying on the one lookup: it fails if the
+  // widget or the strip goes back to finding the beat its own way.
+  it.each(scores)('keeps the widget and the position strip on one bar-and-beat lookup, at every tick step, with %s', (_what, tex) => {
     const played = barTickMapFromLookup(scoreFromTex(tex).lookup);
     const end = played.plays[played.plays.length - 1].end;
     for (let tick = -Q; tick <= end + Q; tick += 120) {
@@ -300,6 +305,33 @@ describe('beat duration after a repeat', () => {
     // playback-sync.ts still converts with localTempoAtTick; this pins what it returns there.
     const { score } = scoreFromTex(`\\tempo 120 . \\ro ${BAR} | \\rc 2 ${BAR} | \\tempo 60 ${BAR} | ${BAR}`);
     expect(localTempoAtTick(score, 7680)).toBe(60);
+  });
+});
+
+describe('a tempo change inside a bar', () => {
+  // Bar 1 starts at 120 bpm and drops to 60 on its third beat (tick 1920); bar 2 stays at 60.
+  const BAR = '0.4.4 2.4.4 3.4.4 5.4.4';
+  const MID_BAR_TEMPO_TEX = `\\tempo 120 . 0.4.4 2.4.4 3.4.4 {tempo 60} 5.4.4 | ${BAR}`;
+  const { score, lookup } = scoreFromTex(MID_BAR_TEMPO_TEX);
+  const map = barTickMapFromLookup(lookup);
+
+  it('is the score the ticks assume: bar 1 holds both tempos', () => {
+    expect(lookup.masterBars.map((m) => [m.start, m.tempoChanges.map((c) => [c.tick, c.tempo])])).toEqual([
+      [0, [[0, 120], [2 * Q, 60]]],
+      [4 * Q, [[4 * Q, 60]]],
+    ]);
+  });
+
+  it('times a beat at the tempo on its side of the change', () => {
+    expect([0, Q, 2 * Q - 1, 2 * Q, 3 * Q, 4 * Q].map((tick) => beatDurationMs(map, score, tick))).toEqual([500, 500, 500, 1000, 1000, 1000]);
+  });
+
+  it('times a count-in at the tempo on its side of the change, as alphaTab’s player does', () => {
+    // From beat 2, before the change, and from beat 4, after it.
+    expect(engineCountIn(MID_BAR_TEMPO_TEX, Q).stepMs).toBeCloseTo(500, 5);
+    expect(countInAt(map, score, Q)).toEqual({ steps: 5, stepMs: 500 });
+    expect(engineCountIn(MID_BAR_TEMPO_TEX, 3 * Q).stepMs).toBeCloseTo(1000, 5);
+    expect(countInAt(map, score, 3 * Q)).toEqual({ steps: 7, stepMs: 1000 });
   });
 });
 

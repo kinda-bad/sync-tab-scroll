@@ -179,6 +179,32 @@ test('setting the start marker on a bar a run of presses passed through ends the
   await expect.poll(async () => (await seeks(page)).slice(before).at(-1)).toEqual({ type: 'playback-control', action: 'seek', tickPosition: 3 * 3840 });
 });
 
+test('a move of the Spotlight lobby cursor to a bar a run of presses passed through ends the run', async ({ mount, page }) => {
+  await page.route('**/long.gp', (route) => route.fulfill({ body: longGp, contentType: 'application/octet-stream' }));
+  await mount(AppHarness);
+  await longHost(page, { status: 'stopped', tickPosition: 0 });
+  const strip = page.getByRole('slider', { name: 'Song position' });
+  await expect(strip).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__getApi()?.isReadyForPlayback ?? false), { timeout: 15_000 }).toBe(true);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(() => seeks(page)).toEqual([{ type: 'playback-control', action: 'seek', tickPosition: 3 * 3840 }]);
+  // The server's echo of the run's seek, then Spotlight mode's lobby cursor
+  // goes on bar 3, which the run passed through, and the cursor follows it.
+  await longHost(page, { status: 'stopped', tickPosition: 3 * 3840 });
+  await setStore(
+    page,
+    'playback',
+    session('playback', { spotlightMode: true, lobbyCursorTick: 2 * 3840, playbackState: { status: 'stopped', tickPosition: 3 * 3840, bpm: 120, serverTimestamp: Date.now() } }),
+    'p1',
+    [longSong],
+  );
+  await expect(strip).toHaveAttribute('aria-valuetext', /bar 3 beat 1/);
+  const before = (await seeks(page)).length;
+  await page.keyboard.press('ArrowRight');
+  // From the cursor on bar 3 to bar 4, not from the run's last target to bar 5.
+  await expect.poll(async () => (await seeks(page)).slice(before).at(-1)).toEqual({ type: 'playback-control', action: 'seek', tickPosition: 3 * 3840 });
+});
+
 test('a host click on the tab, on a bar a run of presses passed through, ends the run', async ({ mount, page }) => {
   await page.route('**/long.gp', (route) => route.fulfill({ body: longGp, contentType: 'application/octet-stream' }));
   await mount(AppHarness);

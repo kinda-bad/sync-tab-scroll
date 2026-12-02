@@ -14,6 +14,13 @@ export interface SongClock {
   msToTick(ms: number): number;
 }
 
+/** A tempo taking effect at a tick of the playback timeline. */
+export interface TempoChange {
+  tick: number;
+  /** Beats (quarter notes) per minute. */
+  tempo: number;
+}
+
 /**
  * What `synthClock` reads off alphaTab's `api.tickCache` (MidiTickLookup):
  * each played pass of a bar, in playback order with repeats expanded, and
@@ -21,7 +28,7 @@ export interface SongClock {
  * Principle V).
  */
 export interface TempoLookup {
-  masterBars: readonly { start: number; end: number; tempoChanges: readonly { tick: number; tempo: number }[] }[];
+  masterBars: readonly { start: number; end: number; tempoChanges: readonly TempoChange[] }[];
 }
 
 /** A point on a piecewise-linear map between two increasing axes. */

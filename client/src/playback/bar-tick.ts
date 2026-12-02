@@ -1,7 +1,7 @@
 import type * as at from '@coderline/alphatab';
 import { writable } from 'svelte/store';
-import { synthClock, type SongClock } from './song-clock';
-import { TICKS_PER_QUARTER_NOTE } from './tempo-lookup';
+import { synthClock, type SongClock, type TempoChange } from './song-clock';
+import { TICKS_PER_QUARTER_NOTE, localTempoAtTick } from './tempo-lookup';
 
 /**
  * One played pass of a bar on the playback timeline: a 1-based bar number
@@ -37,13 +37,6 @@ export interface BarPlay {
   tempoChanges?: readonly TempoChange[];
 }
 
-/** A tempo taking effect at a tick of the playback timeline. */
-export interface TempoChange {
-  tick: number;
-  /** Beats (quarter notes) per minute. */
-  tempo: number;
-}
-
 /** The loaded song's bars in playback order — what the Settings modal needs to show and take bars instead of raw ticks. */
 export interface BarTickMap {
   plays: BarPlay[];
@@ -60,7 +53,9 @@ export interface BarTickMap {
  * one has loaded (settings-menu-reorganization). The server never parses the
  * score, so bar ↔ tick conversion for the Lobby cursor and the Early stop
  * point happens on the client; the wire stays in ticks. Set by
- * playback-engine.ts, cleared when the engine is torn down.
+ * playback-engine.ts (the written bars, until the MIDI loads) and then by
+ * song-clock-binding.ts (playback order, with the clock); cleared by
+ * playback-engine.ts when the engine is torn down.
  */
 export const barTickMap = writable<BarTickMap | null>(null);
 
@@ -151,6 +146,23 @@ export function playedBeatAt(map: BarTickMap, tick: number): PlayedBeat | null {
   let k = 0;
   while (k + 1 < beats.length && beats[k + 1] <= tick) k++;
   return { index, play, beat: (play.firstBeat ?? 1) + k };
+}
+
+/**
+ * The tempo (bpm) in force at a tick of playback. On a map from the tick
+ * cache it is the tempo alphaTab plays that pass at (`BarPlay.tempoChanges`),
+ * so the second pass of a repeat and the bars after it read their own
+ * tempo, and a change inside a bar takes effect where it is written. On a
+ * map of the written bars (before the MIDI has loaded) it is
+ * `localTempoAtTick`'s written-order walk, which is right there because
+ * that map's ticks are in written order too.
+ */
+export function tempoAtTick(map: BarTickMap, score: at.model.Score, tick: number): number {
+  const changes = map.plays[passIndexAt(map, tick)]?.tempoChanges;
+  if (!changes || changes.length === 0) return localTempoAtTick(score, tick);
+  let tempo = changes[0].tempo;
+  for (const change of changes) if (change.tick <= tick) tempo = change.tempo;
+  return tempo;
 }
 
 /** The 1-based bar playing at a tick; clamped to the first/last bar outside the song, null when there are no bars. */

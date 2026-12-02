@@ -20,7 +20,7 @@ import { bindSongClock } from './song-clock-binding';
 import { driveBeatWidget } from './beat-widget-driver';
 import { fitHorizontalView } from '../tab/horizontal-fit';
 import { mountEngineLyrics } from '../lyrics/engine-lyrics';
-import { bindSessionSync } from '../session/session-sync-binding';
+import { bindSessionSync, type SessionSyncBinding } from '../session/session-sync-binding';
 import { installPickHover } from '../tab/pick-hover';
 
 /**
@@ -80,7 +80,7 @@ interface EngineState {
   isLyricsPart: boolean;
   trackIndex: number;
   /** The session binding's host seek (session-sync-binding.ts), for the position strip and arrow keys. */
-  seekAsHost?: (tick: number) => boolean;
+  seekAsHost?: SessionSyncBinding['seekAsHost'];
   /** Only populated for the visible (non-lyrics-part) renderer, once its scoreLoaded fires — needed by switchTrack to re-render a different track without reloading the GP file. */
   score?: at.model.Score;
   theme: Theme;
@@ -273,7 +273,7 @@ export function ensurePlaybackEngine(
     engineState.scoreLoaded = true;
     engineState.score = score;
     // Bars for the Settings modal's bar inputs (bar-tick.ts): written bar
-    // starts until the MIDI exists, then the playback order below.
+    // starts until the MIDI exists, then the playback order (song-clock-binding.ts).
     if (!api.tickCache) barTickMap.set(barTickMapFromScore(score));
     if (!isLyricsPart) engineState.renderedWhileVisible = containers.tabContainer.clientWidth > 0;
 

@@ -1,7 +1,7 @@
 ---
 name: brand
 status: stable
-last_updated: 2026-11-30
+last_updated: 2026-12-02
 ---
 
 # Brand & Theming
@@ -356,8 +356,9 @@ strip, where it needs 4.5:1.
   themes' edges.
 - **Progress/readiness fill**: a flat solid bar in `--live`
   (`.plain-fill`) on a `--surface-raised` track — no stripes, segments or
-  glow. Same `HazardBar.svelte`/`--hazard-fill` mechanism as the other
-  themes' devices.
+  glow. Same two components and jobs as the other themes' devices
+  (`HazardBar.svelte` for readiness, `PlaybackStrip.svelte` for song
+  position) and the same `--hazard-fill` mechanism.
 - **Motion**: no signature motion. Fills keep the same short linear
   width transition every theme uses; it's dropped under
   `prefers-reduced-motion`. No scanline, no glitch, no tape.
@@ -398,11 +399,11 @@ horizontal view, where the beat cursor is hidden.
 
 The full-lyrics sheet's gap-timing indicator (ui.md) reuses each theme's
 own established visual language for its drain bar — a genuinely
-**separate element** from the persistent Bar's `HazardBar`
-readiness/progress device (`--hazard-fill`, `.hazard-stripes`/
-`.led-marquee`), not a second instance of it, since this bar tracks a
-different signal (time remaining in a lyric gap, not overall
-session/playback progress):
+**separate element** from the signature fill device (`--hazard-fill`,
+`.hazard-stripes`/`.led-marquee`) that `HazardBar.svelte` uses for
+readiness and `PlaybackStrip.svelte` for song position, not another
+instance of it, since this bar tracks a different signal (time remaining
+in a lyric gap, not session readiness or song position):
 
 - **`riot`**: a hazard-tape-styled drain — the same diagonal-stripe
   visual language as `.hazard-stripes`, `--hazard`-colored, but its own

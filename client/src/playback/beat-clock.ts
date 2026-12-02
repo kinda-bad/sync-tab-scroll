@@ -1,7 +1,7 @@
 import type * as at from '@coderline/alphatab';
-import { beatsOf, passIndexAt, playedBeatAt, type BarPlay, type BarTickMap } from './bar-tick';
+import { beatsOf, passIndexAt, playedBeatAt, tempoAtTick, type BarPlay, type BarTickMap } from './bar-tick';
 import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from './seek-tolerance';
-import { TICKS_PER_QUARTER_NOTE, localTempoAtTick, ticksToMs } from './tempo-lookup';
+import { TICKS_PER_QUARTER_NOTE, ticksToMs } from './tempo-lookup';
 
 /** Where a tick falls in the score's beat grid (count-in-metronome-beat-widget, ui.md). */
 export interface BeatClockPosition {
@@ -36,27 +36,10 @@ export function beatAtTick(map: BarTickMap, tick: number): BeatClockPosition {
 }
 
 /**
- * The tempo (bpm) in force at a tick of playback. On a map from the tick
- * cache it is the tempo alphaTab plays that pass at (`BarPlay.tempoChanges`),
- * so the second pass of a repeat and the bars after it read their own
- * tempo, and a change inside a bar takes effect where it is written. On a
- * map of the written bars (before the MIDI has loaded) it is
- * `localTempoAtTick`'s written-order walk, which is right there because
- * that map's ticks are in written order too.
- */
-function tempoAtTick(map: BarTickMap, score: at.model.Score, tick: number): number {
-  const changes = map.plays[passIndexAt(map, tick)]?.tempoChanges;
-  if (!changes || changes.length === 0) return localTempoAtTick(score, tick);
-  let tempo = changes[0].tempo;
-  for (const change of changes) if (change.tick <= tick) tempo = change.tempo;
-  return tempo;
-}
-
-/**
  * Real duration of one beat at `tick`, in ms — the beat's tick length in
  * the bar playing there (a whole note divided by the time signature's
  * denominator, also in a pickup), timed at the tempo playing there
- * (`tempoAtTick`; the widget schedules its fill animation off this, never a
+ * (`tempoAtTick`, bar-tick.ts; the widget schedules its fill animation off this, never a
  * fixed-interval timer; ui.md). A quarter note where the map doesn't say.
  */
 export function beatDurationMs(map: BarTickMap, score: at.model.Score, tick: number): number {

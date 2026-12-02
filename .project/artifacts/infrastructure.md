@@ -1,7 +1,7 @@
 ---
 name: infrastructure
 status: stable
-last_updated: 2026-11-30
+last_updated: 2026-12-02
 diagram_type: graph TD
 render_section: Infrastructure
 diagram_status: stale

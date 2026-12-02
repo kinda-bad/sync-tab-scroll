@@ -218,7 +218,8 @@ test('does not report tickPosition when not host', async ({ mount, page }) => {
 });
 
 /**
- * Hazard-bar real playback progress (plan-hazard-bar-progress): a third,
+ * The position strip's tick store (plan-hazard-bar-progress, when the
+ * hazard bar showed song position; now PlaybackStrip.svelte does): a third,
  * narrowly-scoped `playerPositionChanged` subscription (distinct from the
  * lrc-line-matching and seek-broadcast ones already covered above) writes
  * the current tick to `playbackPosition` (playback-position.ts) on every real

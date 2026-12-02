@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as at from '@coderline/alphatab';
 import { get } from 'svelte/store';
 import { beatWidgetState, driveBeatWidget } from './beat-widget-driver';
-import { PICKUP_AND_REPEAT_TEX, scoreFromTex } from './test-score';
+import { PICKUP_AND_REPEAT_TEX, scoreFromTex } from '../test-harness/test-score';
 
 type Handler<T> = (e: T) => void;
 

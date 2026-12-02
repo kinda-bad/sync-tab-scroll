@@ -97,3 +97,64 @@ test('a repeated bar’s preview names its pass', async ({ mount, page }) => {
   await page.mouse.move(box.x + box.width * (4.05 / 8), box.y + box.height / 2);
   await expect(c.getByTestId('strip-preview')).toHaveText('0:04 · bar 1 beat 1 (pass 2)');
 });
+
+test('a preview is dropped when playback starts', async ({ mount, page }) => {
+  const c = await mount(PlaybackStripHarness, { props: { seekable: true } });
+  const box = (await c.getByRole('slider', { name: 'Song position' }).boundingBox())!;
+  await page.mouse.move(box.x + box.width * (5.1 / 16), box.y + box.height / 2);
+  await expect(c.getByTestId('strip-preview')).toBeVisible();
+  await c.update({ props: { running: true } });
+  await expect(c.getByTestId('strip-preview')).toHaveCount(0);
+  await expect(c.locator('.strip-ghost')).toHaveCount(0);
+});
+
+/**
+ * Touch (ui.md Position strip): a tap seeks; the preview shows only while a
+ * finger is down, since touch has no hover. Driven with real touch input
+ * (CDP `Input.dispatchTouchEvent`), so the strip gets the browser's own
+ * `pointerType: 'touch'` events, pointer capture and `pointercancel`.
+ */
+test.describe('touch', () => {
+  test.use({ hasTouch: true });
+
+  async function touch(page: import('@playwright/test').Page) {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', point?: { x: number; y: number }) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: Math.round(point.x), y: Math.round(point.y) }] : [] });
+    return { down: (x: number, y: number) => send('touchStart', { x, y }), move: (x: number, y: number) => send('touchMove', { x, y }), up: () => send('touchEnd'), cancel: () => send('touchCancel') };
+  }
+
+  test('a tap seeks to the snapped beat and leaves no preview', async ({ mount, page }) => {
+    const c = await mount(PlaybackStripHarness, { props: { seekable: true } });
+    const box = (await c.getByRole('slider', { name: 'Song position' }).boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width * (5.1 / 16), box.y + box.height / 2);
+    await expect.poll(() => seeks(page)).toEqual([2 * BAR + 2 * 960]);
+    await expect(c.getByTestId('strip-preview')).toHaveCount(0);
+  });
+
+  test('a touch previews only while pressed, follows a drag, and seeks once on release', async ({ mount, page }) => {
+    const c = await mount(PlaybackStripHarness, { props: { seekable: true } });
+    const box = (await c.getByRole('slider', { name: 'Song position' }).boundingBox())!;
+    const y = box.y + box.height / 2;
+    const finger = await touch(page);
+    await finger.down(box.x + box.width * (5.1 / 16), y);
+    await expect(c.getByTestId('strip-preview')).toHaveText('0:05 · bar 3 beat 3');
+    await finger.move(box.x + box.width * (12.05 / 16), y);
+    await expect(c.getByTestId('strip-preview')).toHaveText('0:12 · bar 7 beat 1');
+    expect(await seeks(page)).toEqual([]);
+    await finger.up();
+    await expect(c.getByTestId('strip-preview')).toHaveCount(0);
+    expect(await seeks(page)).toEqual([6 * BAR]);
+  });
+
+  test('a canceled touch clears the preview without seeking', async ({ mount, page }) => {
+    const c = await mount(PlaybackStripHarness, { props: { seekable: true } });
+    const box = (await c.getByRole('slider', { name: 'Song position' }).boundingBox())!;
+    const finger = await touch(page);
+    await finger.down(box.x + box.width * (5.1 / 16), box.y + box.height / 2);
+    await expect(c.getByTestId('strip-preview')).toBeVisible();
+    await finger.cancel();
+    await expect(c.getByTestId('strip-preview')).toHaveCount(0);
+    expect(await seeks(page)).toEqual([]);
+  });
+});
