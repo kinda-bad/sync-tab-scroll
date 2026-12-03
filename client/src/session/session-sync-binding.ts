@@ -254,12 +254,12 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   // moving the session's stopped position (and so where Start plays from,
   // and where the start marker's seek had just put everyone) to a stray tick.
   let clickSeekArmed = false;
-  // Not during a pick: seek on click is off then, so no seek follows the
-  // press, and a stale arm would let alphaTab's next late seek out. A press
-  // while running arms it too (alphaTab reports the press whatever the seek
-  // settings say) with no seek to follow; seekAsHost clears that.
+  // Only while seek on click is on (the host, not running, no pick):
+  // alphaTab reports the press whatever the seek settings say, and with seek
+  // on click off no seek follows it, so a stale arm would let alphaTab's
+  // next late seek out, such as the one after a Stop's pause().
   const onBeatMouseDown = () => {
-    if (!picking) clickSeekArmed = true;
+    if (!picking && lastAppliedInteraction === true) clickSeekArmed = true;
   };
   const onSeek = (e: atLib.synth.PositionChangedEventArgs) => {
     if (!e.isSeek) return;
@@ -291,8 +291,8 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   // disarms the click gate, since a programmatic seek means no click's seek
   // is pending: only the latest tick is remembered as programmatic, so in a
   // quick run of these the late position event for an earlier target gets
-  // past the echo guard, and an arm left by a press that seeked nothing
-  // would send it as a tab click, moving the session back to that target.
+  // past the echo guard, and a leftover arm would send it as a tab click,
+  // moving the session back to that target.
   const seekAsHost = (tick: number): boolean => {
     if (disposed || !latestSession || latestSession.hostId !== latestSelfId) return false;
     if (latestSession.playbackState.status === 'running' || !api.isReadyForPlayback) return false;

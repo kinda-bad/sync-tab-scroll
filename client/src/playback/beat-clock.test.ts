@@ -327,11 +327,18 @@ describe('a tempo change inside a bar', () => {
   });
 
   it('times a count-in at the tempo on its side of the change, as alphaTab’s player does', () => {
-    // From beat 2, before the change, and from beat 4, after it.
-    expect(engineCountIn(MID_BAR_TEMPO_TEX, Q).stepMs).toBeCloseTo(500, 5);
-    expect(countInAt(map, score, Q)).toEqual({ steps: 5, stepMs: 500 });
-    expect(engineCountIn(MID_BAR_TEMPO_TEX, 3 * Q).stepMs).toBeCloseTo(1000, 5);
-    expect(countInAt(map, score, 3 * Q)).toEqual({ steps: 7, stepMs: 1000 });
+    // From beat 2, before the change; from beat 3, where the change is
+    // written (the player still counts at the old tempo); and from beat 4, after it.
+    for (const [tick, steps, stepMs] of [
+      [Q, 5, 500],
+      [2 * Q, 6, 500],
+      [3 * Q, 7, 1000],
+    ]) {
+      const engine = engineCountIn(MID_BAR_TEMPO_TEX, tick);
+      expect(engine.clicks).toBe(steps);
+      expect(engine.stepMs).toBeCloseTo(stepMs, 5);
+      expect(countInAt(map, score, tick)).toEqual({ steps, stepMs });
+    }
   });
 });
 

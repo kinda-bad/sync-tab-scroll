@@ -1,7 +1,7 @@
 ---
 name: ui
 status: stable
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 diagram_type: graph TD
 render_section: UI
 diagram_status: stale
@@ -1562,7 +1562,9 @@ Lobby status line keeps the "2/3 ready" count either way.
 - **Seeking (host only, paused or stopped)**: hovering shows a ghost line at
   the nearest beat and a preview chip, "1:23 · bar 12 beat 3", adding
   "(pass 2)" only for a bar that plays more than once. A click or tap seeks
-  there; a drag shows the preview and seeks on release. A beat is the time
+  there; a drag shows the preview and seeks on release. Touch has no hover,
+  so there the preview shows only while a finger is down, and a touch the
+  browser cancels seeks nowhere. A beat is the time
   signature's bottom note, as the beat widget counts (6/8 has six). The
   nearest beat is the nearest in time.
 - **During a pick from the tab** (pick-measure-from-tab) the strip doesn't

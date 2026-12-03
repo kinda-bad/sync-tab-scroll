@@ -147,6 +147,22 @@ test('a burst of host seeks after a press on the tab that seeked nothing still s
   expect(await page.evaluate(() => (window as unknown as Win).__hostTabSeeks())).toBe(tabSeeksBefore);
 });
 
+test('a press on the tab while running does not send the next stray seek as a tab click', async ({ mount, page }) => {
+  await mountReady(mount, page);
+  await pushSession(page, 'host-1', makeSession('host-1', 'running'));
+  await page.evaluate(() => (window as unknown as { __getApi: () => { beatMouseDown: { trigger: (beat: unknown) => void } } }).__getApi().beatMouseDown.trigger(null));
+  await pushSession(page, 'host-1', makeSession('host-1', 'paused'));
+  await page.waitForTimeout(300);
+  const bar3 = await barStart(page, 3);
+  const tabSeeksBefore = await page.evaluate(() => (window as unknown as Win).__hostTabSeeks());
+  // Stands in for alphaTab's own late seek after a pause: a seek event that
+  // no click and no seekAsHost asked for.
+  await page.evaluate((t) => ((window as unknown as { __getApi: () => { tickPosition: number } }).__getApi().tickPosition = t), bar3);
+  await page.waitForTimeout(500);
+  expect(await seeks(page)).toEqual([]);
+  expect(await page.evaluate(() => (window as unknown as Win).__hostTabSeeks())).toBe(tabSeeksBefore);
+});
+
 test('a host seek during a pick from the tab sends nothing and leaves the pick active', async ({ mount, page }) => {
   await mountReady(mount, page);
   await pushSession(page, 'host-1', makeSession('host-1', 'paused'));

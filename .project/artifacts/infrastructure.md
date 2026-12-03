@@ -469,9 +469,12 @@ message:
   new song's `CatalogSong.defaultStartBar`. The server holds only the bar: the
   host's client maps it to a tick and sends a `playback-control seek` after
   song select, after every Stop, and when the marker changes while stopped.
-  A host's seek is broadcast only when it follows a real click on the tab
-  (alphaTab's `beatMouseDown`), so alphaTab's own late seek event after a
-  Stop's `pause()` can't move the session's stopped position.
+  A seek event from the tab is broadcast only when it follows a real click
+  on the tab (alphaTab's `beatMouseDown`) made while seek on click is on, so
+  alphaTab's own late seek event after a Stop's `pause()` can't move the
+  session's stopped position. The position strip's and arrow keys' seeks go
+  out without a click, through `seekAsHost`, which also clears a pending
+  click.
 
 ## Input Validation (feedback-input-sanitization-hardening-7a9a)
 
