@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 import type { CatalogSong, Session } from '@sync-tab-scroll/shared';
 import { clientStore, initialClientState, isHost, isRunning, partNames, resetToLanding, selectedSong, selfParticipant } from './store';
-import { playbackProgress } from '../playback/playback-progress';
+import { playbackPosition } from '../playback/playback-position';
 
 describe('clientStore', () => {
   it('defaults connectionStatus to connecting', () => {
@@ -39,12 +39,12 @@ describe('initialClientState', () => {
 });
 
 describe('resetToLanding', () => {
-  it('puts the store back to its initial state and the progress back to 0', () => {
+  it('puts the store back to its initial state and the playback position back to 0', () => {
     clientStore.set({ ...initialClientState(), view: 'playback', selfParticipantId: 'p1', engineReady: true, connectionStatus: 'connected' });
-    playbackProgress.set(0.7);
+    playbackPosition.set(1920);
     resetToLanding();
     expect(get(clientStore)).toEqual(initialClientState());
-    expect(get(playbackProgress)).toBe(0);
+    expect(get(playbackPosition)).toBe(0);
   });
 });
 

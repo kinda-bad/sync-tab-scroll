@@ -57,9 +57,9 @@
 /* ── Riot: lyric-gap drain (hazard-tape language) ────────────────────────
    The full-lyrics-sheet gap-timing indicator's drain bar (ui.md/brand.md
    "Lyrics Gap Indicator", 2026-07-06) — a genuinely separate element from
-   the persistent Bar's own `.hazard-stripes` readiness/progress device
-   (brand.md: "not a second instance of it"), tracking a lyric gap's
-   remaining time instead. Same diagonal hazard-tape visual language and
+   the `.hazard-stripes` fill device of HazardBar (readiness) and
+   PlaybackStrip (song position) (brand.md: "not another instance of it"),
+   tracking a lyric gap's remaining time instead. Same diagonal hazard-tape visual language and
    `riot`-scoped gating as `.hazard-stripes` above, driven by its own
    `--gap-fill` custom property (1 at gap start, 0 at gap end,
    playback-engine.ts) — the caller counts *down*, not up, so this reuses

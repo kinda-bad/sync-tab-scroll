@@ -6,11 +6,24 @@ import { clientStore, type ClientState } from './store';
 import type { WsClient } from './ws-client';
 import { debounce } from '../debounce';
 import { createDefaultStartSeeder, defaultStartTick } from '../playback/default-start';
+import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from '../playback/seek-tolerance';
 import { barOfBeat } from '../playback/bar-tick';
 import { cancelMeasurePick, measurePick, resolveMeasurePick } from '../playback/measure-pick';
+import { hostTabSeeks } from '../playback/host-tab-seek';
 
-/** How far a seek event's tick may sit from the tick this module just assigned and still count as that assignment's echo (see the seek-broadcast listener). */
-const PROGRAMMATIC_SEEK_TOLERANCE_TICKS = 10;
+/** What `bindSessionSync` returns: its disposer, and the host's seek entry point. */
+export interface SessionSyncBinding {
+  dispose: () => void;
+  /**
+   * Seeks as the host, the way a tab click does (progress-strip-times-and-seek,
+   * ui.md Position strip and Arrow keys): moves the cursor now and broadcasts
+   * one debounced `seek`, holding the tick while stopped until the echo. Does
+   * nothing unless this client is host, the session isn't running, the
+   * engine is ready and no pick from the tab is active. Returns whether it
+   * seeked.
+   */
+  seekAsHost: (tick: number) => boolean;
+}
 
 /**
  * One start-marker seeder for the page, not per engine
@@ -34,9 +47,10 @@ const seedDefaultStart = createDefaultStartSeeder();
  * real user seek apart from correctDrift's own programmatic assignment.
  * Returns the disposer, which the engine runs on teardown: before it did,
  * every rebuild left the old binding reporting ticks and correcting a
- * destroyed api (constitution Principle X).
+ * destroyed api (constitution Principle X). Also returns `seekAsHost`, the
+ * host's seek from the position strip and arrow keys.
  */
-export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: CatalogSong): () => void {
+export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: CatalogSong): SessionSyncBinding {
   let disposed = false;
   let lastAppliedInteraction: boolean | undefined;
   let lastProgrammaticTick: number | null = null;
@@ -207,7 +221,7 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   // and only the stopped park here puts it back on the session's tick.
   // This used to happen as a side effect of the engine writing the
   // playback progress into clientStore on every event; that store is now
-  // separate (playback-progress.ts), so the binding asks for it itself.
+  // separate (playback-position.ts), so the binding asks for it itself.
   // Registered ahead of the seek-broadcast listener, so a park this makes
   // is already recorded as programmatic when that listener sees its echo.
   const onPosition = reconcileLatest;
@@ -240,10 +254,12 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   // moving the session's stopped position (and so where Start plays from,
   // and where the start marker's seek had just put everyone) to a stray tick.
   let clickSeekArmed = false;
-  // Not during a pick: seek on click is off then, so no seek follows the
-  // press, and a stale arm would let alphaTab's next late seek out.
+  // Only while seek on click is on (the host, not running, no pick):
+  // alphaTab reports the press whatever the seek settings say, and with seek
+  // on click off no seek follows it, so a stale arm would let alphaTab's
+  // next late seek out, such as the one after a Stop's pause().
   const onBeatMouseDown = () => {
-    if (!picking) clickSeekArmed = true;
+    if (!picking && lastAppliedInteraction === true) clickSeekArmed = true;
   };
   const onSeek = (e: atLib.synth.PositionChangedEventArgs) => {
     if (!e.isSeek) return;
@@ -257,8 +273,36 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
     if (!latestSession || latestSession.hostId !== latestSelfId) return;
     if (!clickSeekArmed) return;
     clickSeekArmed = false;
-    if (latestSession.playbackState.status === 'stopped') heldClickTick = e.currentTick;
-    debouncedSendSeek(e.currentTick);
+    // Ends a run of arrow presses (App.svelte), which can't tell this click from a late position report.
+    hostTabSeeks.update((n) => n + 1);
+    holdAndSend(e.currentTick);
+  };
+
+  // A host seek's hold and send, shared by tab clicks and seekAsHost: while
+  // stopped the tick is held as the local park target until the echo.
+  const holdAndSend = (tick: number) => {
+    if (latestSession?.playbackState.status === 'stopped') heldClickTick = tick;
+    debouncedSendSeek(tick);
+  };
+
+  // The position strip's and arrow keys' seek: no beatMouseDown precedes it,
+  // so it holds and sends itself rather than going through onSeek, and
+  // records the tick as programmatic so onSeek ignores its echo. It also
+  // disarms the click gate, since a programmatic seek means no click's seek
+  // is pending: only the latest tick is remembered as programmatic, so in a
+  // quick run of these the late position event for an earlier target gets
+  // past the echo guard, and a leftover arm would send it as a tab click,
+  // moving the session back to that target.
+  const seekAsHost = (tick: number): boolean => {
+    if (disposed || !latestSession || latestSession.hostId !== latestSelfId) return false;
+    if (latestSession.playbackState.status === 'running' || !api.isReadyForPlayback) return false;
+    // During a pick from the tab nothing seeks (pick-measure-from-tab); the strip and arrows check too.
+    if (picking) return false;
+    clickSeekArmed = false;
+    holdAndSend(tick);
+    lastProgrammaticTick = tick;
+    api.tickPosition = tick;
+    return true;
   };
 
   // Host-only periodic tick-report (infrastructure.md Session & Real-Time
@@ -299,7 +343,7 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
   api.playerPositionChanged.on(onPosition);
   api.playerPositionChanged.on(onSeek);
 
-  return () => {
+  const dispose = () => {
     disposed = true;
     unsubscribe();
     unsubscribePick();
@@ -313,4 +357,5 @@ export function bindSessionSync(api: AlphaTabApi, wsClient: WsClient, song: Cata
     api.playerPositionChanged.off(onPosition);
     api.playerPositionChanged.off(onSeek);
   };
+  return { dispose, seekAsHost };
 }

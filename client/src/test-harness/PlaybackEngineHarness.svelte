@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ensurePlaybackEngine, renderNowVisible, setEngineEarlyStop, setEngineBarsPerRow, __getEngineStateForTesting } from '../playback/playback-engine';
+  import { ensurePlaybackEngine, renderNowVisible, seekAsHost, setEngineEarlyStop, setEngineBarsPerRow, __getEngineStateForTesting } from '../playback/playback-engine';
   import { lyricsTickerScroll, trackMute } from '../preferences/preferences';
   import { clientStore } from '../session/store';
-  import { playbackProgress } from '../playback/playback-progress';
+  import { playbackPosition } from '../playback/playback-position';
   import { barTickMap } from '../playback/bar-tick';
+  import { hostTabSeeks } from '../playback/host-tab-seek';
   import { cancelMeasurePick, measurePick, startMeasurePick, type MeasurePickTarget } from '../playback/measure-pick';
   import { get } from 'svelte/store';
   import type { CatalogPart, CatalogSong, Session } from '@sync-tab-scroll/shared';
@@ -52,13 +53,17 @@
     // isHost/playbackState.status without a real WS server — the reporter
     // timer under test (session-sync-binding.ts) reads this store directly.
     (window as unknown as { __clientStore: typeof clientStore }).__clientStore = clientStore;
-    (window as unknown as { __playbackProgress: typeof playbackProgress }).__playbackProgress = playbackProgress;
+    (window as unknown as { __playbackPosition: typeof playbackPosition }).__playbackPosition = playbackPosition;
     // Test-only hook for T007's render-race repro (tasks-session-lifecycle-836f.md):
     // lets the test call the exact production function at a controlled instant,
     // and separately lets the test flip visibility independent of any Svelte
     // reactive block (App.svelte's own tick()+rAF safety net isn't present here).
     (window as unknown as { __renderNowVisible: () => void }).__renderNowVisible = renderNowVisible;
     (window as unknown as { __setEarlyStop: (tick: number | null) => void }).__setEarlyStop = setEngineEarlyStop;
+    // progress-strip-times-and-seek: the host-seek entry point the position strip and arrow keys use.
+    (window as unknown as { __seekAsHost: (tick: number) => boolean }).__seekAsHost = seekAsHost;
+    // How many tab clicks the binding has counted as host seeks (host-tab-seek.ts).
+    (window as unknown as { __hostTabSeeks: () => number }).__hostTabSeeks = () => get(hostTabSeeks);
     (window as unknown as { __setBarsPerRow: (n: number | null) => void }).__setBarsPerRow = setEngineBarsPerRow;
     (window as unknown as { __setLyricsScroll: (scroll: string) => void }).__setLyricsScroll = (scroll) => lyricsTickerScroll.set(scroll as never);
     // settings-menu-reorganization: the loaded song's bars, published for the

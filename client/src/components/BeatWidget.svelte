@@ -4,8 +4,12 @@
   // each beat (primary→secondary on odd→even, secondary→primary on
   // even→odd — --riot/--hazard, the brand.md theme token pair). Two modes
   // sharing the one widget:
-  //  - count-in: counts DOWN beatCount→1, shown to every participant, gated
-  //    on the session's countInEnabled (same rule as the count-in click);
+  //  - count-in: counts DOWN beatCount→1, one step per click, shown to
+  //    every participant, gated on the session's countInEnabled (same rule
+  //    as the count-in click). Here beatCount is the count-in's step count
+  //    and beatInBar the step, both from the driver: a full bar from a
+  //    bar's first beat, more from a pickup or a start inside a bar (a
+  //    one-beat pickup in 4/4 counts 7→1);
   //  - playback: counts UP 1→beatCount plus a labeled, less-prominent
   //    measure number, gated on the participant's own Metronome preference.
   // Beat timing arrives via props from real beat boundaries
@@ -23,8 +27,8 @@
   $: showPlayback = phase === 'playing' && metronomeOn;
   $: visible = showCountIn || showPlayback;
 
-  // Count-in counts down (beat 1 of 4 shows "4", beat 4 shows "1");
-  // playback counts up.
+  // Count-in counts down (step 1 of 4 shows "4", step 4 shows "1"; step 1
+  // of 7 shows "7"); playback counts up.
   $: displayCount = showCountIn ? beatCount - beatInBar + 1 : beatInBar;
 
   // Fill direction alternates each beat: odd beats sweep primary→secondary
@@ -83,7 +87,7 @@
 
   /* Re-created per beat via {#key beatInBar} so the sweep restarts exactly
      on each real beat boundary — duration comes from --beat-ms
-     (beatDurationMs, tempo-accurate via localTempoAtTick), never a fixed
+     (beatDurationMs, at the tempo playing there), never a fixed
      interval. Odd beats sweep primary in from the left over the secondary
      base; even beats sweep from the right with the colors swapped —
      the alternating-direction fill (ui.md). */

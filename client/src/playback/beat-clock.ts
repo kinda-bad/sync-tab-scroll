@@ -1,5 +1,7 @@
 import type * as at from '@coderline/alphatab';
-import { TICKS_PER_QUARTER_NOTE, localTempoAtTick } from './tempo-lookup';
+import { beatsOf, passIndexAt, playedBeatAt, tempoAtTick, type BarPlay, type BarTickMap } from './bar-tick';
+import { PROGRAMMATIC_SEEK_TOLERANCE_TICKS } from './seek-tolerance';
+import { TICKS_PER_QUARTER_NOTE, ticksToMs } from './tempo-lookup';
 
 /** Where a tick falls in the score's beat grid (count-in-metronome-beat-widget, ui.md). */
 export interface BeatClockPosition {
@@ -11,57 +13,87 @@ export interface BeatClockPosition {
   beatCount: number;
 }
 
-/**
- * Maps a tick position to `{barNumber, beatInBar, beatCount}` by walking
- * `score.masterBars` (the same accumulate-durations walk as
- * `localTempoAtTick`), reading each bar's real time-signature numerator. A
- * bar's beat length is `calculateDuration() / numerator` — correct for any
- * denominator, since the duration already reflects it. Ticks at/before 0
- * (the count-in region — alphaTab holds position at the start while the
- * count-in bar clicks) clamp to bar 1 beat 1; ticks past the end clamp to
- * the last bar's last beat.
- */
-export function beatAtTick(score: at.model.Score, tick: number): BeatClockPosition {
-  const bars = score.masterBars;
-  let cumulative = 0;
-
-  for (let i = 0; i < bars.length; i++) {
-    const bar = bars[i];
-    const duration = bar.calculateDuration();
-    const beatCount = Math.max(1, bar.timeSignatureNumerator);
-    const isLast = i === bars.length - 1;
-
-    if (tick < cumulative + duration || isLast) {
-      const offset = Math.max(0, tick - cumulative);
-      const beatLength = duration / beatCount;
-      const beatInBar = Math.min(beatCount, Math.floor(offset / beatLength) + 1);
-      return { barNumber: i + 1, beatInBar, beatCount };
-    }
-    cumulative += duration;
-  }
-
-  // Empty masterBars (defensive — a loaded score always has at least one).
-  return { barNumber: 1, beatInBar: 1, beatCount: 4 };
+/** The full bar's beat count: the numerator, or for a hand-built pass without one, the number its last beat has. */
+function beatCountOf(play: BarPlay): number {
+  return play.beatCount ?? (play.firstBeat ?? 1) - 1 + beatsOf(play).length;
 }
 
 /**
- * Real duration of one beat at `tick`, in ms — the bar's tick length split
- * by its numerator, timed at `localTempoAtTick`'s bpm (the widget schedules
- * its fill animation off this, never a fixed-interval timer; ui.md).
+ * Maps a tick position to `{barNumber, beatInBar, beatCount}` on the bar
+ * map (bar-tick.ts), by the same rule and the same lookup (`playedBeatAt`)
+ * as the position strip: beats are the time signature's bottom note, a
+ * pickup's are numbered from the bar's end (a one-beat pickup in 4/4 is
+ * beat 4 of 4), and a map built from the tick cache follows repeats. Ticks
+ * before the start (the count-in region — alphaTab holds position at the
+ * start while the count-in bar clicks) clamp to the first bar's first beat;
+ * ticks past the end clamp to the last bar's last beat. A map with no bars
+ * reads as bar 1 beat 1 of 4.
  */
-export function beatDurationMs(score: at.model.Score, tick: number): number {
-  const bars = score.masterBars;
-  let cumulative = 0;
-  let beatTicks = TICKS_PER_QUARTER_NOTE;
+export function beatAtTick(map: BarTickMap, tick: number): BeatClockPosition {
+  const at = playedBeatAt(map, tick);
+  if (!at) return { barNumber: 1, beatInBar: 1, beatCount: 4 };
+  return { barNumber: at.play.bar, beatInBar: at.beat, beatCount: beatCountOf(at.play) };
+}
 
-  for (let i = 0; i < bars.length; i++) {
-    const bar = bars[i];
-    const duration = bar.calculateDuration();
-    beatTicks = duration / Math.max(1, bar.timeSignatureNumerator);
-    if (tick < cumulative + duration) break;
-    cumulative += duration;
+/**
+ * Real duration of one beat at `tick`, in ms — the beat's tick length in
+ * the bar playing there (a whole note divided by the time signature's
+ * denominator, also in a pickup), timed at the tempo playing there
+ * (`tempoAtTick`, bar-tick.ts; the widget schedules its fill animation off this, never a
+ * fixed-interval timer; ui.md). A quarter note where the map doesn't say.
+ */
+export function beatDurationMs(map: BarTickMap, score: at.model.Score, tick: number): number {
+  const beatTicks = playedBeatAt(map, tick)?.play.beatTicks ?? TICKS_PER_QUARTER_NOTE;
+  return ticksToMs(beatTicks, tempoAtTick(map, score, tick));
+}
+
+/** The count-in the engine plays before a start: how many clicks, and how far apart. */
+export interface CountIn {
+  /** Clicks in the count-in, which is the widget's countdown steps. */
+  steps: number;
+  /** Ms from one click to the next. */
+  stepMs: number;
+}
+
+/** The first metronome click at or after a tick: the pass it is in and its 0-based beat in the full bar. */
+function nextClickAt(map: BarTickMap, tick: number): { play: BarPlay; beatIndex: number } | null {
+  for (const play of map.plays) {
+    // A pickup shorter than one beat has no click: its one beat in the map only stands in for the bar.
+    if (play.beatTicks !== undefined && play.end - play.start < play.beatTicks) continue;
+    const k = beatsOf(play).findIndex((beat) => beat >= tick);
+    if (k !== -1) return { play, beatIndex: (play.firstBeat ?? 1) - 1 + k };
   }
+  return null;
+}
 
-  const bpm = localTempoAtTick(score, tick);
-  return (beatTicks * 60000) / (bpm * TICKS_PER_QUARTER_NOTE);
+/**
+ * The count-in alphaTab plays when playback starts at `tick`, read off the
+ * bar map (bar-tick.ts) so the widget's countdown has a step for every
+ * click. alphaTab clicks one full bar and then the beats of the bar that
+ * come before the next click of the song, so that the count-in runs into
+ * the song's own clicks on the beat:
+ * - at a bar's first beat, one full bar (4 in 4/4);
+ * - at a pickup, a full bar and the beats the pickup leaves out (a one-beat
+ *   pickup in 4/4: 4 + 3 = 7);
+ * - on a later beat of a bar, a full bar and the beats before it (beat 3 of
+ *   4/4: 4 + 2 = 6), and between two beats one more, the beat it is in.
+ * The bar and the beat length are those of the next click, which is the
+ * next bar's from inside a bar's last beat (and after a pickup shorter than
+ * a beat, which has no click of its own). With no click left in the song it
+ * is one bar of the bar at `tick`. A start within
+ * PROGRAMMATIC_SEEK_TOLERANCE_TICKS after a beat counts as on it, since
+ * alphaTab reads an assigned position back a tick late. The clicks run at
+ * the tempo in force just before the start, which at the first beat of a
+ * bar that changes tempo is still the old one. A map with no bars counts
+ * four quarter notes.
+ *
+ * Checked against alphaTab's own player in beat-clock.test.ts
+ * (`engineCountIn`); alphaTab 1.9's rule is `MidiFileSequencer.generateCountInMidi`.
+ */
+export function countInAt(map: BarTickMap, score: at.model.Score, tick: number): CountIn {
+  const from = tick - PROGRAMMATIC_SEEK_TOLERANCE_TICKS;
+  const click = nextClickAt(map, from);
+  const play = click?.play ?? map.plays[passIndexAt(map, tick)];
+  const steps = play ? beatCountOf(play) + (click?.beatIndex ?? 0) : 4;
+  return { steps, stepMs: ticksToMs(play?.beatTicks ?? TICKS_PER_QUARTER_NOTE, tempoAtTick(map, score, from)) };
 }

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { clientStore, isHost, isRunning, selectedSong, selfParticipant } from './session/store';
-  import { playbackProgress } from './playback/playback-progress';
+  import { playbackPosition } from './playback/playback-position';
   import { beatWidgetState } from './playback/beat-widget-driver';
   import { horizontalView, lyricsVisible, soundMuted, visualMetronome } from './preferences/preferences';
   import { bindPlaybackEngine } from './playback/engine-binding';
@@ -13,7 +13,10 @@
   import ConnectionBanner from './components/ConnectionBanner.svelte';
   import MeasurePickBanner from './components/MeasurePickBanner.svelte';
   import { measurePick } from './playback/measure-pick';
+  import { hostTabSeeks } from './playback/host-tab-seek';
   import Bar from './components/Bar.svelte';
+  import PlaybackStrip from './components/PlaybackStrip.svelte';
+  import { seekAsHost } from './playback/playback-engine';
   import Button from './components/Button.svelte';
   import JoinCodeChip from './components/JoinCodeChip.svelte';
   import ReadinessBadge from './components/ReadinessBadge.svelte';
@@ -35,6 +38,8 @@
   } from './session/session-actions';
   import { menuMustClose, songPartAutoOpens, songPartDismissalScope, songPartOpenPauses } from './ui/overlay-rules';
   import { spaceAction } from './ui/space-toggle';
+  import { arrowChainFor, arrowSeekAction, arrowStepOrigin, type ArrowChain } from './ui/arrow-seek';
+  import { arrowSeekTarget } from './playback/arrow-seek-target';
   import { lobbyStatus, readyCount } from './session/lobby-status';
   import { createSessionToaster } from './session/session-toasts';
   import { toastStore } from './ui/toast-store';
@@ -94,10 +99,11 @@
   const showBar = $derived(view === 'lobby' || view === 'playback');
   // Connected participants only (lobby-status.ts readyCount, F004).
   const readiness = $derived(session ? readyCount(session) : { ready: 0, total: 0 });
-  // Aggregate readiness in the Lobby; once actually playing the hazard
-  // strip tracks real song position via playbackProgress (playback-progress.ts)
-  // (written by playback-engine.ts on each playerPositionChanged).
-  const barProgress = $derived(view === 'playback' ? $playbackProgress : readiness.total > 0 ? readiness.ready / readiness.total : 0);
+  // The top strip (ui.md Position strip): song position, in the Lobby and
+  // Playback alike, once this device has loaded a song (its bar map has a
+  // clock); aggregate readiness before that.
+  const stripMap = $derived($barTickMap?.clock ? $barTickMap : null);
+  const readinessFill = $derived(readiness.total > 0 ? readiness.ready / readiness.total : 0);
 
   // The Lobby's status line beside the join code (feedback-lobby-info-
   // placement-8e47 F002): replaces the old Lobby heading and hint, which a
@@ -185,6 +191,7 @@
   // keyup, and the page would otherwise scroll.
   let spaceHandled = false;
   function onWindowKeydown(event: KeyboardEvent) {
+    if (arrowSeek(event)) return;
     const action = spaceAction(event, {
       isHost: $isHost,
       view,
@@ -201,6 +208,59 @@
     else if (action === 'pause') pausePlayback();
     else resumePlayback();
   }
+  // The arrow keys step by bar for the host while paused or stopped
+  // (ui/arrow-seek.ts has the rules, playback/arrow-seek-target.ts the
+  // targets). A held key repeats: each step starts from the target the last
+  // one set while the position store still shows the chain's start or an
+  // earlier target (arrowStepOrigin), and seekAsHost's debounce sends one
+  // seek when the key is let go. A seek from the strip or by a click on the
+  // tab ends the chain, and so does a change of playback status (Start, Pause, Stop, song end), song,
+  // bar map, start marker or Spotlight lobby cursor: each can put the cursor
+  // back where the chain began or on a bar it passed through.
+  let arrowChain: ArrowChain | null = null;
+  const playbackStatus = $derived(session?.playbackState.status ?? null);
+  const startMarkerBar = $derived(session?.startMarkerBar ?? null);
+  const lobbyCursorTick = $derived(session?.lobbyCursorTick ?? null);
+  $effect(() => {
+    void playbackStatus;
+    void selectedSongId;
+    void stripMap;
+    void startMarkerBar;
+    void lobbyCursorTick;
+    void $hostTabSeeks;
+    arrowChain = null;
+  });
+  function seekFromStrip(tick: number) {
+    arrowChain = null;
+    seekAsHost(tick);
+  }
+  function arrowSeek(event: KeyboardEvent): boolean {
+    const action = arrowSeekAction(event, {
+      isHost: $isHost,
+      running: $isRunning,
+      hasMap: stripMap !== null,
+      modalOpen: document.querySelector('dialog.modal-backdrop[open]') !== null,
+      phoneMenuOpen: document.querySelector('dialog.menu[open][aria-modal="true"]') !== null,
+      picking: $measurePick !== null,
+    });
+    if (!action || !stripMap || !session) return false;
+    event.preventDefault();
+    const position = $playbackPosition;
+    const chain = arrowChainFor(arrowChain, position);
+    arrowChain = chain;
+    const from = arrowStepOrigin(chain, position);
+    const target = arrowSeekTarget(stripMap, from, {
+      ...action,
+      startMarkerBar: session.startMarkerBar ?? null,
+      earlyStopTick: session.earlyStopTick ?? null,
+    });
+    if (target === null) return true;
+    // Only a press that moved the cursor extends the chain: before the
+    // player is ready seekAsHost does nothing.
+    if (seekAsHost(target)) chain.targets.push(target);
+    return true;
+  }
+
   function onWindowKeyup(event: KeyboardEvent) {
     if (!spaceHandled || (event.code !== 'Space' && event.key !== ' ')) return;
     event.preventDefault();
@@ -268,8 +328,23 @@
   </div>
 {/if}
 
+<!-- The position strip (ui.md Position strip), passed to the Bar only once a song is loaded. -->
+{#snippet positionStrip()}
+  {#if stripMap && session}
+    <PlaybackStrip
+      map={stripMap}
+      tick={$playbackPosition}
+      seekable={$isHost}
+      running={$isRunning}
+      startMarkerBar={session.startMarkerBar ?? null}
+      earlyStopTick={session.earlyStopTick ?? null}
+      onSeek={seekFromStrip}
+    />
+  {/if}
+{/snippet}
+
 {#if showBar && session}
-  <Bar progress={barProgress}>
+  <Bar progress={readinessFill} strip={stripMap ? positionStrip : undefined}>
     {#snippet identity()}
       <JoinCodeChip code={session.code} />
       {#if statusLine}
@@ -381,15 +456,12 @@
     display: none;
   }
   .app-content.with-bar {
-    /* The hazard strip now pins to the very top of the viewport
-       (Bar.svelte's .hazard-wrap) instead of sitting above the nav bar —
-       clear it here so top content isn't hidden behind it. HazardBar
-       itself renders at ~0.625rem tall (0.5rem height + 1px border each
-       side); --space-6 gives a bit of breathing room beyond that. */
-    padding-top: var(--space-6);
-    /* Clears the persistent, bottom-pinned Bar's own height alone now —
-       it no longer needs to also account for the hazard strip's height,
-       since that moved out from above it to the top of the viewport. */
+    /* The top strip (Bar.svelte's .hazard-wrap, --strip-height tall) is
+       pinned to the very top of the viewport: clear it here, with a little
+       breathing room, so top content isn't hidden behind it. */
+    padding-top: calc(var(--strip-height) + var(--space-1));
+    /* Clears the persistent, bottom-pinned Bar's own height alone: the
+       top strip is at the top of the viewport, not above the Bar. */
     padding-bottom: var(--bar-height-live, var(--bar-height));
   }
 

@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import type { ClientMessage, PlaybackAction } from '@sync-tab-scroll/shared';
 import { clientStore } from './store';
-import { resetPlaybackProgress } from '../playback/playback-progress';
+import { resetPlaybackPosition } from '../playback/playback-position';
 
 /**
  * The session's transport, readiness and start-negotiation sends, out of
@@ -31,11 +31,11 @@ export function resumePlayback(): void {
 }
 
 /**
- * Stop, and reset the hazard strip's progress, so a stale value from this
+ * Stop, and reset the playback position, so a stale value from this
  * playback doesn't briefly show before the next one's first position event.
  */
 export function stopPlayback(): void {
-  resetPlaybackProgress();
+  resetPlaybackPosition();
   playbackControl('stop');
 }
 

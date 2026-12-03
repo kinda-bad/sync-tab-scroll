@@ -1,7 +1,7 @@
 ---
 name: infrastructure
 status: stable
-last_updated: 2026-11-30
+last_updated: 2026-12-02
 diagram_type: graph TD
 render_section: Infrastructure
 diagram_status: stale
@@ -469,9 +469,12 @@ message:
   new song's `CatalogSong.defaultStartBar`. The server holds only the bar: the
   host's client maps it to a tick and sends a `playback-control seek` after
   song select, after every Stop, and when the marker changes while stopped.
-  A host's seek is broadcast only when it follows a real click on the tab
-  (alphaTab's `beatMouseDown`), so alphaTab's own late seek event after a
-  Stop's `pause()` can't move the session's stopped position.
+  A seek event from the tab is broadcast only when it follows a real click
+  on the tab (alphaTab's `beatMouseDown`) made while seek on click is on, so
+  alphaTab's own late seek event after a Stop's `pause()` can't move the
+  session's stopped position. The position strip's and arrow keys' seeks go
+  out without a click, through `seekAsHost`, which also clears a pending
+  click.
 
 ## Input Validation (feedback-input-sanitization-hardening-7a9a)
 
@@ -867,10 +870,13 @@ with the song's `recording.mp3` supplied as the score's backing track and
 its `syncPoints` applied at `scoreLoaded` via
 `Score.applyFlatSyncPoints()` (datamodel.md `FlatSyncPoint`). alphaTab
 then drives an `HTMLAudioElement` itself and keeps `api.tickPosition` and
-every position event working exactly as before — which is why no position
-consumer (cursor, lyrics ticker, lyrics sheet, beat widget, hazard-bar
-progress, the host's tick report) needs to change: they are all clock-
-source agnostic already.
+every position event working exactly as before — which is why the tick
+consumers (cursor, lyrics ticker, lyrics sheet, beat widget, the host's
+tick report) don't change: they are clock-source agnostic. The position
+strip is the exception, on purpose: its fill and times are in the
+recording's time, so `song-clock-binding.ts` publishes the bar map with
+`recordingClock` (`song-clock.ts`) in place of the synth's clock in
+recording mode (ui.md Position strip).
 
 Player mode is fixed at construction, so **switching source tears down
 and rebuilds the engine**, the same trigger shape as a song change —

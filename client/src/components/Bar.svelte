@@ -4,22 +4,34 @@
 
   // The one persistent bar (brand.md) — bottom-pinned, present in Lobby and
   // Playback both, never a separate top header + bottom transport split.
-  // `progress` drives the hazard strip above the torn edge: aggregate
-  // readiness in the Lobby, playback position in Playback.
-  export let progress: number = 0; // 0–1
-  export let identity: Snippet;
-  export let controls: Snippet;
-  export let status: Snippet;
+  // Above it, pinned to the top of the screen, sits the strip: `strip` (the
+  // position strip, PlaybackStrip.svelte) once this device has loaded a song,
+  // otherwise the readiness fill, driven by `progress` (ui.md Position strip).
+  let {
+    progress = 0,
+    identity,
+    controls,
+    status,
+    strip,
+  }: {
+    /** Aggregate readiness, 0–1, shown while there's no `strip`. */
+    progress?: number;
+    identity: Snippet;
+    controls: Snippet;
+    status: Snippet;
+    strip?: Snippet;
+  } = $props();
 
   // The bar's real height, as `--bar-height-live` on the root. `--bar-height`
   // is only its min-height: padding and wrapping make the bar taller (about
   // 68px against 56px). Layouts that must end exactly at the bar's top (the
   // horizontal view) read the live value.
-  let barWrap: HTMLDivElement;
+  let barWrap: HTMLDivElement | undefined = $state();
   onMount(() => {
     const root = document.documentElement;
-    const observer = new ResizeObserver(() => root.style.setProperty('--bar-height-live', `${Math.ceil(barWrap.getBoundingClientRect().height)}px`));
-    observer.observe(barWrap);
+    const el = barWrap!;
+    const observer = new ResizeObserver(() => root.style.setProperty('--bar-height-live', `${Math.ceil(el.getBoundingClientRect().height)}px`));
+    observer.observe(el);
     return () => {
       observer.disconnect();
       root.style.removeProperty('--bar-height-live');
@@ -28,7 +40,11 @@
 </script>
 
 <div class="hazard-wrap">
-  <HazardBar fill={progress} />
+  {#if strip}
+    {@render strip()}
+  {:else}
+    <HazardBar fill={progress} />
+  {/if}
 </div>
 <!-- data-tooltip-boundary: icon tooltips open above the whole Bar, never
      over its own identity text (Tooltip.svelte). -->

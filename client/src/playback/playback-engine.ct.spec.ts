@@ -218,24 +218,25 @@ test('does not report tickPosition when not host', async ({ mount, page }) => {
 });
 
 /**
- * Hazard-bar real playback progress (plan-hazard-bar-progress): a third,
+ * The position strip's tick store (plan-hazard-bar-progress, when the
+ * hazard bar showed song position; now PlaybackStrip.svelte does): a third,
  * narrowly-scoped `playerPositionChanged` subscription (distinct from the
  * lrc-line-matching and seek-broadcast ones already covered above) writes
- * `currentTime / endTime` to `playbackProgress` (playback-progress.ts) on every real
+ * the current tick to `playbackPosition` (playback-position.ts) on every real
  * alphaTab instance, unconditionally (no host/session gating).
  *
- * DRIVING NOTE: this test injects a known `currentTime`/`endTime` pair via
+ * DRIVING NOTE: this test injects a known `currentTick` via
  * `api.playerPositionChanged.trigger(...)` (the same public method
  * alphaTab's worker-message handler uses internally) so the expected
- * ratio is exact and deterministic. It is *not* because real emission is
+ * tick is exact and deterministic. It is *not* because real emission is
  * impossible — the real-playback test below drives the genuine synth
  * loop. (A previous version of this note claimed real position broadcasts
  * "never happen under browser automation"; that was the dead-synth-worker
  * config bug described in the SCOPE NOTE above, not a real limitation.)
  */
-async function readPlaybackProgress(page: import('@playwright/test').Page) {
+async function readPlaybackPosition(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
-    const store = (window as unknown as { __playbackProgress: { subscribe: (fn: (p: number) => void) => () => void } }).__playbackProgress;
+    const store = (window as unknown as { __playbackPosition: { subscribe: (fn: (p: number) => void) => () => void } }).__playbackPosition;
     let value: unknown;
     const unsub = store.subscribe((p) => {
       value = p;
@@ -245,21 +246,21 @@ async function readPlaybackProgress(page: import('@playwright/test').Page) {
   });
 }
 
-test('tracks real playbackProgress from playerPositionChanged', async ({ mount, page }) => {
+test('tracks the current tick in playbackPosition from playerPositionChanged', async ({ mount, page }) => {
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
   await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
 
-  expect(await readPlaybackProgress(page)).toBe(0);
+  expect(await readPlaybackPosition(page)).toBe(0);
 
   await page.evaluate(() => {
     const api = (window as unknown as {
       __getApi: () => { playerPositionChanged: { trigger: (e: unknown) => void } };
     }).__getApi();
-    api.playerPositionChanged.trigger({ currentTime: 5, endTime: 10, currentTick: 0, endTick: 0, isSeek: false, originalTempo: 120, modifiedTempo: 120 });
+    api.playerPositionChanged.trigger({ currentTime: 5, endTime: 10, currentTick: 1234, endTick: 3840, isSeek: false, originalTempo: 120, modifiedTempo: 120 });
   });
 
-  await expect.poll(() => readPlaybackProgress(page), { timeout: 5_000 }).toBeGreaterThan(0);
-  expect(await readPlaybackProgress(page)).toBe(0.5);
+  await expect.poll(() => readPlaybackPosition(page), { timeout: 5_000 }).toBeGreaterThan(0);
+  expect(await readPlaybackPosition(page)).toBe(1234);
 });
 
 /**
@@ -272,7 +273,7 @@ test('tracks real playbackProgress from playerPositionChanged', async ({ mount, 
  * that fakes or defaults tempo instead of reading it from the score
  * fails the `originalTempo === 87` assertion.
  */
-test('real playback emits real tempo and drives playbackProgress', async ({ mount, page }) => {
+test('real playback emits real tempo and drives playbackPosition', async ({ mount, page }) => {
   await page.route('**/fixture-87.gp', (route) => route.fulfill({ body: gp87Buffer, contentType: 'application/octet-stream' }));
 
   const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture-87.gp', trackIndex: 0 } });
@@ -298,13 +299,14 @@ test('real playback emits real tempo and drives playbackProgress', async ({ moun
 
   await page.evaluate(() => (window as unknown as { __getApi: () => { play: () => boolean } }).__getApi().play());
 
-  await expect.poll(() => readPlaybackProgress(page), { timeout: 10_000 }).toBeGreaterThan(0);
-
   // Skip the stale all-zero events alphaTab re-fires before the loop ticks.
-  const realEvents = await page.evaluate(
-    () => ((window as unknown as { __posEvents: { currentTime: number; endTime: number; originalTempo: number }[] }).__posEvents ?? []).filter((e) => e.currentTime > 0),
-  );
-  expect(realEvents.length).toBeGreaterThan(0);
+  const readRealEvents = () =>
+    page.evaluate(() =>
+      ((window as unknown as { __posEvents: { currentTime: number; endTime: number; originalTempo: number }[] }).__posEvents ?? []).filter((e) => e.currentTime > 0),
+    );
+  await expect.poll(async () => (await readRealEvents()).length, { timeout: 10_000 }).toBeGreaterThan(0);
+  await expect.poll(() => readPlaybackPosition(page), { timeout: 10_000 }).toBeGreaterThan(0);
+  const realEvents = await readRealEvents();
   expect(realEvents[0].originalTempo).toBe(87);
   expect(realEvents[0].endTime).toBeGreaterThan(0);
 
@@ -862,4 +864,92 @@ test('a recording-mode non-host participant does not seek-chase a far-ahead host
   expect(after).toBeLessThan(FAR_AHEAD_TICK - 1500);
 
   expect(pageErrors).toEqual([]);
+});
+
+/**
+ * progress-strip-times-and-seek: the bar map carries each pass's beats and
+ * the song clock, the synth's once the MIDI loads, and the recording's in
+ * recording mode once the audio's length is known (song-clock.ts).
+ */
+type ClockMap = { plays: { beats?: number[]; start: number }[]; clock?: { lengthMs: number; tickToMs: (t: number) => number } | null } | null;
+
+test('publishes beats and the synth clock with the bar map', async ({ mount, page }) => {
+  const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __getApi: () => { isReadyForPlayback: boolean } }).__getApi().isReadyForPlayback), { timeout: 15_000 }).toBe(true);
+
+  const result = await page.evaluate(async () => {
+    const w = window as unknown as {
+      __getBarTickMap: () => ClockMap;
+      __getApi: () => { tickPosition: number; playerPositionChanged: { on: (fn: (e: { endTime: number }) => void) => void } };
+    };
+    const api = w.__getApi();
+    const endTime = await new Promise<number>((resolve) => {
+      api.playerPositionChanged.on((e) => resolve(e.endTime));
+      api.tickPosition = 100;
+    });
+    const map = w.__getBarTickMap();
+    return { endTime, lengthMs: map?.clock?.lengthMs ?? null, beats: map?.plays[0].beats ?? null };
+  });
+  expect(result.beats?.length).toBeGreaterThan(1);
+  expect(result.lengthMs).not.toBeNull();
+  expect(Math.abs(result.lengthMs! - result.endTime)).toBeLessThan(5);
+});
+
+test('in recording mode the clock follows the recording, not the synth', async ({ mount, page }) => {
+  // 16 bars notated at 120 bpm (32 s), recorded at 130 bpm (29.538 s).
+  const recordingRoot = path.resolve(__dirname, '../../test-fixtures/fixture-catalog/recording-skewed');
+  const recGp = fs.readFileSync(path.join(recordingRoot, 'recording-skewed.gp'));
+  const recMp3 = fs.readFileSync(path.join(recordingRoot, 'recording.mp3'));
+  const recSyncPoints = JSON.parse(fs.readFileSync(path.join(recordingRoot, 'meta.json'), 'utf8')).syncPoints;
+  await page.route('**/skewed.gp', (route) => route.fulfill({ body: recGp, contentType: 'application/octet-stream' }));
+  await page.route('**/recording.mp3', (route) => route.fulfill({ body: recMp3, contentType: 'audio/mpeg' }));
+
+  const component = await mount(PlaybackEngineHarness, {
+    props: { gpFilePath: '/skewed.gp', trackIndex: 0, recordingPath: '/recording.mp3', syncPoints: recSyncPoints },
+  });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+  const lengthMs = () => page.evaluate(() => (window as unknown as { __getBarTickMap: () => ClockMap }).__getBarTickMap()?.clock?.lengthMs ?? 0);
+  await expect.poll(lengthMs, { timeout: 20_000 }).toBeCloseTo(32_000, -1);
+
+  await page.evaluate(() => (window as unknown as { __switchSource: (s: string) => void }).__switchSource('recording'));
+  // The song's end in the recording (alphaTab's own end sync point), not the synth's 32 s.
+  await expect.poll(lengthMs, { timeout: 20_000 }).toBeCloseTo(29_538, -1);
+  const bar9 = await page.evaluate(() => {
+    const map = (window as unknown as { __getBarTickMap: () => ClockMap & { plays: { start: number }[] } }).__getBarTickMap()!;
+    return map.clock!.tickToMs(map.plays[8].start);
+  });
+  // Bar 9 starts at its sync point's recording time.
+  expect(bar9).toBeCloseTo(recSyncPoints[8].millisecondOffset, 0);
+});
+
+test('a rebuilt engine stops the old instance writing the position or the bar map', async ({ mount, page }) => {
+  const component = await mount(PlaybackEngineHarness, { props: { gpFilePath: '/fixture.gp', trackIndex: 0 } });
+  await expect(component.getByTestId('tab-container').locator('svg').first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __getBarTickMap: () => ClockMap }).__getBarTickMap()?.clock != null), { timeout: 20_000 }).toBe(true);
+
+  const after = await page.evaluate(() => {
+    type Emitter = { trigger: (e: unknown) => void };
+    const w = window as unknown as {
+      __getApi: () => { playerPositionChanged: Emitter; midiLoad: Emitter; tickCache: unknown };
+      __switchSong: (id: string, gp: string, trackIndex: number) => void;
+      __getBarTickMap: () => ClockMap;
+      __playbackPosition: { subscribe: (fn: (v: number) => void) => () => void };
+    };
+    const old = w.__getApi();
+    const oldLookup = old.tickCache;
+    w.__switchSong('rebuild-1', '/fixture.gp', 0);
+    // destroy() drops the old instance's tick cache, and without one the
+    // bar map's publisher returns early: put it back, so only the removed
+    // listener keeps the old instance from writing the map.
+    Object.defineProperty(old, 'tickCache', { get: () => oldLookup });
+    // The teardown cleared the map; the old instance's events must not write.
+    old.playerPositionChanged.trigger({ currentTime: 1, endTime: 2, currentTick: 4321, endTick: 9999, isSeek: false, originalTempo: 120, modifiedTempo: 120 });
+    old.midiLoad.trigger({});
+    let position = -1;
+    w.__playbackPosition.subscribe((v) => (position = v))();
+    return { position, map: w.__getBarTickMap() };
+  });
+  expect(after.position).not.toBe(4321);
+  expect(after.map).toBeNull();
 });

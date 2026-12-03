@@ -1,7 +1,7 @@
 ---
 name: ui
 status: stable
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 diagram_type: graph TD
 render_section: UI
 diagram_status: stale
@@ -237,7 +237,7 @@ status sits beside the join code, always visible: it's part of the Bar,
 so a top lyrics strip can't hide it (F001) and it never scrolls away.
 There is no "Lobby" heading and no hint above the tab any more: the Lobby
 view body is empty, and the tab (once a part is picked) starts right
-under the hazard strip. Checked in this order:
+under the position strip. Checked in this order:
 
 1. No session loaded yet: "Connecting…"
 2. No song selected: "Pick a song" for the host, "Waiting for a song" for
@@ -452,7 +452,7 @@ width where a side panel still leaves some tab beside it; the
 alternative was the 500px phone threshold `tab-scale.ts` uses):
 
 - **Desktop (≥640px): a side panel** on the right, from just under the
-  hazard strip down to the Bar's real top (`--bar-height-live`), about
+  position strip down to the Bar's real top (`--bar-height-live`), about
   38rem wide, with the section list as a sidebar and the section beside
   it. It leaves the tab visible, since many settings are tuned by
   watching the result (lyrics size, position and scrolling, theme, bars
@@ -1369,7 +1369,7 @@ line a quarter of the way in from the left, across both bands; the sheet
 moves under it smoothly and never jumps (except back to a repeat's start,
 below). infrastructure.md Tab Rendering has the alphaTab settings.
 
-- **Bands**: the view fills the screen between the hazard strip and the
+- **Bands**: the view fills the screen between the position strip and the
   Bar, sized by the Bar's real height (it's taller than its 3.5rem
   minimum), with the same space kept free below the view so the page can
   always scroll it fully into place. Everything else pinned above the Bar
@@ -1494,15 +1494,88 @@ whether or not the participant's alphaTab instance has a visible staff.
 Host controls start/pause/resume/seek via the persistent bar's icon-only
 tape-recorder-style transport controls (play/pause/square — see above); a
 count-in countdown can precede playback start. The host's view exposes
-seek (click-to-position) when paused or stopped (in the Lobby, before
-Start); participants' views don't. During a pick from the tab (Settings ›
-Playback) a click picks a bar instead of seeking. While stopped, every participant's
-cursor parks at the host's chosen position (Default start point, above).
+seek when paused or stopped (in the Lobby, before Start): by clicking
+the tab, by clicking or tapping the position strip (below), or with the
+arrow keys. Participants' views don't. During a pick from the tab
+(Settings › Playback) a click on the tab picks a bar instead of seeking,
+and the strip and arrows don't seek (Position strip and Arrow keys,
+below). While stopped, every participant's cursor parks at the host's chosen position (Default start point, above).
+
+**Arrow keys** (`progress-strip-times-and-seek`, user 2026-11-30;
+`client/src/ui/arrow-seek.ts`, `client/src/playback/arrow-seek-target.ts`).
+For the host, while paused or stopped, Left and Right step by bar, in
+playback order (a repeated bar is stepped through once per pass):
+
+- **Left**, mid-bar: to the start of the current bar. Already at a bar's
+  start: to the start of the previous bar. At the start: wraps to the
+  start of the last bar.
+- **Right**: to the start of the next bar. At the last bar: wraps back to
+  the start.
+- **The markers are the ends.** "The start" is the start marker's bar when
+  one is set, otherwise bar 1; "the last bar" is the bar the early-stop
+  point falls in (the bar before it, when it falls exactly on a bar line),
+  otherwise the song's last bar. The arrows never leave this region. From
+  outside it (after a click there, or once a marker is cleared), Right
+  goes to the start and Left to the last bar.
+- **Shift+Left and Shift+Right** do the same, ignoring both markers.
+- Alt, Ctrl and Meta with an arrow are left to the browser.
+- Holding an arrow repeats: the cursor walks bar by bar and one `seek` goes
+  out when the key is let go (the same 150ms debounce as clicks).
+- The arrows work anywhere on the page, except where they already do
+  something: text and number fields, sliders (but not the position strip,
+  which follows these same rules), selects, lists, menus, radio groups, tab
+  lists and the horizontal view's scrolling band keep their own behavior.
+  They do nothing while a modal or the phone Menu page is open, or during a
+  pick from the tab (pick-measure-from-tab). The desktop Menu panel is not
+  modal, so the arrows still seek with it open.
 
 The Menu control (Lobby View, above) remains in the persistent Bar here
 too, so the View section's theme toggle stays reachable without stopping
 playback — the app's theme control isn't gated to any one view. Leave
 session (in the Menu) is likewise always reachable.
+
+### Position strip
+
+`progress-strip-times-and-seek` (user 2026-11-30;
+`client/src/components/PlaybackStrip.svelte`). The strip pinned to the top
+of the screen (`--strip-height`, brand.md Signature element) shows where the
+song is, once this device has loaded a song: in the Lobby and in Playback
+alike, so the stopped position and the markers show before Start. Before a
+song is loaded (no part picked yet) it shows the readiness fill instead; the
+Lobby status line keeps the "2/3 ready" count either way.
+
+- **Labels**: the current time (`m:ss`) on a chip at the fill's leading
+  edge, moving with it, and the whole song's length at the right edge. The
+  start marker (a tick in the "live" color) and the early-stop point (a
+  tick in the "riot" color), when set, are drawn at their positions with
+  their times. Every time counts from the start of the song, never from a
+  marker.
+- **Times** follow the recording's clock in recording mode, so the strip
+  matches what is heard; otherwise the synth's. 0:00 is the score's first
+  beat and the length is the time at the song's last tick: in recording
+  mode neither a lead-in before the first beat nor audio after the last
+  bar is counted, so the length can be shorter than the recording file.
+- **Collisions**: the current time and the hover preview always show; the
+  length or a marker chip that either one overlaps is hidden while they
+  overlap. Two marker chips that overlap show only the early stop's. A
+  marker chip that still covers the length hides the length.
+- **Seeking (host only, paused or stopped)**: hovering shows a ghost line at
+  the nearest beat and a preview chip, "1:23 · bar 12 beat 3", adding
+  "(pass 2)" only for a bar that plays more than once. A click or tap seeks
+  there; a drag shows the preview and seeks on release. Touch has no hover,
+  so there the preview shows only while a finger is down, and a touch the
+  browser cancels seeks nowhere. A beat is the time
+  signature's bottom note, as the beat widget counts (6/8 has six). The
+  nearest beat is the nearest in time.
+- **During a pick from the tab** (pick-measure-from-tab) the strip doesn't
+  seek or preview: it is outside the tab, so a press on it only cancels the
+  pick, like any press outside the tab. The next press seeks as usual.
+- **Accessibility**: named "Song position". For the host it's a `slider`
+  (focusable, value in seconds, spoken as "1:23 of 4:05, bar 12 beat 1"),
+  marked disabled while playing so its role doesn't change mid-song; the
+  arrow keys above work on it. For everyone else it's a `progressbar` with
+  the same spoken value.
+- Markers are display only here; they're set in Settings › Playback.
 
 ### Explicit Readiness & Start Negotiation
 
@@ -1542,10 +1615,10 @@ segments — whose fill color animates on every beat, alternating
 direction each beat: primary→secondary on beats 1→2 and 3→4,
 secondary→primary on 2→3 and 4→1. Two modes sharing the one widget:
 
-- **Count-in mode**: during the pre-playback count-in it counts down
-  4→1, visible to **every participant**, gated on the host-broadcast
-  `Session.countInEnabled` — the same visibility rule as the count-in
-  audio click itself.
+- **Count-in mode**: during the pre-playback count-in it counts down to
+  1, one step per click (4→1 for a full bar of 4/4), visible to **every
+  participant**, gated on the host-broadcast `Session.countInEnabled` —
+  the same visibility rule as the count-in audio click itself.
 - **Playback mode**: during playback it counts up 1→4 and additionally
   shows the current measure, less prominently than the beat count.
   Personal/per-participant, gated on each participant's own **visual**
@@ -1562,12 +1635,41 @@ position is identical across the count-in→playback transition — the
 countdown becomes the metronome without the beat number moving, the MES
 stack simply appearing to its left.
 
+The bar, the beat and the count come from the same bars and beats as the
+position strip (Position strip, above; `bar-tick.ts`), so the two always
+agree. A beat is the time signature's bottom note and a bar counts to its
+top number (6/8 counts six eighth notes). A pickup bar's beats are numbered
+from its end: a one-beat pickup in 4/4 shows beat 4, for one beat. A
+repeated bar shows its written measure number on every pass.
+
+The widget's count-in has one step for every click alphaTab plays, and
+reaches 1 on the last click before the song (`beat-clock.ts`'s
+`countInAt`, read off the same bars and beats). alphaTab clicks one full
+bar and then the beats of the bar that come before the song's next click:
+
+- from a bar's first beat, one full bar — 4→1 in 4/4, 3→1 in 3/4;
+- from a pickup, a full bar and the beats the pickup leaves out — a
+  one-beat pickup in 4/4 counts 7→1 (a pickup shorter than one beat has no
+  click of its own, so it counts one full bar);
+- from a start inside a bar (the Lobby cursor can put it there), a full
+  bar and the bar's earlier beats — beat 3 of 4/4 counts 6→1 — and from
+  between two beats one more step, for the beat the start is in. Inside a
+  bar's last beat the next click is the next bar's first, so it is one bar
+  of the next bar's beats.
+
+The steps are as far apart as the clicks: one beat at the tempo in force
+just before the start, which at the first beat of a bar that changes tempo
+is still the old tempo (alphaTab hasn't reached the change yet).
+
 Timing is driven by real beat boundaries — derived from
-`api.tickPosition` plus `tempo-lookup.ts`'s `localTempoAtTick`, the same
-tempo-lookup infrastructure `correctDrift` and lyrics-gap-timing already
-use — never a naive fixed-interval timer, so the animation stays
-sample-accurate with the actual audio click and doesn't drift across
-tempo changes. Colors are a theme-appropriate primary/secondary token
+`api.tickPosition` and the tempo playing at that point — never a naive
+fixed-interval timer, so the animation stays sample-accurate with the
+actual audio click and doesn't drift across tempo changes. The tempo is
+the one alphaTab plays that pass of the bar at (the tick cache's tempo
+changes, carried on the bar map), so it is right on the second pass of a
+repeat and in the bars after one, and a change inside a bar takes effect
+where it is written; before the MIDI has loaded it is `tempo-lookup.ts`'s
+`localTempoAtTick` over the written bars. Colors are a theme-appropriate primary/secondary token
 pair from brand.md; the exact shape and the beat-count/measure-number
 layout are left to implementation-time visual judgment.
 

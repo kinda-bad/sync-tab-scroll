@@ -1,7 +1,7 @@
 ---
 name: brand
 status: stable
-last_updated: 2026-11-28
+last_updated: 2026-12-02
 ---
 
 # Brand & Theming
@@ -148,19 +148,35 @@ longer a shared shape other themes merely recolor.
 The readiness/progress fill — a diagonal hazard-tape stripe
 (`.hazard-stripes`), also `riot`-scoped — rather than a smooth gradient
 is **not** part of the bar itself. It renders as its own independently
-`position: fixed` strip pinned to the **top** of the viewport
-(`HazardBar.svelte`, mounted in its own `.hazard-wrap` by `Bar.svelte`,
-`top: 0`), decoupled from the bottom-pinned nav bar (`.bar-wrap`,
-`bottom: 0`) — moved there specifically so it's never sandwiched between
-the nav bar and the main content. Same `progress` prop, same
-one-device-two-job role (per-participant readiness in the Lobby, playback
-progress in Playback — the full-lyrics sheet's own gap-timing drain bar,
-Lyrics Gap Indicator below, is a separate element, not a third job of
-this one), just anchored to the opposite screen edge from the bar it
-originally shared a container with. The combined effect — a torn strip of
+`position: fixed` strip pinned to the **top** of the viewport (mounted in
+its own `.hazard-wrap` by `Bar.svelte`, `top: 0`), decoupled from the
+bottom-pinned nav bar (`.bar-wrap`, `bottom: 0`) so it's never sandwiched
+between the nav bar and the main content. The strip has two jobs, each
+its own component (below): aggregate readiness before this device has
+loaded a song, and song position after. The full-lyrics sheet's own
+gap-timing drain bar (Lyrics Gap Indicator below) is a separate element,
+not a third job of this one. The combined effect — a torn strip of
 caution tape stuck across the top of the screen, with the bottom-pinned nav bar
 as its own separate torn-edge element — is `riot`'s single most
 recognizable, unmistakable pairing.
+
+**Two components, one fill (`progress-strip-times-and-seek`, 2026-11-30).**
+The top strip's two jobs are two components that share the fill
+classes (`.hazard-stripes led-marquee plain-fill`, `--hazard-fill`), so
+every theme's device below is the same in both: `PlaybackStrip.svelte`
+shows song position once this device has loaded a song (Lobby and
+Playback alike, ui.md Position strip), and `HazardBar.svelte` shows
+aggregate readiness (`Bar.svelte`'s `progress` prop) before that. `Bar.svelte`
+mounts one or the other in `.hazard-wrap`. The strip is `--strip-height`
+tall (`1.25rem`, tokens.css), the one value everything that sits under it
+(the page's top padding, the top lyrics ticker, the Menu side panel, the
+horizontal view's bands, the pick banner) reads. Its labels are monospace `--text-2xs` chips with a solid `--surface`
+background, `--ink` text and a `--border` edge, rather than text blended
+over the stripes, so they read the same on riot's tape, cyberpunk's
+marquee and mono's flat fill. Marker ticks are 2px lines: the start
+marker in `--live`, the early-stop point in `--riot`, each with a 1px
+`--surface` outline so it stays visible over a fill of its own color
+(mono's fill is `--live`).
 
 ### Motion: diverges by theme, not just palette
 
@@ -228,8 +244,8 @@ physical identity on purpose (second 2026-07-06 revision):**
   blocky rectangular segments with small gaps between them, hard edges,
   a subtle glow (`box-shadow`) on lit segments, filling in discrete
   quantized steps rather than a smooth gradient or diagonal texture.
-  Same `HazardBar.svelte`/`progress` prop and two-job role
-  (readiness/playback progress) as `riot`'s version — only
+  Same two components and jobs as `riot`'s version (`HazardBar.svelte`
+  for readiness, `PlaybackStrip.svelte` for song position) — only
   the rendered device changes per theme, per this artifact's existing
   "components don't branch on theme, only values/classes do" rule (the
   component picks the class from `data-theme`, same mechanism
@@ -340,8 +356,9 @@ strip, where it needs 4.5:1.
   themes' edges.
 - **Progress/readiness fill**: a flat solid bar in `--live`
   (`.plain-fill`) on a `--surface-raised` track — no stripes, segments or
-  glow. Same `HazardBar.svelte`/`--hazard-fill` mechanism as the other
-  themes' devices.
+  glow. Same two components and jobs as the other themes' devices
+  (`HazardBar.svelte` for readiness, `PlaybackStrip.svelte` for song
+  position) and the same `--hazard-fill` mechanism.
 - **Motion**: no signature motion. Fills keep the same short linear
   width transition every theme uses; it's dropped under
   `prefers-reduced-motion`. No scanline, no glitch, no tape.
@@ -369,7 +386,8 @@ surface).** Text needs 4.5:1; the accent as a non-text indicator 3:1.
 
 "Ticker" is the lyrics strip's `color-mix(--surface-raised 85%,
 transparent)` over the canvas. `--border` (about 1.8–2.2:1) is decorative
-and not relied on to convey state. The beat cursor runs at full strength
+and not relied on to convey state. The position strip's label chips are `--ink` on
+`--surface` (the first row), in every theme. The beat cursor runs at full strength
 in `mono` (`--cursor-beat-opacity: 1`): at the other themes' 0.6 the light
 mode's green line would drop to 2.6:1 on white. The current-bar wash is deliberately
 faint (well under 3:1): it is supplementary, and a stronger wash muddied
@@ -381,11 +399,11 @@ horizontal view, where the beat cursor is hidden.
 
 The full-lyrics sheet's gap-timing indicator (ui.md) reuses each theme's
 own established visual language for its drain bar — a genuinely
-**separate element** from the persistent Bar's `HazardBar`
-readiness/progress device (`--hazard-fill`, `.hazard-stripes`/
-`.led-marquee`), not a second instance of it, since this bar tracks a
-different signal (time remaining in a lyric gap, not overall
-session/playback progress):
+**separate element** from the signature fill device (`--hazard-fill`,
+`.hazard-stripes`/`.led-marquee`) that `HazardBar.svelte` uses for
+readiness and `PlaybackStrip.svelte` for song position, not another
+instance of it, since this bar tracks a different signal (time remaining
+in a lyric gap, not session readiness or song position):
 
 - **`riot`**: a hazard-tape-styled drain — the same diagonal-stripe
   visual language as `.hazard-stripes`, `--hazard`-colored, but its own
@@ -567,8 +585,9 @@ motion identity, expressed identically in both its light and dark
 variants, and never share a motion device; `mono` deliberately has none
 (Themes › Mono). Progress/readiness fill (`.hazard-stripes` for `riot`,
 `.led-marquee` for `cyberpunk`, `.plain-fill` for `mono`) carries
-per-participant readiness and playback progress in every theme — one
-device per theme, two jobs each. The full-lyrics sheet's gap-timing drain
+aggregate readiness (`HazardBar.svelte`, before a song loads) and song
+position (`PlaybackStrip.svelte`, after) in every theme — one device per
+theme, shared by the two components. The full-lyrics sheet's gap-timing drain
 bar (Lyrics Gap Indicator, above) reuses each theme's same visual
 language but is a separate element with its own job, not a third use of
 this device.

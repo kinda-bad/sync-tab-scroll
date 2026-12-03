@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import BarHarness from '../test-harness/BarHarness.svelte';
+import PlaybackStripHarness from '../test-harness/PlaybackStripHarness.svelte';
 
 /**
  * Coverage for the theme-exclusive signature devices (brand.md, second
@@ -277,3 +278,32 @@ test('riot and cyberpunk keep --live/--focus equal to their own --riot', async (
     expect(await resolveVar(page, '--focus'), theme).toBe(riot);
   }
 });
+
+// progress-strip-times-and-seek (brand.md Signature element): the position
+// strip carries the same fill classes, so each theme's device carries over,
+// and its label chips are --ink on --surface in every theme.
+for (const theme of [...RIOT_THEMES, ...CYBERPUNK_THEMES, 'mono-dark', 'mono-light']) {
+  test(`position strip (${theme}): the theme's fill device, and --ink on --surface chips`, async ({ mount, page }) => {
+    await setTheme(page, theme);
+    // Eight 2 s bars, at bar 5: half filled.
+    await mount(PlaybackStripHarness, { props: { tick: 4 * 3840 } });
+    const track = page.locator('.strip-track');
+    const fill = await track.evaluate((el) => {
+      const s = getComputedStyle(el, '::before');
+      return { image: s.backgroundImage, clip: s.clipPath, bg: s.backgroundColor, width: s.width, track: el.clientWidth };
+    });
+    if (theme === 'dark' || theme === 'light') {
+      expect(fill.image).toContain('45deg');
+      expect(Math.abs(parseFloat(fill.width) - fill.track / 2)).toBeLessThan(2);
+    } else if (theme.startsWith('cyberpunk')) {
+      expect(fill.clip).not.toBe('none');
+    } else {
+      expect(fill.image).toBe('none');
+      expect(fill.bg).toBe(await resolveVar(page, '--live'));
+      expect(Math.abs(parseFloat(fill.width) - fill.track / 2)).toBeLessThan(2);
+    }
+    const chip = await page.getByTestId('strip-current').evaluate((el) => ({ color: getComputedStyle(el).color, bg: getComputedStyle(el).backgroundColor }));
+    expect(chip.color).toBe(await resolveVar(page, '--ink'));
+    expect(chip.bg).toBe(await resolveVar(page, '--surface', 'backgroundColor'));
+  });
+}

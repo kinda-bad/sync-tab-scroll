@@ -2,7 +2,7 @@ import { derived, writable, type Readable } from 'svelte/store';
 import type { CatalogSong, Catalogue, Participant, Session } from '@sync-tab-scroll/shared';
 import { partDisplayNames, type PartDisplayName } from '../catalog/part-display-name';
 import type { WsClient, ConnectionStatus } from './ws-client';
-import { resetPlaybackProgress } from '../playback/playback-progress';
+import { resetPlaybackPosition } from '../playback/playback-position';
 
 export type ViewState = 'landing' | 'lobby' | 'playback';
 
@@ -66,13 +66,13 @@ export const clientStore = writable<ClientState>(initialClientState());
 
 /**
  * Back to Landing with no session: the store at its initial state and the
- * hazard strip's progress at 0. Closing the socket and clearing the stored
+ * playback position at 0. Closing the socket and clearing the stored
  * session identity stay with the callers (leaveSession, and ws-client's
  * terminal removal and session-not-found handlers), which each do those
  * their own way.
  */
 export function resetToLanding(): void {
-  resetPlaybackProgress();
+  resetPlaybackPosition();
   clientStore.set(initialClientState());
 }
 

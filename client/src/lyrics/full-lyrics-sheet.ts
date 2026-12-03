@@ -116,8 +116,8 @@ export function createFullLyricsSheet(api: AlphaTabApi, song: CatalogSong & { ly
   // Lights each gap's dots in turn as its beat timestamps are reached, and
   // continuously shrinks its drain bar's --gap-fill from 1 (gap start) to
   // 0 (gap end) — same custom-property mechanism as HazardBar's
-  // --hazard-fill, on this separate element (brand.md: not a second
-  // HazardBar instance).
+  // --hazard-fill, on this separate element (brand.md: not another
+  // instance of that fill device).
   // T001 (feedback F003/F004): a gap's indicator (drain bar + dots) is
   // frozen in place forever once its gap fully elapses unless removed
   // here — the DOM node otherwise just sits there, fully drained/dotted,

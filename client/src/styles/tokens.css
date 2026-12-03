@@ -212,6 +212,12 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
 
+  /* The top strip's height (brand.md Signature element: PlaybackStrip,
+     HazardBar), border included. Everything that sits under the strip
+     (the page's top padding, the top lyrics ticker, the Menu side panel,
+     the horizontal view's bands, the pick banner) reads this one value. */
+  --strip-height: 1.25rem;
+
   /* Type sizes: the UI's recurring steps (one-off sizes, such as the
      lyrics ticker's own font steps, stay where they're used). */
   --text-2xs: 0.625rem;

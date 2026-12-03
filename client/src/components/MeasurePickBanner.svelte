@@ -50,12 +50,12 @@
 {/if}
 
 <style>
-  /* Pinned at the top of the tab area, under the hazard strip; above the
+  /* Pinned at the top of the tab area, under the top strip; above the
      horizontal view's "Turn your phone sideways" prompt, so Cancel stays
      reachable there (tokens.css stacking order). */
   .pick-banner {
     position: fixed;
-    top: var(--space-6);
+    top: calc(var(--strip-height) + var(--space-1));
     left: 50%;
     transform: translateX(-50%);
     width: max-content;

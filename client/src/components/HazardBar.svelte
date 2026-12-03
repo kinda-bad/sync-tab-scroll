@@ -2,9 +2,10 @@
   /**
    * The signature fill device (brand.md) — riot's diagonal hazard-tape
    * stripes, cyberpunk's LED marquee or mono's flat accent fill, chosen by
-   * CSS per data-theme from the classes below. One component, reused for per-participant
-   * readiness, playback progress, and (via CSS class on the syllable
-   * itself) lyric-timing highlight.
+   * CSS per data-theme from the classes below. Here it shows aggregate
+   * readiness in the top strip until a song is loaded; song position is
+   * PlaybackStrip.svelte, which shares the same fill classes (brand.md
+   * Signature element).
    */
   export let fill: number = 0; // 0–1
   export let label: string | undefined = undefined;
@@ -19,7 +20,8 @@
 <style>
   .hazard-bar {
     position: relative;
-    height: 0.5rem;
+    box-sizing: border-box;
+    height: var(--strip-height);
     border: 1px solid var(--border);
   }
 
