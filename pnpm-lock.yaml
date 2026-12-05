@@ -7,9 +7,7 @@ settings:
 pnpmfileChecksum: sha256-RrbL31I9oXCBACn+pIb5y/g6Jv9wz3sSXGDdnVQartI=
 
 patchedDependencies:
-  '@coderline/alphatab@1.9.0':
-    hash: e407f6e8d26fdc13c8a2b33b080a8e1d9a1e031b59348c9a4ead8a263596b71d
-    path: patches/@coderline__alphatab@1.9.0.patch
+  '@coderline/alphatab@1.9.0': e407f6e8d26fdc13c8a2b33b080a8e1d9a1e031b59348c9a4ead8a263596b71d
 
 importers:
 
@@ -80,8 +78,8 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
       ws:
-        specifier: ^8.23.0
-        version: 8.23.0
+        specifier: ^8.23.1
+        version: 8.23.1
 
   packages/pipeline:
     dependencies:
@@ -142,8 +140,8 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
       ws:
-        specifier: ^8.23.0
-        version: 8.23.0
+        specifier: ^8.23.1
+        version: 8.23.1
     devDependencies:
       '@types/node':
         specifier: ^26.6.7
@@ -2108,8 +2106,8 @@ packages:
     engines: {node: '>=20.11'}
     hasBin: true
 
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -3512,7 +3510,7 @@ snapshots:
       recast: 0.23.21
       semver: 7.8.6
       use-sync-external-store: 1.7.0(react@19.2.7)
-      ws: 8.23.0
+      ws: 8.23.1
     optionalDependencies:
       '@types/react': 19.2.17
     transitivePeerDependencies:
@@ -3728,7 +3726,7 @@ snapshots:
 
   why-is-node-running@3.2.1: {}
 
-  ws@8.23.0: {}
+  ws@8.23.1: {}
 
   wsl-utils@0.1.0:
     dependencies:
