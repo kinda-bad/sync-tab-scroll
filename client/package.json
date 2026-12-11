@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@coderline/alphatab": "^1.9.0",
-    "@lucide/svelte": "^1.80.0",
+    "@lucide/svelte": "^1.85.0",
     "@sync-tab-scroll/shared": "workspace:*"
   },
   "devDependencies": {
